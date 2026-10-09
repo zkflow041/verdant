@@ -20,7 +20,7 @@ export function TeamSwitcher() {
               className='h-auto w-full max-w-[168px] object-contain group-data-[collapsible=icon]:hidden'
             />
             <span className='text-[10px] font-bold tracking-[0.18em] text-sidebar-foreground/65 uppercase group-data-[collapsible=icon]:hidden'>
-              Central Verdant
+              verdantcwb
             </span>
             <span className='relative hidden size-9 overflow-hidden group-data-[collapsible=icon]:block'>
               <img
