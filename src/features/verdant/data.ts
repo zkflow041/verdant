@@ -119,10 +119,10 @@ export const emptyState = (): VerdantState =>
 export const formTitle = (key: FormKey) =>
   FORM_DEFS.find((item) => item.key === key)?.title ?? 'Lista Verdant'
 
-export const eventById = (state: VerdantState, id: string) =>
+export const eventById = (state: Pick<VerdantState, 'events'>, id: string) =>
   state.events.find((event) => event.id === id)
 
-export const configFor = (state: VerdantState, key: FormKey, eventId: string) =>
+export const configFor = (state: Pick<VerdantState, 'forms'>, key: FormKey, eventId: string) =>
   state.forms.find((form) => form.key === key && form.eventId === eventId)
 
 export function localDateTime(value: string) {
@@ -157,7 +157,7 @@ export function money(value: number | string) {
   }).format(Number(value) || 0)
 }
 
-export function isOpen(state: VerdantState, key: FormKey, eventId: string) {
+export function isOpen(state: Pick<VerdantState, 'events' | 'forms'>, key: FormKey, eventId: string) {
   const event = eventById(state, eventId)
   const config = configFor(state, key, eventId)
   if (!event?.active || !config?.enabled) return false
