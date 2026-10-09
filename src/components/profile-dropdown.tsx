@@ -27,7 +27,7 @@ export function ProfileDropdown() {
         <DropdownMenuTrigger asChild>
           <Button variant='ghost' className='relative h-8 w-8 rounded-full'>
             <Avatar className='h-8 w-8'>
-              <AvatarImage src='/images/verdant-heart.png' alt='Verdant' />
+              <AvatarImage src='/images/verdant-heart.webp' width={256} height={256} alt='Verdant' />
               <AvatarFallback>V</AvatarFallback>
             </Avatar>
           </Button>

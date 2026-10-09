@@ -223,7 +223,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       </div>
       <footer className='verdant-public-foot'>
         <div className='verdant-public-legal'><span>© Verdant Curitiba · Direitos reservados</span><nav aria-label='Links legais'><a href='https://verdantcwb.com/politica-de-privacidade.html' target='_blank' rel='noreferrer'>Privacidade</a><a href='https://verdantcwb.com/termos-de-uso.html' target='_blank' rel='noreferrer'>Termos de uso</a><a href='https://verdantcwb.com/exclusao-de-dados.html' target='_blank' rel='noreferrer'>Exclusão de dados</a></nav></div>
-        <a className='verdant-public-scope' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer' aria-label='Desenvolvido por Scope Deal no Instagram'><span>Desenvolvido por</span><img src='/images/scope-connect-colorida.png' alt='Scope Connect' /></a>
+        <a className='verdant-public-scope' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer' aria-label='Desenvolvido por Scope Deal no Instagram'><span>Desenvolvido por</span><img src='/images/scope-connect-colorida.webp' width={512} height={139} loading='lazy' decoding='async' alt='Scope Connect' /></a>
       </footer>
     </PublicShell>
   )
@@ -249,5 +249,5 @@ function PublicShell({ children }: { children: React.ReactNode }) {
     try { window.localStorage.setItem('verdant-public-theme', next) } catch { /* preference is optional */ }
   }
 
-  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'><img src='/images/verdant-logo-colorida.png' alt='Verdant' /><small>Curitiba · Paraná</small></div><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={`Ativar tema ${light ? 'escuro' : 'claro'}`} aria-pressed={light} title={`Ativar tema ${light ? 'escuro' : 'claro'}`}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>Tema {light ? 'escuro' : 'claro'}</span></button></div>{children}</div></main>
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'><img src='/images/verdant-logo-colorida.webp' width={640} height={349} alt='Verdant' /><small>Curitiba · Paraná</small></div><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={`Ativar tema ${light ? 'escuro' : 'claro'}`} aria-pressed={light} title={`Ativar tema ${light ? 'escuro' : 'claro'}`}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>Tema {light ? 'escuro' : 'claro'}</span></button></div>{children}</div></main>
 }

@@ -35,7 +35,7 @@ export function SignIn() {
           <div className='verdant-login-signature'>
             <span>Desenvolvido por</span>
             <a className='verdant-login-signature-link' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer' aria-label='Scope Connect no Instagram'>
-              <img src='/images/scope-connect-colorida.png' alt='Logo Scope Connect' />
+              <img src='/images/scope-connect-colorida.webp' width={512} height={139} loading='lazy' decoding='async' alt='Logo Scope Connect' />
             </a>
           </div>
         </CardFooter>

@@ -347,7 +347,11 @@ async function serveStatic(request, response, pathname) {
     }
     response.writeHead(200, {
       'Content-Type': mime[extension] || 'application/octet-stream',
-      'Cache-Control': extension === '.html' ? 'no-cache' : 'public, max-age=3600',
+      'Cache-Control': extension === '.html'
+        ? 'no-cache'
+        : requestedPath.startsWith('/assets/')
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=604800',
     })
     createReadStream(target).pipe(response)
   } catch {
