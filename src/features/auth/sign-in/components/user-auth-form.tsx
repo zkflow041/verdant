@@ -104,7 +104,7 @@ export function UserAuthForm({
               {appearance === 'verdant' ? (
                 <div className='verdant-login-password-label'>
                   <FormLabel>Senha</FormLabel>
-                  <span>Acesso gerenciado por @scope.deal</span>
+                  <span>Acesso gerenciado por <a className='verdant-login-contact' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer'>@scope.deal</a></span>
                 </div>
               ) : (
                 <>
@@ -129,7 +129,7 @@ export function UserAuthForm({
           <p className='verdant-login-support'>
             Precisa de acesso ou redefinir sua senha?
             <br />
-            Fale com a <span>@scope.deal</span>.
+            Fale com a <a className='verdant-login-contact' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer'>@scope.deal</a>.
           </p>
         ) : (
           <p className='text-center text-xs text-muted-foreground'>Precisa de acesso ou redefinir a senha? Fale com a equipe @verdantcwb.</p>
