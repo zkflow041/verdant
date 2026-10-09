@@ -81,33 +81,38 @@ export type VerdantState = {
   registrations: Registration[]
 }
 
-export const FORM_DEFS: { key: FormKey; title: string; description: string }[] = [
+export const FORM_DEFS: { key: FormKey; title: string; description: string; icon: string }[] = [
   {
     key: 'DJS',
+    icon: '/images/form-icons/djs.webp',
     title: 'Lista DJs Verdant',
     description:
       'As inscrições abrem na terça-feira, às 20h. Selecione o evento disponível na agenda para consultar a data, o horário e o valor da lista. Depois de escolher a data, selecione o DJ associado especificamente àquele evento. Cada evento encerra as inscrições às 19h da própria data.',
   },
   {
     key: 'INFLUENCIADORES',
+    icon: '/images/form-icons/influencers.webp',
     title: 'Lista Influencers Verdant',
     description:
       'As inscrições abrem na terça-feira, às 20h. Selecione o evento disponível na agenda para consultar a data, o horário e o valor da lista. Depois de escolher a data, selecione um Influencer associado àquele evento. Cada evento encerra as inscrições às 19h da própria data.',
   },
   {
     key: 'LISTA_LOVERS',
+    icon: '/images/form-icons/lovers.webp',
     title: 'Lista Canal Lover Verdant',
     description:
       'Não perca a chance de garantir sua presença em uma noite incrível com a gente! Selecione o evento disponível na agenda. A opção mostra a data, o valor e o horário da lista. É permitido um nome por resposta. As inscrições encerram às 19h do dia do evento. Não esqueça seu RG e chegue dentro do horário da lista.',
   },
   {
     key: 'VIP',
+    icon: '/images/form-icons/vip.webp',
     title: 'Lista VIP Verdant',
     description:
       'Pessoas trans e artistas Drag podem solicitar inclusão na Lista VIP dos eventos habilitados. A entrada VIP é gratuita e liberada após o horário de Open Bar. Para validar a inclusão, apresente-se à equipe responsável depois do encerramento desse período. Artistas Drag devem estar montadas e produzidas no momento da entrada.',
   },
   {
     key: 'ANIVERSARIO',
+    icon: '/images/form-icons/aniversario.webp',
     title: 'Lista de Aniversário Verdant',
     description:
       'Celebre seu aniversário em grande estilo na Verdant! O aniversariante tem entrada VIP gratuita. A disponibilidade da área VIP na pista SKY depende de ela estar aberta e da capacidade do local. O benefício não é válido em festas especiais. Você pode trazer um bolo e entregá-lo a um segurança para guardar na geladeira. Envie a lista até 15h do dia do evento. Confira os nomes antes de enviar: a lista não pode ser alterada depois do envio.',

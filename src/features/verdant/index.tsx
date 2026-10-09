@@ -337,7 +337,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
             <Card key={definition.key} className='verdant-form-group'>
               <CardHeader>
                 <div className='verdant-form-group-head'>
-                  <div><CardTitle>{definition.title}</CardTitle><CardDescription>{definition.description}</CardDescription></div>
+                  <div className='verdant-form-link-title'><img src={definition.icon} width={56} height={56} loading='lazy' decoding='async' alt='' /><div><CardTitle>{definition.title}</CardTitle><CardDescription>{definition.description}</CardDescription></div></div>
                   <div className='verdant-form-group-actions'><span className='verdant-counter'>{enabled} de {configs.length} datas habilitadas</span><Button type='button' variant='outline' size='sm' onClick={() => copyText(formLink(definition.key))}><Copy size={14} /> Copiar link</Button><Button asChild type='button' variant='ghost' size='sm'><a href={formLink(definition.key)} target='_blank' rel='noreferrer'><ExternalLink size={14} /> Abrir página</a></Button></div>
                 </div>
                 <code className='verdant-public-url'>{formLink(definition.key)}</code>

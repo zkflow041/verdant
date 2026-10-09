@@ -183,7 +183,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     <PublicShell>
       <div className='verdant-public-card'>
         <div className='verdant-pride-rule' />
-        <h1>{definition.title}</h1>
+        <div className='verdant-public-form-title'><img src={definition.icon} width={72} height={72} fetchPriority='high' decoding='async' alt='' /><h1>{definition.title}</h1></div>
         <p className='verdant-public-description'>{definition.description}</p>
         {complete ? (
           <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>Inscrição recebida</h2><p>{savedOnServer ? 'Sua resposta foi salva com segurança.' : 'Não foi possível confirmar o envio.'} Confira os dados antes de fechar esta página.</p><Button className='verdant-public-primary' onClick={() => { setComplete(false); setMessage('') }}>Enviar outra resposta</Button></div>
