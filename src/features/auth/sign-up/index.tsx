@@ -9,7 +9,7 @@ export function SignUp() {
         <CardHeader>
           <CardTitle className='text-lg tracking-tight'>Acesso da equipe</CardTitle>
           <CardDescription>
-            O cadastro público está desativado. Solicite sua conta ao administrador da Central Verdant.{' '}
+            O cadastro público está desativado. Solicite sua conta à equipe @verdantcwb.{' '}
             <Link
               to='/sign-in'
               className='underline underline-offset-4 hover:text-primary'
