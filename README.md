@@ -119,9 +119,13 @@ Crafted with 🤍 by [@satnaing](https://github.com/satnaing)
 Licensed under the [MIT License](https://choosealicense.com/licenses/mit/)
 # Acesso seguro da Central Verdant
 
-O login da equipe é validado no servidor por nome de usuário. Não há cadastro público nem senha padrão. As senhas ficam armazenadas como hash scrypt na variável privada `VERDANT_USERS_JSON` do ambiente de produção. Não coloque essa variável em arquivos versionados.
+O login da equipe é validado no servidor por nome de usuário ou e-mail. Não há cadastro público nem senha padrão. As contas iniciais podem ser configuradas na variável privada `VERDANT_USERS_JSON` do ambiente de produção; não coloque essa variável em arquivos versionados.
 
-Para gerar um hash individual, abra um terminal no projeto e execute `npm run auth:hash`. Digite a senha duas vezes; os caracteres não aparecem na tela. Use uma senha exclusiva com pelo menos 12 caracteres. Repita para cada integrante e configure no Hostinger uma variável `VERDANT_USERS_JSON` com uma lista JSON neste formato:
+Depois de entrar no painel, a equipe pode cadastrar novos acessos em **Equipe → Cadastrar usuário**. O formulário aceita e-mail de qualquer domínio, valida o formato, exige senha com pelo menos 12 caracteres e confere a confirmação. O servidor gera um hash scrypt e grava a conta em `storage/team-users.json`; a senha em texto aberto não é salva. Não é necessário criar um hash manual para esses novos usuários.
+
+O cadastro dentro do painel exige uma sessão autenticada e não existe cadastro público. As contas novas ficam disponíveis para login pelo nome de usuário ou e-mail. Em Hostinger, confirme que a pasta `storage` é persistente entre reinicializações e implantações para manter os acessos criados.
+
+Para configurar uma conta inicial manualmente, abra um terminal no projeto e execute `npm run auth:hash`. Digite a senha duas vezes; os caracteres não aparecem na tela. Use uma senha exclusiva com pelo menos 12 caracteres e configure a variável privada `VERDANT_USERS_JSON` como lista JSON:
 
 ```json
 [
@@ -131,7 +135,7 @@ Para gerar um hash individual, abra um terminal no projeto e execute `npm run au
 ]
 ```
 
-`username` e `passwordHash` são suficientes; o e-mail é opcional e não é usado para entrar. Para manter compatibilidade com configurações antigas, contas que ainda tenham `email` sem `username` continuam podendo entrar pelo identificador anterior ao `@` ou pelo e-mail completo. Não existe cadastro público: a equipe é configurada pelo administrador na variável privada da Hostinger.
+`username` e `passwordHash` são suficientes; o e-mail é opcional. Para manter compatibilidade com configurações antigas, contas que ainda tenham `email` sem `username` continuam podendo entrar pelo identificador anterior ao `@` ou pelo e-mail completo.
 
 O servidor cria sessões em cookie `HttpOnly`, `Secure` em produção e `SameSite=Lax`, com validade de 12 horas e bloqueio temporário após cinco tentativas inválidas. As rotas privadas `/api/state` exigem sessão. Os formulários públicos usam `/api/public/forms/:slug`, que retorna apenas datas, regras e opções públicas necessárias; não retorna cadastros completos nem inscrições anteriores.
 
