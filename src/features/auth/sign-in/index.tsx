@@ -1,4 +1,4 @@
-import { Link, useSearch } from '@tanstack/react-router'
+import { useSearch } from '@tanstack/react-router'
 import {
   Card,
   CardContent,
@@ -19,39 +19,13 @@ export function SignIn() {
         <CardHeader>
           <CardTitle className='text-lg tracking-tight'>Entrar</CardTitle>
           <CardDescription>
-            Informe seu e-mail e senha para acessar{' '}
-            <br className='max-sm:hidden' /> sua conta. Ainda não tem uma
-            conta?{' '}
-            <Link
-              to='/sign-up'
-              className='text-nowrap underline underline-offset-4 hover:text-primary'
-            >
-              Criar conta
-            </Link>
+            Entre com o acesso individual da equipe Verdant. As contas são liberadas pelo administrador.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <UserAuthForm redirectTo={redirect} />
         </CardContent>
-        <CardFooter>
-          <p className='px-8 text-center text-sm text-muted-foreground'>
-            Ao entrar, você concorda com nossos{' '}
-            <a
-              href='/terms'
-              className='underline underline-offset-4 hover:text-primary'
-            >
-              Termos de serviço
-            </a>{' '}
-            e{' '}
-            <a
-              href='/privacy'
-              className='underline underline-offset-4 hover:text-primary'
-            >
-              Política de privacidade
-            </a>
-            .
-          </p>
-        </CardFooter>
+        <CardFooter><p className='px-8 text-center text-xs text-muted-foreground'>Sessão privada com validade de 12 horas. Nunca compartilhe sua senha.</p></CardFooter>
       </Card>
     </AuthLayout>
   )

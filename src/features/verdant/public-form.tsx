@@ -9,9 +9,11 @@ import {
   isOpen,
   money,
   type FormKey,
+  type FormConfig,
+  type Person,
   type Registration,
+  type VerdantEvent,
 } from './data'
-import { useVerdantStore } from './store'
 import './verdant.css'
 
 const keyBySlug: Record<string, FormKey> = {
@@ -36,11 +38,9 @@ function formatDeadline(date: string, cutoff: string) {
 
 export function VerdantPublicForm({ slug }: { slug: string }) {
   const key = keyBySlug[slug.toLowerCase()]
-  const data = useVerdantStore((state) => state.data)
-  const ready = useVerdantStore((state) => state.ready)
-  const serverConnected = useVerdantStore((state) => state.serverConnected)
-  const initialize = useVerdantStore((state) => state.initialize)
-  const submit = useVerdantStore((state) => state.submit)
+  const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: Person[] }>({ events: [], forms: [], people: [] })
+  const [ready, setReady] = useState(false)
+  const [serverConnected, setServerConnected] = useState(false)
   const [now, setNow] = useState(Date.now())
   const [eventId, setEventId] = useState('')
   const [message, setMessage] = useState('')
@@ -50,10 +50,29 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   const definition = FORM_DEFS.find((form) => form.key === key)
 
   useEffect(() => {
-    void initialize()
+    let mounted = true
+    const load = async () => {
+      if (!key) { setReady(true); return }
+      try {
+        const response = await fetch(`/api/public/forms/${slug.toLowerCase()}`, { cache: 'no-store' })
+        if (!response.ok) throw new Error('Serviço indisponível')
+        const result = await response.json() as { events: VerdantEvent[]; forms: FormConfig[]; people: Person[] }
+        if (mounted) {
+          setData(result)
+          setServerConnected(true)
+        }
+      } catch {
+        if (mounted) setServerConnected(false)
+      } finally {
+        if (mounted) setReady(true)
+      }
+    }
+    setReady(false)
+    void load()
+    const refresh = window.setInterval(() => { void load() }, 20_000)
     const timer = window.setInterval(() => setNow(Date.now()), 20_000)
-    return () => window.clearInterval(timer)
-  }, [initialize])
+    return () => { mounted = false; window.clearInterval(timer); window.clearInterval(refresh) }
+  }, [key, slug])
 
   const availableEvents = useMemo(() => {
     if (!key) return []
@@ -124,11 +143,19 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     }
     setSaving(true)
     try {
-      const destination = await submit(registration)
-      setSavedOnServer(destination === 'server')
+      const response = await fetch('/api/registrations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(registration),
+      })
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error || 'Não foi possível concluir a inscrição.')
+      setSavedOnServer(true)
       setComplete(true)
       form.reset()
       setEventId('')
+      const refreshed = await fetch(`/api/public/forms/${slug.toLowerCase()}`, { cache: 'no-store' })
+      if (refreshed.ok) setData(await refreshed.json())
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Não foi possível concluir a inscrição.')
     } finally {
@@ -147,9 +174,10 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
         <h1>{definition.title}</h1>
         <p className='verdant-public-description'>{definition.description}</p>
         {complete ? (
-          <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>Inscrição recebida</h2><p>{savedOnServer ? 'Sua resposta foi salva no servidor.' : 'Sua resposta foi salva neste navegador para o teste.'} Confira os dados antes de fechar esta página.</p><Button onClick={() => { setComplete(false); setMessage('') }}>Enviar outra resposta</Button></div>
+          <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>Inscrição recebida</h2><p>{savedOnServer ? 'Sua resposta foi salva com segurança.' : 'Não foi possível confirmar o envio.'} Confira os dados antes de fechar esta página.</p><Button onClick={() => { setComplete(false); setMessage('') }}>Enviar outra resposta</Button></div>
         ) : (
           <form className='verdant-public-form' onSubmit={onSubmit}>
+            {!serverConnected && ready && <div role='alert' className='verdant-public-alert'>Formulário temporariamente indisponível. Tente novamente em alguns instantes.</div>}
             <label className='verdant-field'>Nome completo<input name='name' autoComplete='name' maxLength={160} required placeholder='Seu nome completo' /></label>
             <label className='verdant-field'>WhatsApp com DDD<input name='whatsapp' type='tel' autoComplete='tel' inputMode='tel' required placeholder='(41) 99999-9999' /></label>
             <label className='verdant-field'>E-mail<input name='email' type='email' autoComplete='email' required placeholder='voce@exemplo.com' /></label>
@@ -174,8 +202,8 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             {config?.extra && <div className='verdant-public-alert'>{config.extra}</div>}
             <div className='verdant-field'><span>Aceita receber novidades?</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required /> Sim</label><label><input type='radio' name='consent' value='nao' required /> Não</label></div></div>
             {message && <div role='alert' className='verdant-public-alert'>{message}</div>}
-            <Button type='submit' className='w-full' disabled={saving || !ready || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
-            <div className='text-center text-xs text-muted-foreground'>{serverConnected ? 'Resposta gravada na base da Verdant.' : 'Modo de teste: resposta salva neste navegador.'}</div>
+            <Button type='submit' className='w-full' disabled={saving || !ready || !serverConnected || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
+            <div className='text-center text-xs text-muted-foreground'>{serverConnected ? 'Resposta gravada na base da Verdant.' : 'O envio fica disponível quando o servidor estiver conectado.'}</div>
           </form>
         )}
       </div>

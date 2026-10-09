@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import useDialogState from '@/hooks/use-dialog-state'
+import { useAuthStore } from '@/stores/auth-store'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,6 +17,7 @@ import { SignOutDialog } from '@/components/sign-out-dialog'
 
 export function ProfileDropdown() {
   const [open, setOpen] = useDialogState()
+  const email = useAuthStore((state) => state.auth.user?.email)
 
   return (
     <>
@@ -33,7 +35,7 @@ export function ProfileDropdown() {
             <div className='flex flex-col gap-1.5'>
               <p className='text-sm leading-none font-medium'>Equipe Verdant</p>
               <p className='text-xs leading-none text-muted-foreground'>
-                Acesso interno
+                {email || 'Acesso interno'}
               </p>
             </div>
           </DropdownMenuLabel>
