@@ -1,14 +1,23 @@
 import { createServer } from 'node:http'
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const dist = path.join(root, 'dist')
 const seedPath = path.join(root, 'src', 'features', 'verdant', 'seed.json')
 const dataPath = process.env.VERDANT_DATA_FILE || path.join(root, 'storage', 'verdant.json')
 const port = Number(process.env.PORT || 3000)
+const scrypt = promisify(scryptCallback)
+const SESSION_COOKIE = 'verdant_session'
+const SESSION_TTL = 12 * 60 * 60 * 1000
+const sessions = new Map()
+const loginAttempts = new Map()
+const submissionAttempts = new Map()
+const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -45,6 +54,105 @@ function saveState(state) {
 function sendJson(response, status, value) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   response.end(JSON.stringify(value))
+}
+
+function cookieValue(request, name) {
+  const prefix = `${name}=`
+  return (request.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix))?.slice(prefix.length) || ''
+}
+
+function sessionUser(request) {
+  const token = cookieValue(request, SESSION_COOKIE)
+  const session = token ? sessions.get(token) : null
+  if (!session || session.expiresAt <= Date.now()) {
+    if (token) sessions.delete(token)
+    return null
+  }
+  return { email: session.email, role: 'admin', exp: session.expiresAt }
+}
+
+function configuredUsers() {
+  try {
+    const users = JSON.parse(process.env.VERDANT_USERS_JSON || '[]')
+    return Array.isArray(users) ? users.filter((user) => typeof user.email === 'string' && typeof user.passwordHash === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+async function passwordMatches(password, storedHash) {
+  const [algorithm, cost, blockSize, parallelism, saltHex, expectedHex] = String(storedHash).split('$')
+  if (algorithm !== 'scrypt' || !saltHex || !expectedHex) return false
+  const expected = Buffer.from(expectedHex, 'hex')
+  if (expected.length !== 64) return false
+  try {
+    const actual = await scrypt(password, Buffer.from(saltHex, 'hex'), 64, {
+      N: Number(cost), r: Number(blockSize), p: Number(parallelism), maxmem: 64 * 1024 * 1024,
+    })
+    return timingSafeEqual(actual, expected)
+  } catch {
+    return false
+  }
+}
+
+function requestIp(request) {
+  return String(request.headers['x-forwarded-for'] || request.socket.remoteAddress || 'unknown').split(',')[0].trim()
+}
+
+function loginIsLimited(ip) {
+  const entry = loginAttempts.get(ip)
+  if (!entry) return false
+  if (entry.resetAt <= Date.now()) {
+    loginAttempts.delete(ip)
+    return false
+  }
+  return entry.count >= 5
+}
+
+function recordFailedLogin(ip) {
+  const current = loginAttempts.get(ip)
+  if (!current || current.resetAt <= Date.now()) loginAttempts.set(ip, { count: 1, resetAt: Date.now() + 15 * 60 * 1000 })
+  else current.count += 1
+}
+
+function submissionIsLimited(ip) {
+  const current = submissionAttempts.get(ip)
+  if (!current || current.resetAt <= Date.now()) {
+    submissionAttempts.set(ip, { count: 0, resetAt: Date.now() + 60 * 60 * 1000 })
+    return false
+  }
+  return current.count >= 30
+}
+
+function recordSubmission(ip) {
+  const current = submissionAttempts.get(ip)
+  if (current) current.count += 1
+}
+
+function secureCookie(request) {
+  return process.env.NODE_ENV === 'production' || request.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+}
+
+function publicFormData(state, slug) {
+  const key = PUBLIC_FORM_KEYS[slug]
+  if (!key) return null
+  const now = Date.now()
+  const configs = state.forms.filter((form) => form.key === key && form.enabled).filter((form) => {
+    const event = state.events.find((item) => item.id === form.eventId && item.active)
+    if (!event) return false
+    const opens = dateTime(form.openAt)
+    const closes = dateTime(`${event.date}T${form.cutoff || (key === 'ANIVERSARIO' ? '15:00' : '19:00')}`)
+    return Number.isFinite(opens) && Number.isFinite(closes) && now >= opens && now < closes
+  })
+  const eventIds = new Set(configs.map((form) => form.eventId))
+  const events = state.events.filter((event) => event.active && eventIds.has(event.id))
+  const kind = key === 'DJS' ? 'DJ' : key === 'INFLUENCIADORES' ? 'INFLUENCIADORES' : ''
+  const people = kind ? state.people.filter((person) => person.active && person.kind === kind && person.eventIds.some((id) => eventIds.has(id))).map(({ id, kind: personKind, name, eventIds: linkedEvents, eventDetails }) => ({
+    id, kind: personKind, name,
+    eventIds: linkedEvents.filter((id) => eventIds.has(id)),
+    eventDetails: Object.fromEntries(Object.entries(eventDetails || {}).filter(([id]) => eventIds.has(id))),
+  })) : []
+  return { key, events, forms: configs, people }
 }
 
 async function bodyJson(request) {
@@ -156,13 +264,51 @@ async function serveStatic(request, response, pathname) {
 const server = createServer(async (request, response) => {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`)
   try {
+    if (request.method === 'POST' && url.pathname === '/api/auth/login') {
+      const ip = requestIp(request)
+      if (loginIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas tentativas. Aguarde 15 minutos e tente novamente.' })
+      const payload = await bodyJson(request)
+      const email = String(payload.email || '').trim().toLowerCase()
+      const password = String(payload.password || '')
+      const users = configuredUsers()
+      if (!users.length) return sendJson(response, 503, { error: 'O acesso seguro ainda não foi configurado pelo administrador.' })
+      const user = users.find((item) => item.email.toLowerCase() === email)
+      const matched = await passwordMatches(password, user?.passwordHash || `scrypt$16384$8$1$${'00'.repeat(16)}$${'ff'.repeat(64)}`)
+      if (!user || !matched) {
+        recordFailedLogin(ip)
+        return sendJson(response, 401, { error: 'E-mail ou senha inválidos.' })
+      }
+      loginAttempts.delete(ip)
+      const token = randomBytes(32).toString('base64url')
+      const expiresAt = Date.now() + SESSION_TTL
+      sessions.set(token, { email: user.email, expiresAt })
+      response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL / 1000)}${secureCookie(request)}`)
+      return sendJson(response, 200, { user: { email: user.email, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/auth/session') {
+      const user = sessionUser(request)
+      return user ? sendJson(response, 200, { user: { ...user, accountNo: 'verdant-team', role: ['admin'] } }) : sendJson(response, 401, { authenticated: false })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/auth/logout') {
+      const token = cookieValue(request, SESSION_COOKIE)
+      if (token) sessions.delete(token)
+      response.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie(request)}`)
+      return sendJson(response, 200, { ok: true })
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/api/public/forms/')) {
+      const slug = decodeURIComponent(url.pathname.slice('/api/public/forms/'.length)).toLowerCase()
+      const publicData = publicFormData(await readState(), slug)
+      return publicData ? sendJson(response, 200, publicData) : sendJson(response, 404, { error: 'Formulário não encontrado.' })
+    }
     if (request.method === 'GET' && url.pathname === '/api/health') {
       return sendJson(response, 200, { ok: true, updatedAt: (await readState()).updatedAt || '' })
     }
     if (request.method === 'GET' && url.pathname === '/api/state') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       return sendJson(response, 200, await readState())
     }
     if (request.method === 'PUT' && url.pathname === '/api/state') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const next = await bodyJson(request)
       if (!Array.isArray(next.events) || !Array.isArray(next.forms) || !Array.isArray(next.people) || !Array.isArray(next.registrations)) {
         return sendJson(response, 400, { error: 'Estrutura de dados inválida.' })
@@ -172,12 +318,15 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, next)
     }
     if (request.method === 'POST' && url.pathname === '/api/registrations') {
+      const ip = requestIp(request)
+      if (submissionIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas inscrições foram enviadas deste acesso. Tente novamente mais tarde.' })
       const payload = await bodyJson(request)
       const state = await readState()
       const registration = validateSubmission(state, payload)
       const next = { ...state, registrations: [registration, ...state.registrations], updatedAt: new Date().toISOString() }
       await saveState(next)
-      return sendJson(response, 201, { ok: true, state: next })
+      recordSubmission(ip)
+      return sendJson(response, 201, { ok: true })
     }
     if (request.method === 'GET') return serveStatic(request, response, url.pathname)
     return sendJson(response, 404, { error: 'Rota não encontrada.' })
