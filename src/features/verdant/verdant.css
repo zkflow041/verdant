@@ -129,10 +129,16 @@
 .verdant-link-fields .verdant-field { font-size: 10px; }
 .verdant-link-fields input { min-height: 32px; padding: 5px 7px; font-size: 11px; }
 .verdant-export-grid,.verdant-settings-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.verdant-export-card { display: flex; min-height: 274px; flex-direction: column; }
+.verdant-export-card [data-slot=card-header] { min-height: 145px; align-content: start; }
+.verdant-export-card [data-slot=card-content] { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 14px; }
 .verdant-export-icon { margin-bottom: 10px; }
-.verdant-export-count { display: grid; gap: 2px; margin-bottom: 14px; font-size: 28px; font-weight: 700; }
+.verdant-export-count { display: grid; min-height: 58px; align-content: start; gap: 2px; margin: 0; font-size: 28px; font-weight: 700; }
 .verdant-export-count small { color: var(--muted-foreground); font-size: 11px; font-weight: 400; }
 .verdant-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.verdant-report-primary,.verdant-report-primary:hover:not(:disabled) { border: 0; background: linear-gradient(105deg, #299bd7 0%, #7657cf 43%, #c94e9f 100%); color: #fff; }
+.verdant-report-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.verdant-report-primary:disabled { opacity: .55; }
 .verdant-report-print { display: none; }
 .verdant-setting-content { display: grid; gap: 11px; color: var(--muted-foreground); font-size: 13px; }
 .verdant-setting-content p { margin: 0; line-height: 1.5; }
