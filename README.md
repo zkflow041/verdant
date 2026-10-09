@@ -125,13 +125,13 @@ Para gerar um hash individual, abra um terminal no projeto e execute `npm run au
 
 ```json
 [
-  { "username": "bruno", "email": "pessoa1@empresa.com", "passwordHash": "HASH_GERADO_1" },
-  { "username": "equipe2", "email": "pessoa2@empresa.com", "passwordHash": "HASH_GERADO_2" },
-  { "username": "equipe3", "email": "pessoa3@empresa.com", "passwordHash": "HASH_GERADO_3" }
+  { "username": "bruno", "passwordHash": "HASH_SCRYPT_GERADO_1" },
+  { "username": "membro2", "passwordHash": "HASH_SCRYPT_GERADO_2" },
+  { "username": "membro3", "passwordHash": "HASH_SCRYPT_GERADO_3" }
 ]
 ```
 
-Escolha um nome de usuário exclusivo para cada integrante. Para manter compatibilidade com cadastros antigos, se `username` não estiver definido o servidor também aceita a parte do e-mail anterior ao `@`.
+`username` e `passwordHash` são suficientes; o e-mail é opcional e não é usado para entrar. Para manter compatibilidade com configurações antigas, contas que ainda tenham `email` sem `username` continuam podendo entrar pelo identificador anterior ao `@` ou pelo e-mail completo. Não existe cadastro público: a equipe é configurada pelo administrador na variável privada da Hostinger.
 
 O servidor cria sessões em cookie `HttpOnly`, `Secure` em produção e `SameSite=Lax`, com validade de 12 horas e bloqueio temporário após cinco tentativas inválidas. As rotas privadas `/api/state` exigem sessão. Os formulários públicos usam `/api/public/forms/:slug`, que retorna apenas datas, regras e opções públicas necessárias; não retorna cadastros completos nem inscrições anteriores.
 
