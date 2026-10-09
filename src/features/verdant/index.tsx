@@ -51,7 +51,7 @@ import {
 import { useVerdantStore } from './store'
 import './verdant.css'
 
-type Section = 'agenda' | 'formularios' | 'inscricoes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
+type Section = 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
 
 const slugByForm: Record<FormKey, string> = {
   DJS: 'djs',
@@ -64,7 +64,7 @@ const slugByForm: Record<FormKey, string> = {
 const sectionInfo: Record<Section, { title: string; description: string }> = {
   agenda: { title: 'Agenda de eventos', description: 'Cadastre qualquer data, inclusive feriados, e configure suas listas por evento.' },
   formularios: { title: 'Formulários públicos', description: 'Cada lista tem seu link fixo; novas datas entram como opções no mesmo formulário.' },
-  inscricoes: { title: 'Inscrições recebidas', description: 'Consulte e filtre as respostas enviadas pelos formulários Verdant.' },
+  clientes: { title: 'Clientes', description: 'Consulte em um só lugar os contatos e as inscrições recebidas pelos formulários. Cada linha representa uma inscrição; uma pessoa pode aparecer mais de uma vez.' },
   djs: { title: 'Cadastro de DJs', description: 'Mantenha o cadastro geral e escolha, em cada evento, quem aparece na lista.' },
   influencers: { title: 'Cadastro de Influencers', description: 'Mantenha o cadastro geral e vincule cada pessoa às datas em que participará.' },
   exportacoes: { title: 'Exportações', description: 'Prepare a lista de portaria, leads e relatórios de profissionais.' },
@@ -177,7 +177,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
         </div>
         {section === 'agenda' && <AgendaPage data={data} update={update} />}
         {section === 'formularios' && <FormsPage data={data} update={update} />}
-        {section === 'inscricoes' && <RegistrationsPage data={data} />}
+        {section === 'clientes' && <RegistrationsPage data={data} />}
         {section === 'djs' && <PeoplePage kind='DJ' data={data} update={update} />}
         {section === 'influencers' && <PeoplePage kind='INFLUENCIADORES' data={data} update={update} />}
         {section === 'exportacoes' && <ExportsPage data={data} />}
@@ -401,7 +401,7 @@ function RegistrationsPage({ data }: { data: VerdantState }) {
   })
   return (
     <>
-      <SectionHeading section='inscricoes' />
+      <SectionHeading section='clientes' />
       <Card>
         <CardContent className='pt-6'>
           <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder='Buscar nome, WhatsApp, e-mail ou evento' /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Todos os eventos</option>{data.events.map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>Todas as listas</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}>{form.title}</option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>Todos os consentimentos</option><option value='sim'>Aceitou novidades</option><option value='nao'>Não aceitou</option></select></div>
@@ -509,7 +509,7 @@ function PersonEditor({ person, events, update }: { person: Person; events: Verd
   )
 }
 
-function ExportsPage({ data }: { data: VerdantState }) {
+export function VerdantReports({ data, embedded = false }: { data: VerdantState; embedded?: boolean }) {
   const [eventId, setEventId] = useState(data.events.find((event) => event.active)?.id ?? '')
   const event = eventById(data, eventId)
   const eventRows = data.registrations.filter((row) => row.eventId === eventId)
@@ -534,7 +534,7 @@ function ExportsPage({ data }: { data: VerdantState }) {
 
   return (
     <>
-      <SectionHeading section='exportacoes' />
+      {embedded ? <div className='verdant-page-heading'><div><div className='verdant-eyebrow'>CENTRAL VERDANT</div><h2>Exportações e relatórios</h2><p>Prepare listas de portaria, leads e relatórios da equipe em um só lugar.</p></div></div> : <SectionHeading section='exportacoes' />}
       <div className='verdant-export-grid'>
         <Card><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>Lista de portaria</CardTitle><CardDescription>Escolha o evento, confira os nomes e use Imprimir para salvar em PDF.</CardDescription></CardHeader><CardContent><label className='verdant-field'>Evento<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Selecione</option>{data.events.map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label><div className='verdant-print-area'><h2>{event?.name ?? 'Lista de portaria'}{event ? ` · ${compactDate(event.date)}` : ''}</h2><table><thead><tr><th>Nome</th><th>Lista / opção</th></tr></thead><tbody>{doorRows.map((row, index) => <tr key={`${row.name}-${index}`}><td>{row.name}</td><td>{row.detail}</td></tr>)}</tbody></table>{!doorRows.length && <p>Nenhuma inscrição registrada para este evento.</p>}</div><Button className='mt-4' onClick={() => window.print()} disabled={!event}><Printer size={15} /> Preparar PDF / imprimir</Button></CardContent></Card>
         <Card><CardHeader><div className='verdant-export-icon'><FileSpreadsheet size={18} /></div><CardTitle>Leads com consentimento</CardTitle><CardDescription>Somente quem aceitou novidades; nome, WhatsApp e e-mail.</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{data.registrations.filter((row) => row.consent).length}<small>contatos autorizados</small></div><Button onClick={exportLeads}><ArrowDownToLine size={15} /> Baixar CSV</Button></CardContent></Card>
@@ -543,6 +543,10 @@ function ExportsPage({ data }: { data: VerdantState }) {
       </div>
     </>
   )
+}
+
+function ExportsPage({ data }: { data: VerdantState }) {
+  return <VerdantReports data={data} />
 }
 
 function SettingsPage({ data }: { data: VerdantState }) {
