@@ -1,6 +1,23 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import './theme.css';
+[data-slot='button'].verdant-gradient-button {
+  border: 0;
+  background: linear-gradient(105deg, #299bd7 0%, #7657cf 43%, #c94e9f 100%);
+  color: #fff;
+  box-shadow: 0 7px 22px rgb(155 79 197 / 22%);
+  transition: filter 160ms ease, box-shadow 160ms ease;
+}
+
+[data-slot='button'].verdant-gradient-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 9px 26px rgb(155 79 197 / 30%);
+}
+
+[data-slot='button'].verdant-gradient-button:disabled {
+  opacity: .55;
+}
+
 
 @custom-variant dark (&:is(.dark *));
 
