@@ -17,7 +17,7 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { Analytics } from './components/analytics'
 import { Overview } from './components/overview'
 import { RecentSales } from './components/recent-sales'
-import { DashboardVerdantShortcut } from '@/features/verdant'
+import { DashboardVerdantShortcut, VerdantReports } from '@/features/verdant'
 import { useEffect } from 'react'
 import { useVerdantStore } from '@/features/verdant/store'
 
@@ -28,6 +28,8 @@ export function Dashboard() {
   const activeEvents = data.events.filter((event) => event.active).length
   const enabledForms = data.forms.filter((form) => form.enabled).length
   const activeProfessionals = data.people.filter((person) => person.active).length
+  const activeDjs = data.people.filter((person) => person.active && person.kind === 'DJ').length
+  const activeInfluencers = data.people.filter((person) => person.active && person.kind === 'INFLUENCIADORES').length
   return (
     <>
       <Header>
@@ -53,7 +55,7 @@ export function Dashboard() {
             <TabsList>
               <TabsTrigger value='overview'>Visão geral</TabsTrigger>
               <TabsTrigger value='analytics'>Análises</TabsTrigger>
-              <TabsTrigger value='reports' disabled>
+              <TabsTrigger value='reports'>
                 Relatórios
               </TabsTrigger>
               <TabsTrigger value='notifications' disabled>
@@ -91,7 +93,7 @@ export function Dashboard() {
               </Card>
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Listas habilitadas</CardTitle>
+                  <CardTitle className='text-sm font-medium'>Opções de lista habilitadas</CardTitle>
                   <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeLinecap='round' strokeLinejoin='round' strokeWidth='2' className='h-4 w-4 text-muted-foreground'>
                     <rect width='20' height='14' x='2' y='5' rx='2' />
                     <path d='M2 10h20' />
@@ -99,25 +101,25 @@ export function Dashboard() {
                 </CardHeader>
                 <CardContent>
                   <div className='text-2xl font-bold'>{enabledForms}</div>
-                  <p className='text-xs text-muted-foreground'>Opções configuradas por evento</p>
+                  <p className='text-xs text-muted-foreground'>Combinações de formulário e evento</p>
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Profissionais ativos</CardTitle>
+                  <CardTitle className='text-sm font-medium'>Profissionais cadastrados</CardTitle>
                   <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeLinecap='round' strokeLinejoin='round' strokeWidth='2' className='h-4 w-4 text-muted-foreground'>
                     <path d='M22 12h-4l-3 9L9 3l-3 9H2' />
                   </svg>
                 </CardHeader>
                 <CardContent>
                   <div className='text-2xl font-bold'>{activeProfessionals}</div>
-                  <p className='text-xs text-muted-foreground'>DJs e Influencers cadastrados</p>
+                  <p className='text-xs text-muted-foreground'>{activeDjs} DJs · {activeInfluencers} Influencers ativos</p>
                 </CardContent>
               </Card>
             </div>
             <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
               <Card className='col-span-1 lg:col-span-4'>
-                <CardHeader><CardTitle>Inscrições por mês</CardTitle></CardHeader>
+                <CardHeader><CardTitle>Inscrições por período</CardTitle></CardHeader>
                 <CardContent className='ps-2'><Overview registrations={data.registrations} /></CardContent>
               </Card>
               <Card className='col-span-1 lg:col-span-3'>
@@ -130,6 +132,7 @@ export function Dashboard() {
             </div>
           </TabsContent>
           <TabsContent value='analytics' className='space-y-4'><Analytics /></TabsContent>
+          <TabsContent value='reports' className='space-y-4'><VerdantReports data={data} embedded /></TabsContent>
         </Tabs>
         <DashboardVerdantShortcut />
       </Main>
@@ -139,7 +142,7 @@ export function Dashboard() {
 
 const topNav = [
   { title: 'Visão geral', href: 'dashboard/overview', isActive: true, disabled: false },
-  { title: 'Clientes', href: 'dashboard/customers', isActive: false, disabled: true },
+  { title: 'Clientes', href: '/verdant/inscricoes', isActive: false, disabled: false },
   { title: 'Produtos', href: 'dashboard/products', isActive: false, disabled: true },
   { title: 'Configurações', href: 'dashboard/settings', isActive: false, disabled: true },
 ]
