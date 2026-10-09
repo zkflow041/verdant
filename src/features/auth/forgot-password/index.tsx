@@ -1,14 +1,5 @@
-import { Link } from '@tanstack/react-router'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { AuthLayout } from '../auth-layout'
-import { ForgotPasswordForm } from './components/forgot-password-form'
 
 export function ForgotPassword() {
   return (
@@ -19,25 +10,12 @@ export function ForgotPassword() {
             Recuperar senha
           </CardTitle>
           <CardDescription>
-            Informe o e-mail cadastrado e <br /> enviaremos um link para
-            redefinir sua senha.
+            A redefinição de senha é feita pelo administrador, para proteger o acesso individual da equipe.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ForgotPasswordForm />
+          <p className='text-sm text-muted-foreground'>Entre em contato com o administrador da Central Verdant para redefinir seu acesso.</p>
         </CardContent>
-        <CardFooter>
-          <p className='mx-auto px-8 text-center text-sm text-balance text-muted-foreground'>
-            Ainda não tem uma conta?{' '}
-            <Link
-              to='/sign-up'
-              className='underline underline-offset-4 hover:text-primary'
-            >
-              Criar conta
-            </Link>
-            .
-          </p>
-        </CardFooter>
       </Card>
     </AuthLayout>
   )
