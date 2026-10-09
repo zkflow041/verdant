@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "start": "node server.mjs",
+    "auth:hash": "node scripts/hash-password.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "format:check": "prettier --check .",
