@@ -1,0 +1,561 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from '@tanstack/react-router'
+import {
+  Archive,
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
+  AtSign,
+  CalendarDays,
+  ClipboardList,
+  Clock3,
+  Copy,
+  ExternalLink,
+  FileSpreadsheet,
+  Heart,
+  Headphones,
+  ListFilter,
+  Megaphone,
+  Music2,
+  Plus,
+  Printer,
+  Search,
+  Settings2,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import { Search as GlobalSearch } from '@/components/search'
+import { ThemeSwitch } from '@/components/theme-switch'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import {
+  eventById,
+  FORM_DEFS,
+  formTitle,
+  isOpen,
+  makeConfigs,
+  makeEvent,
+  openingDateFor,
+  weekday,
+  csvDownload,
+  type EventDetails,
+  type FormConfig,
+  type FormKey,
+  type Person,
+  type VerdantEvent,
+  type VerdantState,
+} from './data'
+import { useVerdantStore } from './store'
+import './verdant.css'
+
+type Section = 'agenda' | 'formularios' | 'inscricoes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
+
+const slugByForm: Record<FormKey, string> = {
+  DJS: 'djs',
+  INFLUENCIADORES: 'influencers',
+  LISTA_LOVERS: 'lover',
+  VIP: 'vip',
+  ANIVERSARIO: 'aniversario',
+}
+
+const sectionInfo: Record<Section, { title: string; description: string }> = {
+  agenda: { title: 'Agenda de eventos', description: 'Cadastre qualquer data, inclusive feriados, e configure suas listas por evento.' },
+  formularios: { title: 'Formulários públicos', description: 'Cada lista tem seu link fixo; novas datas entram como opções no mesmo formulário.' },
+  inscricoes: { title: 'Inscrições recebidas', description: 'Consulte e filtre as respostas enviadas pelos formulários Verdant.' },
+  djs: { title: 'Cadastro de DJs', description: 'Mantenha o cadastro geral e escolha, em cada evento, quem aparece na lista.' },
+  influencers: { title: 'Cadastro de Influencers', description: 'Mantenha o cadastro geral e vincule cada pessoa às datas em que participará.' },
+  exportacoes: { title: 'Exportações', description: 'Prepare a lista de portaria, leads e relatórios de profissionais.' },
+  configuracoes: { title: 'Configurações', description: 'Ajuste a operação dos formulários e confira a sincronização.' },
+}
+
+const isoDate = (date: Date) => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const compactDate = (date: string) => {
+  if (!date) return 'Data a definir'
+  const [year, month, day] = date.split('-')
+  return `${day}/${month}/${year}`
+}
+
+function formLink(key: FormKey) {
+  return `${window.location.origin}/lista/${slugByForm[key]}`
+}
+
+function copyText(value: string) {
+  if (!navigator.clipboard) {
+    toast.error('Copie o endereço exibido na tela.')
+    return
+  }
+  void navigator.clipboard.writeText(value).then(
+    () => toast.success('Link copiado.'),
+    () => toast.error('Não foi possível copiar o link.')
+  )
+}
+
+function SectionHeading({ section, action }: { section: Section; action?: React.ReactNode }) {
+  const info = sectionInfo[section]
+  return (
+    <div className='verdant-page-heading'>
+      <div>
+        <div className='verdant-eyebrow'>CENTRAL VERDANT</div>
+        <h1>{info.title}</h1>
+        <p>{info.description}</p>
+      </div>
+      {action && <div className='verdant-page-action'>{action}</div>}
+    </div>
+  )
+}
+
+function StatusPill({ open, enabled }: { open: boolean; enabled: boolean }) {
+  const label = open ? 'Inscrições abertas' : enabled ? 'Fora do prazo' : 'Desativado'
+  return <span className={`verdant-status ${open ? 'is-open' : enabled ? 'is-scheduled' : ''}`}>{label}</span>
+}
+
+function DashboardLinkCard() {
+  const data = useVerdantStore((s) => s.data)
+  const initialize = useVerdantStore((s) => s.initialize)
+  const count = data.registrations.length
+  const opened = data.forms.filter((form) => isOpen(data, form.key, form.eventId)).length
+  useEffect(() => { void initialize() }, [initialize])
+  return (
+    <Card className='verdant-shortcut-card'>
+      <CardHeader className='pb-3'>
+        <div className='flex items-center justify-between gap-3'>
+          <div>
+            <CardTitle className='text-base'>Operação de listas Verdant</CardTitle>
+            <CardDescription className='mt-1'>Agenda e formulários públicos</CardDescription>
+          </div>
+          <div className='verdant-shortcut-mark'><ClipboardList size={19} /></div>
+        </div>
+      </CardHeader>
+      <CardContent className='flex flex-wrap items-center gap-3'>
+        <span className='verdant-stat-inline'>{data.events.filter((event) => event.active).length} eventos ativos</span>
+        <span className='verdant-stat-inline'>{opened} opções abertas</span>
+        <span className='verdant-stat-inline'>{count} inscrições</span>
+        <Button asChild size='sm' className='ms-auto'>
+          <Link to='/verdant/agenda'>Abrir operação <ArrowRight size={15} /></Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
+  const data = useVerdantStore((s) => s.data)
+  const ready = useVerdantStore((s) => s.ready)
+  const serverConnected = useVerdantStore((s) => s.serverConnected)
+  const initialize = useVerdantStore((s) => s.initialize)
+  const update = useVerdantStore((s) => s.update)
+  const section = (sectionName && sectionName in sectionInfo ? sectionName : 'agenda') as Section
+
+  useEffect(() => { void initialize() }, [initialize])
+
+  return (
+    <>
+      <Header fixed className='bg-background/95 backdrop-blur'>
+        <div className='flex min-w-0 flex-1 items-center gap-3'>
+          <img className='verdant-header-logo' src='/images/verdant-logo-colorida.png' alt='Verdant' />
+          <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>Operação</span>
+        </div>
+        <GlobalSearch />
+        <ThemeSwitch />
+        <ConfigDrawer />
+        <ProfileDropdown />
+      </Header>
+      <Main className='verdant-main'>
+        <div className='verdant-workspace-status'>
+          <span className={`verdant-dot ${serverConnected ? 'connected' : ''}`} />
+          {serverConnected ? 'Sincronização com servidor ativa' : 'Modo de teste · dados salvos neste navegador'}
+          {!ready && <span className='ms-2'>· carregando</span>}
+        </div>
+        {section === 'agenda' && <AgendaPage data={data} update={update} />}
+        {section === 'formularios' && <FormsPage data={data} update={update} />}
+        {section === 'inscricoes' && <RegistrationsPage data={data} />}
+        {section === 'djs' && <PeoplePage kind='DJ' data={data} update={update} />}
+        {section === 'influencers' && <PeoplePage kind='INFLUENCIADORES' data={data} update={update} />}
+        {section === 'exportacoes' && <ExportsPage data={data} />}
+        {section === 'configuracoes' && <SettingsPage data={data} />}
+      </Main>
+    </>
+  )
+}
+
+export function DashboardVerdantShortcut() {
+  return <div className='mt-6'><DashboardLinkCard /></div>
+}
+
+function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => void }) {
+  const [month, setMonth] = useState(() => new Date())
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [newDate, setNewDate] = useState('')
+  const [notice, setNotice] = useState('')
+  const selected = data.events.find((event) => event.id === selectedId)
+  const first = new Date(month.getFullYear(), month.getMonth(), 1)
+  const offset = (first.getDay() + 6) % 7
+  const calendarStart = new Date(first.getFullYear(), first.getMonth(), 1 - offset)
+  const calendarDays = Array.from({ length: 42 }, (_, index) => new Date(calendarStart.getFullYear(), calendarStart.getMonth(), calendarStart.getDate() + index))
+  const eventsForDate = (date: string) => data.events.filter((event) => event.date === date)
+  const draftDate = selected?.date ?? newDate
+
+  function saveEvent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    const name = String(values.get('name') ?? '').trim()
+    const date = String(values.get('date') ?? '')
+    const eventTime = String(values.get('eventTime') ?? '')
+    const entryValue = String(values.get('entryValue') ?? '')
+    if (!name || !date) return
+    if (selected) {
+      update((state) => ({
+        ...state,
+        events: state.events.map((item) => item.id === selected.id ? { ...item, name, date, eventTime, entryValue } : item),
+        forms: state.forms.map((form) => form.eventId === selected.id && form.openAt === openingDateFor(selected.date) ? { ...form, openAt: openingDateFor(date) } : form),
+      }))
+    } else {
+      const item = makeEvent(date, name)
+      item.eventTime = eventTime
+      item.entryValue = entryValue
+      update((state) => ({ ...state, events: [...state.events, item], forms: [...state.forms, ...makeConfigs(item)] }))
+      setSelectedId(item.id)
+      setNewDate('')
+    }
+    setNotice('Evento salvo. As listas mantêm configurações e prazos independentes.')
+    window.setTimeout(() => setNotice(''), 4000)
+  }
+
+  function archiveSelected() {
+    if (!selected) return
+    update((state) => ({ ...state, events: state.events.map((item) => item.id === selected.id ? { ...item, active: !item.active } : item) }))
+  }
+
+  return (
+    <>
+      <SectionHeading section='agenda' action={<Button onClick={() => { setSelectedId(null); setNewDate(isoDate(new Date())) }}><Plus size={16} /> Novo evento</Button>} />
+      {notice && <div className='verdant-flash'>{notice}</div>}
+      <div className='verdant-calendar-layout'>
+        <Card className='verdant-calendar-card'>
+          <CardHeader className='verdant-calendar-header'>
+            <div>
+              <CardTitle>{new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(month)}</CardTitle>
+              <CardDescription>Selecione qualquer data para criar um evento.</CardDescription>
+            </div>
+            <div className='flex gap-2'>
+              <Button size='icon' variant='outline' aria-label='Mês anterior' onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ArrowLeft size={16} /></Button>
+              <Button size='icon' variant='outline' aria-label='Próximo mês' onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ArrowRight size={16} /></Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className='verdant-calendar-grid'>
+              {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((day) => <div className='verdant-weekday' key={day}>{day}</div>)}
+              {calendarDays.map((day) => {
+                const date = isoDate(day)
+                const dayEvents = eventsForDate(date)
+                const inMonth = day.getMonth() === month.getMonth()
+                return (
+                  <button
+                    type='button'
+                    key={date}
+                    className={`verdant-calendar-day ${inMonth ? '' : 'outside-month'} ${dayEvents.length ? 'has-event' : ''}`}
+                    onClick={() => {
+                      if (dayEvents[0]) { setSelectedId(dayEvents[0].id); setNewDate('') }
+                      else { setSelectedId(null); setNewDate(date) }
+                    }}
+                  >
+                    <span className='verdant-day-number'>{day.getDate()}</span>
+                    {dayEvents.map((event) => <span key={event.id} className={`verdant-day-event ${event.active ? '' : 'archived'}`}>{event.name}</span>)}
+                    {!dayEvents.length && inMonth && <span className='verdant-day-add'>+</span>}
+                  </button>
+                )
+              })}
+            </div>
+            <div className='verdant-calendar-legend'><span><i /> Evento ativo</span><span><i className='archived' /> Arquivado</span><span>Horários no fuso de Curitiba</span></div>
+          </CardContent>
+        </Card>
+
+        <Card className='verdant-event-editor'>
+          <CardHeader>
+            <CardTitle>{selected ? 'Editar evento' : draftDate ? 'Novo evento' : 'Selecione um evento'}</CardTitle>
+            <CardDescription>{selected ? 'Alterar a data não apaga inscrições ou vínculos.' : 'A equipe escolhe a data; não há restrição por dia da semana.'}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {selected || draftDate ? (
+              <form className='verdant-form-stack' onSubmit={saveEvent} key={`${selected?.id ?? 'new'}-${draftDate}`}>
+                <label className='verdant-field'>Nome do evento<input name='name' required maxLength={120} defaultValue={selected?.name ?? ''} placeholder='Nome da festa' /></label>
+                <label className='verdant-field'>Data<input name='date' type='date' required defaultValue={draftDate} /></label>
+                <label className='verdant-field'>Horário do evento<input name='eventTime' type='time' defaultValue={selected?.eventTime ?? ''} /></label>
+                <label className='verdant-field'>Valor de entrada<input name='entryValue' type='number' min='0' step='0.01' defaultValue={selected?.entryValue ?? ''} placeholder='A informar' /></label>
+                {selected && <div className='verdant-editor-summary'><div><b>{data.forms.filter((form) => form.eventId === selected.id && form.enabled).length}</b><span>listas habilitadas</span></div><div><b>{data.registrations.filter((row) => row.eventId === selected.id).length}</b><span>inscrições</span></div></div>}
+                <Button type='submit'>{selected ? 'Salvar evento' : 'Criar evento'}</Button>
+                {selected && <Button type='button' variant='outline' onClick={archiveSelected}><Archive size={15} />{selected.active ? 'Arquivar evento' : 'Reativar evento'}</Button>}
+              </form>
+            ) : (
+              <div className='verdant-empty-state'><CalendarDays size={26} /><p>Escolha uma data no calendário ou crie um evento.</p></div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+      <section className='verdant-section-block'>
+        <div className='verdant-subheading'><div><h2>Eventos cadastrados</h2><p>Eventos arquivados ficam guardados com seus registros.</p></div><span>{data.events.length} no total</span></div>
+        <div className='verdant-event-list'>
+          {[...data.events].sort((a, b) => a.date.localeCompare(b.date)).map((event) => {
+            const opened = data.forms.filter((form) => form.eventId === event.id && isOpen(data, form.key, event.id)).length
+            const count = data.registrations.filter((row) => row.eventId === event.id).length
+            return <button type='button' className='verdant-event-row' key={event.id} onClick={() => { setSelectedId(event.id); setNewDate('') }}><div className='verdant-event-datebox'><b>{event.date.slice(8, 10)}</b><small>{event.date.slice(5, 7)}</small></div><div className='verdant-event-row-name'><b>{event.name}</b><span>{weekday(event.date)} · {compactDate(event.date)}{event.eventTime ? ` · ${event.eventTime}` : ''}</span></div><span className={`verdant-status ${event.active ? 'is-open' : ''}`}>{event.active ? 'Ativo' : 'Arquivado'}</span><span className='verdant-event-meta'>{opened} opções abertas · {count} inscrições</span></button>
+          })}
+        </div>
+      </section>
+    </>
+  )
+}
+
+function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => void }) {
+  const [filter, setFilter] = useState<FormKey | 'TODOS'>('TODOS')
+  return (
+    <>
+      <SectionHeading section='formularios' />
+      <div className='verdant-note'><Clock3 size={16} /><span>A abertura padrão é terça-feira, às 20h. O encerramento é independente para cada evento: 19h na data, ou 15h para Aniversário. Datas novas podem ser escolhidas livremente, inclusive feriados.</span></div>
+      <div className='verdant-filter-bar'><ListFilter size={17} /><select aria-label='Filtrar formulário' value={filter} onChange={(event) => setFilter(event.target.value as FormKey | 'TODOS')}><option value='TODOS'>Todos os formulários</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}>{form.title}</option>)}</select></div>
+      <div className='verdant-form-groups'>
+        {FORM_DEFS.filter((form) => filter === 'TODOS' || filter === form.key).map((definition) => {
+          const configs = data.forms.filter((form) => form.key === definition.key).sort((a, b) => (eventById(data, a.eventId)?.date ?? '').localeCompare(eventById(data, b.eventId)?.date ?? ''))
+          const enabled = configs.filter((form) => form.enabled).length
+          return (
+            <Card key={definition.key} className='verdant-form-group'>
+              <CardHeader>
+                <div className='verdant-form-group-head'>
+                  <div><CardTitle>{definition.title}</CardTitle><CardDescription>{definition.description}</CardDescription></div>
+                  <div className='verdant-form-group-actions'><span className='verdant-counter'>{enabled} de {configs.length} datas habilitadas</span><Button type='button' variant='outline' size='sm' onClick={() => copyText(formLink(definition.key))}><Copy size={14} /> Copiar link</Button><Button asChild type='button' variant='ghost' size='sm'><a href={formLink(definition.key)} target='_blank' rel='noreferrer'><ExternalLink size={14} /> Abrir página</a></Button></div>
+                </div>
+                <code className='verdant-public-url'>{formLink(definition.key)}</code>
+              </CardHeader>
+              <CardContent className='verdant-config-list'>
+                {!configs.length && <div className='verdant-empty-state'>Cadastre um evento na agenda para escolher esta data no formulário.</div>}
+                {configs.map((config) => <FormConfigEditor key={config.id} config={config} event={eventById(data, config.eventId)} data={data} update={update} />)}
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+function FormConfigEditor({ config, event, data, update }: { config: FormConfig; event?: VerdantEvent; data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => void }) {
+  const [draft, setDraft] = useState(config)
+  useEffect(() => setDraft(config), [config])
+  const [message, setMessage] = useState('')
+  if (!event) return null
+  const open = isOpen(data, config.key, event.id)
+  const professionalKind = config.key === 'DJS' ? 'DJ' : config.key === 'INFLUENCIADORES' ? 'INFLUENCIADORES' : null
+  const linked = professionalKind ? data.people.filter((person) => person.kind === professionalKind && person.active && person.eventIds.includes(event.id)).length : 1
+  const lackAssociations = !!professionalKind && linked === 0
+
+  function save(eventSubmit: FormEvent<HTMLFormElement>) {
+    eventSubmit.preventDefault()
+    if (draft.enabled && lackAssociations) {
+      setMessage(`Vincule pelo menos ${professionalKind === 'DJ' ? 'um DJ' : 'um Influencer'} ativo a esta data antes de abrir o formulário.`)
+      return
+    }
+    update((state) => ({ ...state, forms: state.forms.map((item) => item.id === draft.id ? draft : item) }))
+    setMessage('Regras salvas para esta data.')
+    window.setTimeout(() => setMessage(''), 3500)
+  }
+
+  return (
+    <details className='verdant-config-card'>
+      <summary><div className='verdant-config-event'><b>{event.name}</b><span>{weekday(event.date)} · {compactDate(event.date)}{event.eventTime ? ` · evento ${event.eventTime}` : ''}</span></div><StatusPill open={open} enabled={config.enabled} /></summary>
+      <form className='verdant-config-form' onSubmit={save}>
+        <label className='verdant-switch-line'><input type='checkbox' checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /><span>Incluir esta data como opção no formulário</span></label>
+        {professionalKind && <div className={`verdant-inline-alert ${lackAssociations ? 'warning' : ''}`}>{lackAssociations ? `Nenhum ${professionalKind === 'DJ' ? 'DJ' : 'Influencer'} vinculado ainda. ` : `${linked} profissional(is) vinculado(s) nesta data. `}<Link to={`/verdant/${professionalKind === 'DJ' ? 'djs' : 'influencers'}`}>Gerenciar vínculos</Link></div>}
+        <div className='verdant-config-fields'>
+          <label className='verdant-field'>Abertura das inscrições<input type='datetime-local' value={draft.openAt} onChange={(e) => setDraft({ ...draft, openAt: e.target.value })} required /></label>
+          {config.key !== 'VIP' && config.key !== 'ANIVERSARIO' && <label className='verdant-field'>Valor da lista / consumação<input type='number' min='0' step='0.01' value={draft.price} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /></label>}
+          {config.key !== 'VIP' && <><label className='verdant-field'>Início do acesso<input type='time' value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></label><label className='verdant-field'>Fim do acesso<input type='time' value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></label></>}
+          <label className='verdant-field'>Encerramento no dia do evento<input type='time' value={draft.cutoff} onChange={(e) => setDraft({ ...draft, cutoff: e.target.value })} required /></label>
+          {['DJS', 'INFLUENCIADORES', 'LISTA_LOVERS'].includes(config.key) && <label className='verdant-switch-line'><input type='checkbox' checked={draft.consumption} onChange={(e) => setDraft({ ...draft, consumption: e.target.checked })} /><span>Valor revertido em consumação</span></label>}
+          {config.key === 'VIP' && <label className='verdant-field'>Liberação / Open Bar<input value={draft.openBarTime} onChange={(e) => setDraft({ ...draft, openBarTime: e.target.value })} placeholder='Após o Open Bar' /></label>}
+          {config.key === 'ANIVERSARIO' && <><label className='verdant-field'>Máximo de convidados<input type='number' min='1' max='100' value={draft.maxGuests} onChange={(e) => setDraft({ ...draft, maxGuests: Number(e.target.value) })} required /></label><label className='verdant-field'>Regra do valor dos convidados<select value={draft.guestPriceMode} onChange={(e) => setDraft({ ...draft, guestPriceMode: e.target.value as FormConfig['guestPriceMode'] })}><option value='PORTARIA'>Convidado paga valor da portaria</option><option value='FIXO'>Valor fixo</option></select></label>{draft.guestPriceMode === 'FIXO' && <label className='verdant-field'>Valor por convidado<input type='number' min='0' step='0.01' value={draft.guestPrice} onChange={(e) => setDraft({ ...draft, guestPrice: Number(e.target.value) })} /></label>}<label className='verdant-field'>Condição do combo B-Day<input value={draft.birthdayRule ?? ''} onChange={(e) => setDraft({ ...draft, birthdayRule: e.target.value })} placeholder='Ex.: 10 convidados confirmados' /></label><label className='verdant-field'>Condições da pista SKY<input value={draft.skyConditions} onChange={(e) => setDraft({ ...draft, skyConditions: e.target.value })} /></label><label className='verdant-switch-line'><input type='checkbox' checked={draft.acceptsCake} onChange={(e) => setDraft({ ...draft, acceptsCake: e.target.checked })} /><span>Informar que pode levar bolo</span></label></>}
+          <label className='verdant-field wide'>Condições adicionais desta data<textarea rows={2} value={draft.extra} onChange={(e) => setDraft({ ...draft, extra: e.target.value })} placeholder='Texto específico para este evento' /></label>
+        </div>
+        <div className='verdant-config-footer'><small>{message || (open ? `Aberto agora · encerra ${compactDate(event.date)} às ${draft.cutoff}` : `Link fixo: /lista/${slugByForm[config.key]}`)}</small><Button size='sm' type='submit'>Salvar configuração</Button></div>
+      </form>
+    </details>
+  )
+}
+
+function RegistrationsPage({ data }: { data: VerdantState }) {
+  const [query, setQuery] = useState('')
+  const [eventId, setEventId] = useState('')
+  const [formKey, setFormKey] = useState('')
+  const [consent, setConsent] = useState('')
+  const filtered = data.registrations.filter((row) => {
+    const search = `${row.name} ${row.whatsapp} ${row.email} ${row.eventName} ${row.optionName}`.toLowerCase()
+    return (!query || search.includes(query.toLowerCase())) && (!eventId || row.eventId === eventId) && (!formKey || row.formKey === formKey) && (!consent || (consent === 'sim') === row.consent)
+  })
+  return (
+    <>
+      <SectionHeading section='inscricoes' />
+      <Card>
+        <CardContent className='pt-6'>
+          <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder='Buscar nome, WhatsApp, e-mail ou evento' /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Todos os eventos</option>{data.events.map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>Todas as listas</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}>{form.title}</option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>Todos os consentimentos</option><option value='sim'>Aceitou novidades</option><option value='nao'>Não aceitou</option></select></div>
+          <div className='verdant-table-wrap'><table className='verdant-table'><thead><tr><th>Nome</th><th>WhatsApp</th><th>E-mail</th><th>Evento</th><th>Formulário</th><th>Opção / convidados</th><th>Novidades</th><th>Recebido</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.whatsapp}</td><td>{row.email}</td><td>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td>{formTitle(row.formKey)}</td><td>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} convidados: ${row.guestNames.join(', ')}` : row.optionName || row.profileType || '—'}</td><td>{row.consent ? 'Sim' : 'Não'}</td><td>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody></table></div>
+          {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{data.registrations.length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
+          <div className='verdant-table-total'>{filtered.length} inscrição(ões) exibida(s) · aniversários contam cada convidado separadamente</div>
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
+function PeoplePage({ kind, data, update }: { kind: Person['kind']; data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => void }) {
+  const [query, setQuery] = useState('')
+  const [notice, setNotice] = useState('')
+  const people = data.people.filter((person) => person.kind === kind && person.name.toLowerCase().includes(query.toLowerCase()))
+  const singular = kind === 'DJ' ? 'DJ' : 'Influencer'
+
+  function addPerson(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const values = new FormData(form)
+    const name = String(values.get('name') ?? '').trim()
+    if (!name) return
+    const item: Person = { id: `${kind.toLowerCase()}-${Date.now().toString(36)}`, kind, name, phone: String(values.get('phone') ?? ''), email: String(values.get('email') ?? ''), instagram: String(values.get('instagram') ?? ''), notes: '', active: true, eventIds: [], eventDetails: {} }
+    update((state) => ({ ...state, people: [...state.people, item] }))
+    form.reset()
+    setNotice(`${singular} cadastrado. Agora marque os eventos em que participará.`)
+    window.setTimeout(() => setNotice(''), 4000)
+  }
+
+  return (
+    <>
+      <SectionHeading section={kind === 'DJ' ? 'djs' : 'influencers'} />
+      {notice && <div className='verdant-flash'>{notice}</div>}
+      <div className='verdant-catalog-intro'><div className='verdant-icon-tile'>{kind === 'DJ' ? <Headphones size={19} /> : <Megaphone size={19} />}</div><div><b>Cadastro mestre</b><p>Desvincular de uma data não exclui o cadastro. Profissionais inativos não aparecem em novos formulários.</p></div><span>{people.length} cadastrados</span></div>
+      <Card>
+        <CardHeader><CardTitle>Novo {singular}</CardTitle><CardDescription>Nome obrigatório; contato e redes sociais são opcionais.</CardDescription></CardHeader>
+        <CardContent><form className='verdant-new-person' onSubmit={addPerson}><label className='verdant-field'>Nome ou nome artístico<input name='name' required maxLength={120} placeholder='Nome para exibição' /></label><label className='verdant-field'>WhatsApp<input name='phone' type='tel' placeholder='Com DDD' /></label><label className='verdant-field'>E-mail<input name='email' type='email' placeholder='contato@exemplo.com' /></label><label className='verdant-field'>Instagram<input name='instagram' placeholder='@perfil' /></label><Button type='submit'><Plus size={15} /> Cadastrar</Button></form></CardContent>
+      </Card>
+      <div className='verdant-list-heading'><h2>Profissionais cadastrados</h2><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Buscar ${singular.toLowerCase()}`} /></label></div>
+      <div className='verdant-person-list'>{people.map((person) => <PersonEditor key={person.id} person={person} events={data.events} update={update} />)}</div>
+      {!people.length && <div className='verdant-empty-state'>Nenhum cadastro encontrado.</div>}
+    </>
+  )
+}
+
+function PersonEditor({ person, events, update }: { person: Person; events: VerdantEvent[]; update: (mutate: (state: VerdantState) => VerdantState) => void }) {
+  const [notice, setNotice] = useState('')
+  const [active, setActive] = useState(person.active)
+  const [eventIds, setEventIds] = useState(person.eventIds)
+  const [details, setDetails] = useState<Record<string, EventDetails>>(person.eventDetails ?? {})
+  const [profile, setProfile] = useState({ name: person.name, phone: person.phone, email: person.email, instagram: person.instagram, notes: person.notes })
+  useEffect(() => {
+    setActive(person.active)
+    setEventIds(person.eventIds)
+    setDetails(person.eventDetails ?? {})
+    setProfile({ name: person.name, phone: person.phone, email: person.email, instagram: person.instagram, notes: person.notes })
+  }, [person])
+  const linkedCount = eventIds.filter((id) => events.some((event) => event.id === id && event.active)).length
+
+  function toggleEvent(id: string) {
+    setEventIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])
+    setDetails((current) => ({ ...current, [id]: current[id] ?? { track: '', time: '', order: eventIds.length + 1 } }))
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    update((state) => ({
+      ...state,
+      people: state.people.map((item) => item.id === person.id ? { ...item, ...profile, active, eventIds, eventDetails: details } : item),
+    }))
+    setNotice('Cadastro e vínculos salvos.')
+    window.setTimeout(() => setNotice(''), 3000)
+  }
+
+  return (
+    <details className='verdant-person-card'>
+      <summary><span className='verdant-person-avatar'>{person.name.slice(0, 1).toUpperCase()}</span><span className='verdant-person-name'><b>{person.name}</b><small>{linkedCount} eventos vinculados · {person.active ? 'Ativo' : 'Inativo'}</small></span><span className={`verdant-status ${person.active ? 'is-open' : ''}`}>{person.active ? 'Ativo' : 'Inativo'}</span></summary>
+      <form className='verdant-person-form' onSubmit={save}>
+        <div className='verdant-config-fields'>
+          <label className='verdant-field'>Nome / nome artístico<input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} required /></label>
+          <label className='verdant-field'>WhatsApp<input value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
+          <label className='verdant-field'>E-mail<input type='email' value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} /></label>
+          <label className='verdant-field'>{person.kind === 'DJ' ? 'Observações / pista' : 'Instagram'}<input value={person.kind === 'DJ' ? profile.notes : profile.instagram} onChange={(e) => setProfile({ ...profile, [person.kind === 'DJ' ? 'notes' : 'instagram']: e.target.value })} /></label>
+          <label className='verdant-switch-line'><input type='checkbox' checked={active} onChange={(e) => setActive(e.target.checked)} /><span>Cadastro ativo</span></label>
+        </div>
+        <div className='verdant-link-editor'><div><b>{person.kind === 'DJ' ? 'DJs deste evento' : 'Influencers deste evento'}</b><small>A seleção é independente; nada é copiado automaticamente entre datas.</small></div>
+          {events.filter((event) => event.active).sort((a, b) => a.date.localeCompare(b.date)).map((event) => {
+            const selected = eventIds.includes(event.id)
+            const detail = details[event.id] ?? { track: '', time: '', order: 1 }
+            return <div className={`verdant-link-row ${selected ? 'selected' : ''}`} key={event.id}>
+              <label className='verdant-link-check'><input type='checkbox' checked={selected} onChange={() => toggleEvent(event.id)} /><span><b>{event.name}</b><small>{compactDate(event.date)}</small></span></label>
+              {selected && <div className='verdant-link-fields'>
+                {person.kind === 'DJ' && <label className='verdant-field'>Pista<input value={detail.track} onChange={(e) => setDetails({ ...details, [event.id]: { ...detail, track: e.target.value } })} placeholder='Pista / ambiente' /></label>}
+                <label className='verdant-field'>Horário<input type='time' value={detail.time} onChange={(e) => setDetails({ ...details, [event.id]: { ...detail, time: e.target.value } })} /></label>
+                <label className='verdant-field'>Ordem<input type='number' min='1' value={detail.order} onChange={(e) => setDetails({ ...details, [event.id]: { ...detail, order: Number(e.target.value) } })} /></label>
+              </div>}
+            </div>
+          })}
+        </div>
+        <div className='verdant-config-footer'><small>{notice}</small><Button type='submit' size='sm'>Salvar cadastro e vínculos</Button></div>
+      </form>
+    </details>
+  )
+}
+
+function ExportsPage({ data }: { data: VerdantState }) {
+  const [eventId, setEventId] = useState(data.events.find((event) => event.active)?.id ?? '')
+  const event = eventById(data, eventId)
+  const eventRows = data.registrations.filter((row) => row.eventId === eventId)
+  const doorRows = eventRows.flatMap((row) => row.formKey === 'ANIVERSARIO'
+    ? row.guestNames.map((name) => ({ name, detail: `Aniversário · ${row.name}` }))
+    : [{ name: row.name, detail: `${formTitle(row.formKey)}${row.optionName ? ` · ${row.optionName}` : row.profileType ? ` · ${row.profileType}` : ''}` }])
+
+  function exportLeads() {
+    const rows = data.registrations.filter((row) => row.consent).map((row) => [row.name, row.whatsapp, row.email])
+    csvDownload('verdant-leads-com-consentimento.csv', [['Nome', 'WhatsApp', 'E-mail'], ...rows])
+  }
+
+  function exportPeople(kind: Person['kind']) {
+    const rows = data.people.filter((person) => person.kind === kind && person.active).flatMap((person) => person.eventIds.map((id) => {
+      const relatedEvent = eventById(data, id)
+      const detail = person.eventDetails[id] ?? { track: '', time: '', order: 0 }
+      return { person, relatedEvent, detail }
+    })).filter((row) => row.relatedEvent).sort((a, b) => `${a.relatedEvent?.date}${String(a.detail.order).padStart(3, '0')}`.localeCompare(`${b.relatedEvent?.date}${String(b.detail.order).padStart(3, '0')}`))
+    const rowsCsv = rows.map(({ person, relatedEvent, detail }) => [compactDate(relatedEvent?.date ?? ''), relatedEvent?.name ?? '', detail.track, detail.order, detail.time, person.name])
+    csvDownload(kind === 'DJ' ? 'verdant-relatorio-djs.csv' : 'verdant-relatorio-influencers.csv', [['Data', 'Evento', 'Pista', 'Ordem', 'Horário', 'Profissional'], ...rowsCsv])
+  }
+
+  return (
+    <>
+      <SectionHeading section='exportacoes' />
+      <div className='verdant-export-grid'>
+        <Card><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>Lista de portaria</CardTitle><CardDescription>Escolha o evento, confira os nomes e use Imprimir para salvar em PDF.</CardDescription></CardHeader><CardContent><label className='verdant-field'>Evento<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Selecione</option>{data.events.map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label><div className='verdant-print-area'><h2>{event?.name ?? 'Lista de portaria'}{event ? ` · ${compactDate(event.date)}` : ''}</h2><table><thead><tr><th>Nome</th><th>Lista / opção</th></tr></thead><tbody>{doorRows.map((row, index) => <tr key={`${row.name}-${index}`}><td>{row.name}</td><td>{row.detail}</td></tr>)}</tbody></table>{!doorRows.length && <p>Nenhuma inscrição registrada para este evento.</p>}</div><Button className='mt-4' onClick={() => window.print()} disabled={!event}><Printer size={15} /> Preparar PDF / imprimir</Button></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><FileSpreadsheet size={18} /></div><CardTitle>Leads com consentimento</CardTitle><CardDescription>Somente quem aceitou novidades; nome, WhatsApp e e-mail.</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{data.registrations.filter((row) => row.consent).length}<small>contatos autorizados</small></div><Button onClick={exportLeads}><ArrowDownToLine size={15} /> Baixar CSV</Button></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><Music2 size={18} /></div><CardTitle>Relatório de DJs</CardTitle><CardDescription>Ordenado por evento, pista, ordem e horário definidos nos vínculos.</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{data.people.filter((person) => person.kind === 'DJ' && person.active).length}<small>cadastros ativos</small></div><Button variant='outline' onClick={() => exportPeople('DJ')}><ArrowDownToLine size={15} /> Baixar CSV</Button></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><Megaphone size={18} /></div><CardTitle>Relatório de Influencers</CardTitle><CardDescription>Por evento, com ordem e horário ajustáveis no cadastro.</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{data.people.filter((person) => person.kind === 'INFLUENCIADORES' && person.active).length}<small>cadastros ativos</small></div><Button variant='outline' onClick={() => exportPeople('INFLUENCIADORES')}><ArrowDownToLine size={15} /> Baixar CSV</Button></CardContent></Card>
+      </div>
+    </>
+  )
+}
+
+function SettingsPage({ data }: { data: VerdantState }) {
+  const serverConnected = useVerdantStore((state) => state.serverConnected)
+  const count = data.forms.length
+  return (
+    <>
+      <SectionHeading section='configuracoes' />
+      <div className='verdant-settings-grid'>
+        <Card><CardHeader><div className='verdant-export-icon'><Clock3 size={18} /></div><CardTitle>Horários e fuso</CardTitle><CardDescription>Horários dos eventos e formulários são configurados por data.</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p><b>Fuso padrão:</b> Curitiba · America/Sao_Paulo</p><p><b>Abertura de referência:</b> terça-feira às 20h</p><p><b>Encerramento padrão:</b> 19h no dia do evento</p><p><b>Aniversário:</b> 15h no dia do evento</p><p>Cada regra pode ser ajustada individualmente na área Formulários.</p><Button asChild variant='outline'><Link to='/verdant/formularios'><Settings2 size={15} /> Configurar datas e regras</Link></Button></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><Heart size={18} /></div><CardTitle>Integração e armazenamento</CardTitle><CardDescription>Estado atual da base de operação.</CardDescription></CardHeader><CardContent className='verdant-setting-content'><div className={`verdant-connection ${serverConnected ? 'online' : ''}`}><span className='verdant-dot' />{serverConnected ? 'Servidor conectado' : 'Armazenamento local neste navegador'}</div><p>{serverConnected ? 'As alterações são sincronizadas com a API do servidor.' : 'O app já está preparado para enviar e ler dados de /api/state. Sem a API, testes e respostas ficam neste dispositivo.'}</p><p><b>{count}</b> configurações de formulário · <b>{data.people.length}</b> profissionais · <b>{data.registrations.length}</b> inscrições</p></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><AtSign size={18} /></div><CardTitle>Tráfego do site e Meta</CardTitle><CardDescription>As áreas atuais do painel foram mantidas.</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p>Use a navegação original para conectar ou acompanhar as fontes que já estavam no painel. A operação de listas fica separada, em <b>Verdant · Operação</b>.</p><p>Conectar Meta ou Analytics depende das credenciais e permissões configuradas na própria integração.</p><Button asChild variant='outline'><Link to='/apps'>Abrir Apps</Link></Button></CardContent></Card>
+      </div>
+    </>
+  )
+}

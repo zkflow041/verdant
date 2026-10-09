@@ -13,7 +13,7 @@ export function Analytics() {
       <Card>
         <CardHeader>
           <CardTitle>Visão geral do tráfego</CardTitle>
-          <CardDescription>Cliques e visitantes únicos na semana</CardDescription>
+          <CardDescription>Aguardando conexão com as fontes de tráfego.</CardDescription>
         </CardHeader>
         <CardContent className='px-6'>
           <AnalyticsChart />
@@ -38,8 +38,8 @@ export function Analytics() {
             </svg>
           </CardHeader>
           <CardContent>
-            <div className='text-2xl font-bold'>1,248</div>
-            <p className='text-xs text-muted-foreground'>+12,4% em relação à semana passada</p>
+            <div className='text-base font-semibold'>Aguardando conexão</div>
+            <p className='text-xs text-muted-foreground'>Os dados serão exibidos após configurar uma fonte.</p>
           </CardContent>
         </Card>
         <Card>
@@ -62,8 +62,8 @@ export function Analytics() {
             </svg>
           </CardHeader>
           <CardContent>
-            <div className='text-2xl font-bold'>832</div>
-            <p className='text-xs text-muted-foreground'>+5,8% em relação à semana passada</p>
+            <div className='text-base font-semibold'>Aguardando conexão</div>
+            <p className='text-xs text-muted-foreground'>Os dados serão exibidos após configurar uma fonte.</p>
           </CardContent>
         </Card>
         <Card>
@@ -83,8 +83,8 @@ export function Analytics() {
             </svg>
           </CardHeader>
           <CardContent>
-            <div className='text-2xl font-bold'>42%</div>
-            <p className='text-xs text-muted-foreground'>-3,2% em relação à semana passada</p>
+            <div className='text-base font-semibold'>Aguardando conexão</div>
+            <p className='text-xs text-muted-foreground'>Os dados serão exibidos após configurar uma fonte.</p>
           </CardContent>
         </Card>
         <Card>
@@ -105,8 +105,8 @@ export function Analytics() {
             </svg>
           </CardHeader>
           <CardContent>
-            <div className='text-2xl font-bold'>3m 24s</div>
-            <p className='text-xs text-muted-foreground'>+18 s em relação à semana passada</p>
+            <div className='text-base font-semibold'>Aguardando conexão</div>
+            <p className='text-xs text-muted-foreground'>Os dados serão exibidos após configurar uma fonte.</p>
           </CardContent>
         </Card>
       </div>
@@ -114,15 +114,15 @@ export function Analytics() {
         <Card className='col-span-1 lg:col-span-4'>
           <CardHeader>
           <CardTitle>Origem do tráfego</CardTitle>
-          <CardDescription>Principais fontes de acesso</CardDescription>
+          <CardDescription>Fontes serão preenchidas após conectar Analytics e Meta.</CardDescription>
           </CardHeader>
           <CardContent>
             <SimpleBarList
               items={[
-                { name: 'Acesso direto', value: 512 },
-                { name: 'Product Hunt', value: 238 },
-                { name: 'Twitter', value: 174 },
-                { name: 'Blog', value: 104 },
+                { name: 'Acesso direto', value: 0 },
+                { name: 'Site', value: 0 },
+                { name: 'Instagram / Meta', value: 0 },
+                { name: 'Outras fontes', value: 0 },
               ]}
               barClass='bg-primary'
               valueFormatter={(n) => `${n}`}
@@ -132,14 +132,14 @@ export function Analytics() {
         <Card className='col-span-1 lg:col-span-3'>
           <CardHeader>
           <CardTitle>Dispositivos</CardTitle>
-          <CardDescription>Como as pessoas acessam o painel</CardDescription>
+          <CardDescription>Aguardando dados reais de acesso.</CardDescription>
           </CardHeader>
           <CardContent>
             <SimpleBarList
               items={[
-                { name: 'Computador', value: 74 },
-                { name: 'Celular', value: 22 },
-                { name: 'Tablet', value: 4 },
+                { name: 'Computador', value: 0 },
+                { name: 'Celular', value: 0 },
+                { name: 'Tablet', value: 0 },
               ]}
               barClass='bg-muted-foreground'
               valueFormatter={(n) => `${n}%`}

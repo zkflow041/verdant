@@ -27,8 +27,7 @@ import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { NewChat } from './components/new-chat'
 import { type ChatUser, type Convo } from './data/chat-types'
-// Fake Data
-import { conversations } from './data/convo.json'
+import { conversations } from './data/convo'
 
 export function Chats() {
   const [search, setSearch] = useState('')
@@ -328,9 +327,9 @@ export function Chats() {
                   <MessagesSquare className='size-8' />
                 </div>
                 <div className='space-y-2 text-center'>
-                  <h1 className='text-xl font-semibold'>Suas mensagens</h1>
+                    <h1 className='text-xl font-semibold'>Mensagens da equipe</h1>
                   <p className='text-sm text-muted-foreground'>
-                    Send a message to start a chat.
+                    Nenhuma conversa registrada ainda.
                   </p>
                 </div>
                 <Button onClick={() => setCreateConversationDialog(true)}>

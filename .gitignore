@@ -29,6 +29,9 @@ dist-ssr
 # Test coverage
 /coverage
 
+# Inscrições locais de teste nunca devem entrar no Git.
+/storage/verdant.json
+
 # Vitest artifacts (browser screenshots/attachments)
 **/__screenshots__/
 .vitest-attachments/
