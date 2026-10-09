@@ -15,6 +15,7 @@ const dataPath = process.env.VERDANT_DATA_FILE || path.join(root, 'storage', 've
 const tasksPath = process.env.VERDANT_TASKS_FILE || path.join(root, 'storage', 'tasks.json')
 const preferencesPath = process.env.VERDANT_PREFERENCES_FILE || path.join(root, 'storage', 'preferences.json')
 const teamUsersPath = process.env.VERDANT_TEAM_USERS_FILE || path.join(root, 'storage', 'team-users.json')
+const customersPath = process.env.VERDANT_CUSTOMERS_FILE || path.join(root, 'storage', 'customers.json')
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
@@ -82,6 +83,108 @@ function saveState(state) {
 function sendJson(response, status, value) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   response.end(JSON.stringify(value))
+}
+
+function digitsOnly(value) { return String(value ?? '').replace(/\D/g, '') }
+
+function validCpf(value) {
+  const cpf = digitsOnly(value)
+  if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) return false
+  const digit = (length) => {
+    const sum = [...cpf.slice(0, length)].reduce((total, number, index) => total + Number(number) * (length + 1 - index), 0)
+    const remainder = (sum * 10) % 11
+    return remainder === 10 ? 0 : remainder
+  }
+  return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10])
+}
+
+function normalizeImportedCustomer(value, sourceSystem) {
+  const sourceId = String(value.sourceId ?? '').trim().slice(0, 128)
+  const name = String(value.name ?? '').trim().slice(0, 160)
+  if (!sourceId || !name) {
+    const error = new Error('Cada registro precisa de identificador de origem e nome.')
+    error.status = 400
+    throw error
+  }
+  const cpf = String(value.cpf ?? '').trim().slice(0, 40)
+  const valid = validCpf(cpf)
+  const phone = String(value.phone ?? '').trim().slice(0, 50)
+  const email = String(value.email ?? '').trim().toLowerCase().slice(0, 254)
+  const flags = Array.isArray(value.qualityFlags) ? value.qualityFlags.map((flag) => String(flag).slice(0, 80)).slice(0, 12) : []
+  if (cpf && !valid && !flags.includes('CPF para revisão')) flags.push('CPF para revisão')
+  return {
+    sourceSystem: String(sourceSystem || 'verdant-export').trim().slice(0, 80), sourceId, name, cpf,
+    cpfValid: valid, cpfKey: valid ? digitsOnly(cpf) : '', email,
+    emailKey: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : '', phone,
+    phoneKey: [10, 11].includes(digitsOnly(phone).length) || (digitsOnly(phone).startsWith('55') && [12, 13].includes(digitsOnly(phone).length)) ? digitsOnly(phone) : '',
+    birthday: String(value.birthday ?? '').slice(0, 32),
+    presenceCount: Math.max(0, Math.min(1000000, Math.trunc(Number(value.presenceCount) || 0))),
+    firstEntryAt: String(value.firstEntryAt ?? '').slice(0, 32), lastVisitAt: String(value.lastVisitAt ?? '').slice(0, 32),
+    availableBalance: Math.max(0, Math.min(1_000_000_000, Number(value.availableBalance) || 0)),
+    consumption: Math.max(0, Math.min(1_000_000_000, Number(value.consumption) || 0)),
+    sourceEventId: String(value.sourceEventId ?? '').slice(0, 128),
+    firstInteractionAt: String(value.firstInteractionAt ?? '').slice(0, 32),
+    qualityFlags: flags,
+    importedAt: String(value.importedAt ?? new Date().toISOString()),
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+function mergeCustomer(existing, incoming) {
+  const merged = { ...existing }
+  for (const key of ['name', 'cpf', 'email', 'phone', 'birthday', 'firstEntryAt', 'lastVisitAt', 'sourceEventId', 'firstInteractionAt']) {
+    if (incoming[key]) merged[key] = incoming[key]
+  }
+  for (const key of ['presenceCount', 'availableBalance', 'consumption']) {
+    if (Number.isFinite(incoming[key])) merged[key] = incoming[key]
+  }
+  if (incoming.cpfValid) { merged.cpfValid = true; merged.cpfKey = incoming.cpfKey }
+  if (incoming.emailKey) merged.emailKey = incoming.emailKey
+  if (incoming.phoneKey) merged.phoneKey = incoming.phoneKey
+  merged.qualityFlags = [...new Set([...(existing.qualityFlags || []), ...(incoming.qualityFlags || [])])]
+  merged.sourceRefs = [...new Map([...(existing.sourceRefs || []), { system: incoming.sourceSystem, id: incoming.sourceId }].map((ref) => [`${ref.system}:${ref.id}`, ref])).values()]
+  merged.updatedAt = incoming.updatedAt
+  return merged
+}
+
+let customerMutationQueue = Promise.resolve()
+function importCustomers(sourceSystem, rows) {
+  const operation = customerMutationQueue.then(async () => {
+    const current = await readJsonFile(customersPath, [])
+    const records = Array.isArray(current) ? current : []
+    const bySource = new Map()
+    const byCpf = new Map()
+    records.forEach((customer, index) => {
+      const sourceKey = `source:${customer.sourceSystem}:${customer.sourceId}`
+      if (customer.sourceId) bySource.set(sourceKey, index)
+      if (customer.cpfKey && customer.cpfValid) byCpf.set(customer.cpfKey, index)
+    })
+    let created = 0
+    let updated = 0
+    for (const raw of rows) {
+      const incoming = normalizeImportedCustomer(raw, sourceSystem)
+      const sourceKey = `source:${incoming.sourceSystem}:${incoming.sourceId}`
+      const index = bySource.get(sourceKey) ?? (incoming.cpfKey ? byCpf.get(incoming.cpfKey) : undefined)
+      if (index === undefined) {
+        const customer = { ...incoming, id: `customer-${randomBytes(12).toString('hex')}`, sourceRefs: [{ system: incoming.sourceSystem, id: incoming.sourceId }] }
+        records.push(customer)
+        const createdIndex = records.length - 1
+        bySource.set(sourceKey, createdIndex)
+        if (incoming.cpfKey) byCpf.set(incoming.cpfKey, createdIndex)
+        created++
+      } else {
+        const customer = mergeCustomer(records[index], incoming)
+        records[index] = customer
+        bySource.set(sourceKey, index)
+        if (customer.cpfKey) byCpf.set(customer.cpfKey, index)
+        updated++
+      }
+    }
+    await writeJsonFile(customersPath, records)
+    return { created, updated, total: records.length }
+  })
+  customerMutationQueue = operation.catch(() => {})
+  return operation
 }
 
 function cookieValue(request, name) {
@@ -502,6 +605,24 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'GET' && url.pathname === '/api/health') {
       return sendJson(response, 200, { ok: true, updatedAt: (await readState()).updatedAt || '' })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/customers') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const records = await readJsonFile(customersPath, [])
+      const query = String(url.searchParams.get('q') || '').trim().toLowerCase()
+      const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
+      const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
+      const filtered = query ? records.filter((customer) => `${customer.name} ${customer.cpf} ${customer.phone} ${customer.email} ${customer.sourceEventId}`.toLowerCase().includes(query)) : records
+      return sendJson(response, 200, { total: filtered.length, customers: filtered.slice(offset, offset + limit) })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/customers/import') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request)
+      if (!Array.isArray(value.customers) || value.customers.length < 1 || value.customers.length > 500) {
+        return sendJson(response, 400, { error: 'Cada envio deve conter de 1 a 500 clientes.' })
+      }
+      const result = await importCustomers(String(value.sourceSystem || 'verdant-export'), value.customers)
+      return sendJson(response, 200, result)
     }
     if (request.method === 'GET' && url.pathname === '/api/state') {
       if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
