@@ -268,15 +268,19 @@ const server = createServer(async (request, response) => {
       const ip = requestIp(request)
       if (loginIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas tentativas. Aguarde 15 minutos e tente novamente.' })
       const payload = await bodyJson(request)
-      const email = String(payload.email || '').trim().toLowerCase()
+      const username = String(payload.username || payload.email || '').trim().toLowerCase()
       const password = String(payload.password || '')
       const users = configuredUsers()
       if (!users.length) return sendJson(response, 503, { error: 'O acesso seguro ainda não foi configurado pelo administrador.' })
-      const user = users.find((item) => item.email.toLowerCase() === email)
+      const user = users.find((item) => {
+        const configuredUsername = String(item.username || '').trim().toLowerCase()
+        const legacyUsername = item.email.split('@')[0].trim().toLowerCase()
+        return configuredUsername === username || legacyUsername === username || item.email.toLowerCase() === username
+      })
       const matched = await passwordMatches(password, user?.passwordHash || `scrypt$16384$8$1$${'00'.repeat(16)}$${'ff'.repeat(64)}`)
       if (!user || !matched) {
         recordFailedLogin(ip)
-        return sendJson(response, 401, { error: 'E-mail ou senha inválidos.' })
+        return sendJson(response, 401, { error: 'Usuário ou senha inválidos.' })
       }
       loginAttempts.delete(ip)
       const token = randomBytes(32).toString('base64url')

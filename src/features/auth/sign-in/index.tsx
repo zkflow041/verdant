@@ -9,23 +9,37 @@ import {
 } from '@/components/ui/card'
 import { AuthLayout } from '../auth-layout'
 import { UserAuthForm } from './components/user-auth-form'
+import './sign-in.css'
 
 export function SignIn() {
   const { redirect } = useSearch({ from: '/(auth)/sign-in' })
 
   return (
-    <AuthLayout>
-      <Card className='max-w-sm gap-4'>
+    <AuthLayout variant='login'>
+      <Card className='verdant-login-card max-w-sm gap-3 rounded-2xl'>
         <CardHeader>
           <CardTitle className='text-lg tracking-tight'>Entrar</CardTitle>
           <CardDescription>
-            Entre com o acesso individual da equipe Verdant. As contas são liberadas pelo administrador.
+            Entre com seu acesso individual da equipe Verdant.
+            <br />
+            Acesso gerenciado por @scope.deal.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <UserAuthForm redirectTo={redirect} />
+          <UserAuthForm redirectTo={redirect} appearance='verdant' />
         </CardContent>
-        <CardFooter><p className='px-8 text-center text-xs text-muted-foreground'>Sessão privada com validade de 12 horas. Nunca compartilhe sua senha.</p></CardFooter>
+        <CardFooter className='verdant-login-footer'>
+          <p className='verdant-login-security'>
+            Sessão privada com validade de 12 horas.
+            <br />
+            Nunca compartilhe sua senha.
+          </p>
+          <div className='verdant-login-signature'>
+            <span>Desenvolvido por</span>
+            <img src='/images/scope-connect-colorida.png' alt='Logo Scope Connect' />
+            <small>@scope.deal</small>
+          </div>
+        </CardFooter>
       </Card>
     </AuthLayout>
   )
