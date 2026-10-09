@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   configFor,
@@ -179,7 +179,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
         <h1>{definition.title}</h1>
         <p className='verdant-public-description'>{definition.description}</p>
         {complete ? (
-          <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>Inscrição recebida</h2><p>{savedOnServer ? 'Sua resposta foi salva com segurança.' : 'Não foi possível confirmar o envio.'} Confira os dados antes de fechar esta página.</p><Button onClick={() => { setComplete(false); setMessage('') }}>Enviar outra resposta</Button></div>
+          <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>Inscrição recebida</h2><p>{savedOnServer ? 'Sua resposta foi salva com segurança.' : 'Não foi possível confirmar o envio.'} Confira os dados antes de fechar esta página.</p><Button className='verdant-public-primary' onClick={() => { setComplete(false); setMessage('') }}>Enviar outra resposta</Button></div>
         ) : (
           <form className='verdant-public-form' onSubmit={onSubmit}>
             {!serverConnected && ready && <div role='alert' className='verdant-public-alert'>Formulário temporariamente indisponível. Tente novamente em alguns instantes.</div>}
@@ -209,7 +209,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             {config?.publicText && <div className='verdant-public-alert'>{config.publicText}</div>}
             <div className='verdant-field'><span>Aceita receber novidades?</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required /> Sim</label><label><input type='radio' name='consent' value='nao' required /> Não</label></div></div>
             {message && <div role='alert' className='verdant-public-alert'>{message}</div>}
-            <Button type='submit' className='w-full' disabled={saving || !ready || !serverConnected || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
+            <Button type='submit' className='w-full verdant-public-primary' disabled={saving || !ready || !serverConnected || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
             <div className='text-center text-xs text-muted-foreground'>{serverConnected ? 'Resposta gravada na base da Verdant.' : 'O envio fica disponível quando o servidor estiver conectado.'}</div>
           </form>
         )}
@@ -228,5 +228,19 @@ function compact(date: string) {
 }
 
 function PublicShell({ children }: { children: React.ReactNode }) {
-  return <main className='verdant-public'><div className='verdant-public-shell'><div className='verdant-public-brand'><img src='/images/verdant-logo-colorida.png' alt='Verdant' /><small>Curitiba · Paraná</small></div>{children}</div></main>
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return window.localStorage.getItem('verdant-public-theme') === 'light' ? 'light' : 'dark'
+    } catch {
+      return 'dark'
+    }
+  })
+  const light = theme === 'light'
+  const toggleTheme = () => {
+    const next = light ? 'dark' : 'light'
+    setTheme(next)
+    try { window.localStorage.setItem('verdant-public-theme', next) } catch { /* preference is optional */ }
+  }
+
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'><img src='/images/verdant-logo-colorida.png' alt='Verdant' /><small>Curitiba · Paraná</small></div><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={`Ativar tema ${light ? 'escuro' : 'claro'}`} aria-pressed={light} title={`Ativar tema ${light ? 'escuro' : 'claro'}`}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>Tema {light ? 'escuro' : 'claro'}</span></button></div>{children}</div></main>
 }
