@@ -13,13 +13,10 @@ export function SignOutDialog({ open, onOpenChange }: SignOutDialogProps) {
   const { auth } = useAuthStore()
 
   const handleSignOut = () => {
-    auth.reset()
-    // Preserve current location for redirect after sign-in
     const currentPath = location.href
-    navigate({
-      to: '/sign-in',
-      search: { redirect: currentPath },
-      replace: true,
+    void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
+      auth.reset()
+      navigate({ to: '/sign-in', search: { redirect: currentPath }, replace: true })
     })
   }
 
