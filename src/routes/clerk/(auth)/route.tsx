@@ -18,7 +18,7 @@ function ClerkAuthLayout() {
           className='relative z-20 flex items-center text-lg font-medium'
         >
           <Logo className='me-2' />
-          Shadcn Admin
+          Central Verdant
         </Link>
 
         <ClerkFullLogo className='relative m-auto size-96' />
@@ -42,13 +42,13 @@ function ClerkAuthLayout() {
             }}
             contentProps={{ side: 'top', align: 'end', className: 'w-auto' }}
           >
-            Welcome to the example Clerk auth page. <br />
+            Welcome to the example Clerk auth . <br />
             Back to{' '}
             <Link
               to='/'
               className='underline decoration-dashed underline-offset-2'
             >
-              Dashboard
+              Painel
             </Link>{' '}
             ?
           </LearnMore>

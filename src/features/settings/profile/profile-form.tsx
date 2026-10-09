@@ -26,20 +26,20 @@ import { Textarea } from '@/components/ui/textarea'
 
 const profileFormSchema = z.object({
   username: z
-    .string('Please enter your username.')
-    .min(2, 'Username must be at least 2 characters.')
-    .max(30, 'Username must not be longer than 30 characters.'),
+    .string('Digite seu nome de usuário.')
+    .min(2, 'O nome de usuário deve ter pelo menos 2 caracteres.')
+    .max(30, 'O nome de usuário deve ter no máximo 30 caracteres.'),
   email: z.email({
     error: (iss) =>
       iss.input === undefined
-        ? 'Please select an email to display.'
+        ? 'Selecione um e-mail para exibir.'
         : undefined,
   }),
-  bio: z.string().max(160).min(4),
+  bio: z.string().max(160, 'A bio deve ter no máximo 160 caracteres.'),
   urls: z
     .array(
       z.object({
-        value: z.url('Please enter a valid URL.'),
+        value: z.url('Digite um endereço válido.'),
       })
     )
     .optional(),
@@ -49,11 +49,7 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 
 // This can come from your database or API.
 const defaultValues: Partial<ProfileFormValues> = {
-  bio: 'I own a computer.',
-  urls: [
-    { value: 'https://shadcn.com' },
-    { value: 'http://twitter.com/shadcn' },
-  ],
+  bio: '',
 }
 
 export function ProfileForm() {
@@ -79,13 +75,12 @@ export function ProfileForm() {
           name='username'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Username</FormLabel>
+              <FormLabel>Usuário</FormLabel>
               <FormControl>
-                <Input placeholder='shadcn' {...field} />
+                <Input placeholder='Ex.: Equipe Verdant' {...field} />
               </FormControl>
               <FormDescription>
-                This is your public display name. It can be your real name or a
-                pseudonym. You can only change this once every 30 days.
+                Este é o nome público exibido no perfil. Você pode alterá-lo uma vez a cada 30 dias.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -96,11 +91,11 @@ export function ProfileForm() {
           name='email'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>E-mail</FormLabel>
               <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
                   <SelectTrigger>
-                    <SelectValue placeholder='Select a verified email to display' />
+                    <SelectValue placeholder='Selecione um e-mail verificado para exibir' />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
@@ -110,8 +105,8 @@ export function ProfileForm() {
                 </SelectContent>
               </Select>
               <FormDescription>
-                You can manage verified email addresses in your{' '}
-                <Link to='/'>email settings</Link>.
+                Você pode gerenciar os e-mails verificados nas{' '}
+                <Link to='/'>configurações de e-mail</Link>.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -122,17 +117,16 @@ export function ProfileForm() {
           name='bio'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Bio</FormLabel>
+              <FormLabel>Biografia</FormLabel>
               <FormControl>
                 <Textarea
-                  placeholder='Tell us a little bit about yourself'
+                  placeholder='Conte um pouco sobre você'
                   className='resize-none'
                   {...field}
                 />
               </FormControl>
               <FormDescription>
-                You can <span>@mention</span> other users and organizations to
-                link to them.
+                Use <span>@menção</span> para criar links para pessoas e organizações.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -147,10 +141,10 @@ export function ProfileForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel className={cn(index !== 0 && 'sr-only')}>
-                    URLs
+                    Links
                   </FormLabel>
                   <FormDescription className={cn(index !== 0 && 'sr-only')}>
-                    Add links to your website, blog, or social media profiles.
+                    Adicione links do seu site, blog ou redes sociais.
                   </FormDescription>
                   <FormControl className={cn(index !== 0 && 'mt-1.5')}>
                     <Input {...field} />
@@ -167,10 +161,10 @@ export function ProfileForm() {
             className='mt-2'
             onClick={() => append({ value: '' })}
           >
-            Add URL
+            Adicionar link
           </Button>
         </div>
-        <Button type='submit'>Update profile</Button>
+        <Button type='submit'>Salvar perfil</Button>
       </form>
     </Form>
   )

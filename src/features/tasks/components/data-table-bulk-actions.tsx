@@ -33,12 +33,13 @@ export function DataTableBulkActions<TData>({
   const handleBulkStatusChange = (status: string) => {
     const selectedTasks = selectedRows.map((row) => row.original as Task)
     toast.promise(sleep(2000), {
-      loading: 'Updating status...',
+      loading: 'Atualizando status...',
       success: () => {
         table.resetRowSelection()
-        return `Status updated to "${status}" for ${selectedTasks.length} task${selectedTasks.length > 1 ? 's' : ''}.`
+        const statusLabel = statuses.find((item) => item.value === status)?.label ?? status
+        return `Status atualizado para "${statusLabel}" em ${selectedTasks.length} ${selectedTasks.length > 1 ? 'tarefas' : 'tarefa'}.`
       },
-      error: 'Error',
+      error: 'Erro',
     })
     table.resetRowSelection()
   }
@@ -46,12 +47,13 @@ export function DataTableBulkActions<TData>({
   const handleBulkPriorityChange = (priority: string) => {
     const selectedTasks = selectedRows.map((row) => row.original as Task)
     toast.promise(sleep(2000), {
-      loading: 'Updating priority...',
+      loading: 'Atualizando prioridade...',
       success: () => {
         table.resetRowSelection()
-        return `Priority updated to "${priority}" for ${selectedTasks.length} task${selectedTasks.length > 1 ? 's' : ''}.`
+        const priorityLabel = priorities.find((item) => item.value === priority)?.label ?? priority
+        return `Prioridade atualizada para "${priorityLabel}" em ${selectedTasks.length} ${selectedTasks.length > 1 ? 'tarefas' : 'tarefa'}.`
       },
-      error: 'Error',
+      error: 'Erro',
     })
     table.resetRowSelection()
   }
@@ -59,19 +61,19 @@ export function DataTableBulkActions<TData>({
   const handleBulkExport = () => {
     const selectedTasks = selectedRows.map((row) => row.original as Task)
     toast.promise(sleep(2000), {
-      loading: 'Exporting tasks...',
+      loading: 'Exportando tarefas...',
       success: () => {
         table.resetRowSelection()
-        return `Exported ${selectedTasks.length} task${selectedTasks.length > 1 ? 's' : ''} to CSV.`
+        return `${selectedTasks.length} ${selectedTasks.length > 1 ? 'tarefas exportadas' : 'tarefa exportada'} para CSV.`
       },
-      error: 'Error',
+      error: 'Erro',
     })
     table.resetRowSelection()
   }
 
   return (
     <>
-      <BulkActionsToolbar table={table} entityName='task'>
+      <BulkActionsToolbar table={table} entityName='tarefa'>
         <DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -80,16 +82,16 @@ export function DataTableBulkActions<TData>({
                   variant='outline'
                   size='icon'
                   className='size-8'
-                  aria-label='Update status'
-                  title='Update status'
+                  aria-label='Atualizar status'
+                  title='Atualizar status'
                 >
                   <CircleArrowUp />
-                  <span className='sr-only'>Update status</span>
+                  <span className='sr-only'>Atualizar status</span>
                 </Button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
             <TooltipContent>
-              <p>Update status</p>
+              <p>Atualizar status</p>
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent sideOffset={14}>
@@ -116,16 +118,16 @@ export function DataTableBulkActions<TData>({
                   variant='outline'
                   size='icon'
                   className='size-8'
-                  aria-label='Update priority'
-                  title='Update priority'
+                  aria-label='Atualizar prioridade'
+                  title='Atualizar prioridade'
                 >
                   <ArrowUpDown />
-                  <span className='sr-only'>Update priority</span>
+                  <span className='sr-only'>Atualizar prioridade</span>
                 </Button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
             <TooltipContent>
-              <p>Update priority</p>
+              <p>Atualizar prioridade</p>
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent sideOffset={14}>
@@ -151,15 +153,15 @@ export function DataTableBulkActions<TData>({
               size='icon'
               onClick={() => handleBulkExport()}
               className='size-8'
-              aria-label='Export tasks'
-              title='Export tasks'
+              aria-label='Exportar tarefas'
+              title='Exportar tarefas'
             >
               <Download />
-              <span className='sr-only'>Export tasks</span>
+              <span className='sr-only'>Exportar tarefas</span>
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Export tasks</p>
+            <p>Exportar tarefas</p>
           </TooltipContent>
         </Tooltip>
 
@@ -170,15 +172,15 @@ export function DataTableBulkActions<TData>({
               size='icon'
               onClick={() => setShowDeleteConfirm(true)}
               className='size-8'
-              aria-label='Delete selected tasks'
-              title='Delete selected tasks'
+              aria-label='Excluir tarefas selecionadas'
+              title='Excluir tarefas selecionadas'
             >
               <Trash2 />
-              <span className='sr-only'>Delete selected tasks</span>
+              <span className='sr-only'>Excluir tarefas selecionadas</span>
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Delete selected tasks</p>
+            <p>Excluir tarefas selecionadas</p>
           </TooltipContent>
         </Tooltip>
       </BulkActionsToolbar>

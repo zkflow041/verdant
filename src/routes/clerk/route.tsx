@@ -14,7 +14,7 @@ export const Route = createFileRoute('/clerk')({
   component: RouteComponent,
 })
 
-// Import your Publishable Key
+// Configure sua chave pública do Clerk.
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY
 
 function RouteComponent() {
@@ -52,20 +52,20 @@ function MissingClerkPubKey() {
         <div className='max-w-2xl'>
           <Alert>
             <Key className='size-4' />
-            <AlertTitle>No Publishable Key Found!</AlertTitle>
+            <AlertTitle>Chave pública não encontrada!</AlertTitle>
             <AlertDescription>
               <p className='text-balance'>
-                You need to generate a publishable key from Clerk and put it
-                inside the <code className={codeBlock}>.env</code> file.
+                Gere uma chave pública no Clerk e adicione-a ao arquivo{' '}
+                <code className={codeBlock}>.env</code>.
               </p>
             </AlertDescription>
           </Alert>
 
-          <h1 className='mt-4 text-2xl font-bold'>Set your Clerk API key</h1>
+          <h1 className='mt-4 text-2xl font-bold'>Configure a chave de API do Clerk</h1>
           <div className='mt-4 flex flex-col gap-y-4 text-foreground/75'>
             <ol className='list-inside list-decimal space-y-1.5'>
               <li>
-                In the{' '}
+                No{' '}
                 <a
                   href='https://go.clerk.com/GttUAaK'
                   target='_blank'
@@ -76,22 +76,20 @@ function MissingClerkPubKey() {
                     <ExternalLink className='inline-block size-4' />
                   </sup>
                 </a>{' '}
-                Dashboard, navigate to the API keys page.
+                Painel, acesse as chaves de API.
               </li>
               <li>
-                In the <strong>Quick Copy</strong> section, copy your Clerk
-                Publishable Key.
+                Na seção <strong>Cópia rápida</strong>, copie a chave pública do Clerk.
               </li>
               <li>
                 Rename <code className={codeBlock}>.env.example</code> to{' '}
                 <code className={codeBlock}>.env</code>
               </li>
               <li>
-                Paste your key into your <code className={codeBlock}>.env</code>{' '}
-                file.
+                Cole a chave no arquivo <code className={codeBlock}>.env</code>.
               </li>
             </ol>
-            <p>The final result should resemble the following:</p>
+            <p>O resultado deve ficar parecido com este:</p>
 
             <div className='@container space-y-2 rounded-md bg-slate-800 px-3 py-3 text-sm text-slate-200'>
               <span className='ps-1'>.env</span>
@@ -108,23 +106,21 @@ function MissingClerkPubKey() {
           <Separator className='my-4 w-full' />
 
           <Alert>
-            <AlertTitle>Clerk Integration is Optional</AlertTitle>
+            <AlertTitle>A integração com Clerk é opcional</AlertTitle>
             <AlertDescription>
               <p className='text-balance'>
-                The Clerk integration lives entirely inside{' '}
+                A integração com Clerk fica dentro de{' '}
                 <code className={codeBlock}>src/routes/clerk</code>. If you plan
-                to use Clerk as your auth service, you might want to place{' '}
+                Para usar o Clerk como serviço de autenticação, coloque{' '}
                 <code className={codeBlock}>ClerkProvider</code> at the root
                 route.
               </p>
               <p>
-                However, if you don't plan to use Clerk, you can safely remove
-                this directory and related dependency_{' '}
+                Se você não pretende usar o Clerk, pode remover esta pasta e a dependência{' '}
                 <code className={codeBlock}>@clerk/react</code>.
               </p>
               <p className='mt-2 text-sm'>
-                This setup is modular by design and won't affect the rest of the
-                application.
+                Essa integração é modular e não afeta o restante da aplicação.
               </p>
             </AlertDescription>
           </Alert>

@@ -22,43 +22,42 @@ import {
   Command,
   GalleryVerticalEnd,
 } from 'lucide-react'
-import { ClerkLogo } from '@/assets/clerk-logo'
 import { type SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
   user: {
-    name: 'satnaing',
-    email: 'satnaingdev@gmail.com',
+    name: 'Equipe Verdant',
+    email: 'Acesso interno',
     avatar: '/avatars/shadcn.jpg',
   },
   teams: [
     {
-      name: 'Shadcn Admin',
+      name: 'Central Verdant',
       logo: Command,
-      plan: 'Vite + ShadcnUI',
+      plan: 'Painel interno',
     },
     {
-      name: 'Acme Inc',
+      name: 'Equipe Verdant',
       logo: GalleryVerticalEnd,
-      plan: 'Enterprise',
+      plan: 'Acesso da equipe',
     },
     {
-      name: 'Acme Corp.',
+      name: 'Operação Verdant',
       logo: AudioWaveform,
-      plan: 'Startup',
+      plan: 'Painel interno',
     },
   ],
   navGroups: [
     {
-      title: 'General',
+      title: 'Geral',
       items: [
         {
-          title: 'Dashboard',
+          title: 'Resumo',
           url: '/',
           icon: LayoutDashboard,
         },
         {
-          title: 'Tasks',
+          title: 'Tarefas',
           url: '/tasks',
           icon: ListTodo,
         },
@@ -68,91 +67,73 @@ export const sidebarData: SidebarData = {
           icon: Package,
         },
         {
-          title: 'Chats',
+          title: 'Conversas',
           url: '/chats',
           badge: '3',
           icon: MessagesSquare,
         },
         {
-          title: 'Users',
+          title: 'Equipe',
           url: '/users',
           icon: Users,
-        },
-        {
-          title: 'Secured by Clerk',
-          icon: ClerkLogo,
-          items: [
-            {
-              title: 'Sign In',
-              url: '/clerk/sign-in',
-            },
-            {
-              title: 'Sign Up',
-              url: '/clerk/sign-up',
-            },
-            {
-              title: 'User Management',
-              url: '/clerk/user-management',
-            },
-          ],
         },
       ],
     },
     {
-      title: 'Pages',
+      title: 'Páginas',
       items: [
         {
-          title: 'Auth',
+          title: 'Acesso da equipe',
           icon: ShieldCheck,
           items: [
             {
-              title: 'Sign In',
+              title: 'Entrar',
               url: '/sign-in',
             },
             {
-              title: 'Sign In (2 Col)',
+              title: 'Entrar (layout alternativo)',
               url: '/sign-in-2',
             },
             {
-              title: 'Sign Up',
+              title: 'Criar conta',
               url: '/sign-up',
             },
             {
-              title: 'Forgot Password',
+              title: 'Esqueci minha senha',
               url: '/forgot-password',
             },
             {
-              title: 'OTP',
+              title: 'Código de verificação',
               url: '/otp',
             },
           ],
         },
         {
-          title: 'Errors',
+          title: 'Alertas',
           icon: Bug,
           items: [
             {
-              title: 'Unauthorized',
+              title: 'Não autorizado',
               url: '/errors/unauthorized',
               icon: Lock,
             },
             {
-              title: 'Forbidden',
+              title: 'Acesso negado',
               url: '/errors/forbidden',
               icon: UserX,
             },
             {
-              title: 'Not Found',
+              title: 'Página não encontrada',
               url: '/errors/not-found',
               icon: FileX,
             },
             {
-              title: 'Internal Server Error',
+              title: 'Erro interno do servidor',
               url: '/errors/internal-server-error',
               icon: ServerOff,
             },
             {
-              title: 'Maintenance Error',
+              title: 'Em manutenção',
               url: '/errors/maintenance-error',
               icon: Construction,
             },
@@ -161,41 +142,41 @@ export const sidebarData: SidebarData = {
       ],
     },
     {
-      title: 'Other',
+      title: 'Outros',
       items: [
         {
-          title: 'Settings',
+          title: 'Configurações',
           icon: Settings,
           items: [
             {
-              title: 'Profile',
+              title: 'Perfil',
               url: '/settings',
               icon: UserCog,
             },
             {
-              title: 'Account',
+              title: 'Conta',
               url: '/settings/account',
               icon: Wrench,
             },
             {
-              title: 'Appearance',
+              title: 'Aparência',
               url: '/settings/appearance',
               icon: Palette,
             },
             {
-              title: 'Notifications',
+              title: 'Notificações',
               url: '/settings/notifications',
               icon: Bell,
             },
             {
-              title: 'Display',
+              title: 'Exibição',
               url: '/settings/display',
               icon: Monitor,
             },
           ],
         },
         {
-          title: 'Help Center',
+          title: 'Central de ajuda',
           url: '/help-center',
           icon: HelpCircle,
         },

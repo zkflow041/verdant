@@ -9,7 +9,7 @@ import {
 // import { AppTitle } from './app-title'
 import { sidebarData } from './data/sidebar-data'
 import { NavGroup } from './nav-group'
-import { NavUser } from './nav-user'
+import { ScopeConnectAttribution } from './scope-connect-attribution'
 import { TeamSwitcher } from './team-switcher'
 
 export function AppSidebar() {
@@ -17,10 +17,10 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
-        <TeamSwitcher teams={sidebarData.teams} />
+        <TeamSwitcher />
 
         {/* Replace <TeamSwitch /> with the following <AppTitle />
-         /* if you want to use the normal app title instead of TeamSwitch dropdown */}
+         /* if you want to use the normal app title instead de TeamSwitch dropdown */}
         {/* <AppTitle /> */}
       </SidebarHeader>
       <SidebarContent>
@@ -29,7 +29,7 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={sidebarData.user} />
+        <ScopeConnectAttribution />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

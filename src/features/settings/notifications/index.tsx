@@ -4,7 +4,7 @@ import { NotificationsForm } from './notifications-form'
 export function SettingsNotifications() {
   return (
     <ContentSection
-      title='Notifications'
+      title='Notificações'
       desc='Configure how you receive notifications.'
     >
       <NotificationsForm />
