@@ -69,9 +69,9 @@
 .verdant-form-group-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .verdant-form-link-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .verdant-form-link-title img { width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; }
-.verdant-public-form-title { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.verdant-public-form-title { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 8px; text-align: center; }
 .verdant-public-form-title img { width: 72px; height: 72px; flex: 0 0 72px; object-fit: contain; }
-.verdant-public-form-title h1 { margin: 0; }
+.verdant-public-form-title h1 { margin: 0; font-size: clamp(20px, 3.5vw, 28px); line-height: 1.2; overflow-wrap: anywhere; }
 .verdant-form-group-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .verdant-counter { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
 .verdant-public-url { display: inline-block; max-width: 100%; margin-top: 12px; border-radius: 6px; padding: 5px 8px; color: #355844; background: #edf4ef; overflow-wrap: anywhere; font-size: 11px; }
@@ -163,7 +163,7 @@
 .verdant-public-card { border: 0; border-radius: 20px; padding: clamp(20px,4vw,34px); background: rgb(20 22 33 / 40%); color: #f7f6fb; box-shadow: 0 24px 70px rgb(0 0 0 / 22%),inset 0 1px rgb(255 255 255 / 5%); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
 .verdant-pride-rule { height: 3px; margin: -34px -34px 26px; border-radius: 20px 20px 0 0; opacity: .55; background: linear-gradient(90deg,#d76f78 0 16.6%,#e3a45f 16.6% 33.2%,#dfcf68 33.2% 49.8%,#68a875 49.8% 66.4%,#6296bc 66.4% 83%,#9979a9 83% 100%); }
 .verdant-public-card h1 { margin: 0 0 9px; font-size: clamp(23px,4vw,31px); letter-spacing: -.03em; }
-.verdant-public-description { margin: 0 0 22px; color: rgb(241 239 249 / 68%); font-size: 13px; line-height: 1.7; white-space: pre-line; }
+.verdant-public-description { max-width: 68ch; margin: 0 auto 22px; color: rgb(241 239 249 / 72%); font-size: clamp(13px, 1.1vw, 14px); line-height: 1.55; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .verdant-public-form { display: grid; gap: 15px; }
 .verdant-public-form .verdant-field { color: rgb(250 248 255 / 88%); font-size: 12px; }
 .verdant-public-form .verdant-field input,.verdant-public-form .verdant-field select,.verdant-public-form .verdant-field textarea { min-height: 44px; border-color: rgb(255 255 255 / 13%); border-radius: 10px; background: rgb(5 7 13 / 36%); color: #fff; }
@@ -186,7 +186,7 @@
 .verdant-public-legal nav { display: flex; gap: 12px; flex-wrap: wrap; }
 .verdant-public-foot a { color: rgb(241 239 249 / 62%); text-decoration: none; }
 .verdant-public-foot a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.verdant-public-scope { display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; }
+.verdant-public-scope { display: flex; flex-direction: column; align-items: flex-start; order: -1; gap: 3px; white-space: nowrap; }
 .verdant-public-scope img { width: 70px; height: 24px; object-fit: contain; opacity: .72; }
 .verdant-public-complete { display: grid; justify-items: center; gap: 12px; padding: 20px 0 8px; text-align: center; }
 .verdant-public-complete .check { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; color: #22613f; background: #e0f3e6; }
@@ -258,7 +258,10 @@
   .verdant-public-theme-toggle { top: 0; min-height: 34px; padding: 0 10px; font-size: 10px; }
   .verdant-pride-rule { margin: -22px -18px 22px; }
   .verdant-event-info { grid-template-columns: 1fr 1fr; }
-  .verdant-public-foot { align-items: flex-start; flex-direction: column; }
+  .verdant-public-foot { align-items: center; flex-direction: column; text-align: center; }
+  .verdant-public-scope { align-items: center; order: 1; text-align: center; }
+  .verdant-public-legal { justify-items: center; }
+  .verdant-public-legal nav { justify-content: center; }
 }
 @media print {
   @page { size: A4; margin: 30mm 17mm 20mm; }
