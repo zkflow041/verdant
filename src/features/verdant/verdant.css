@@ -132,7 +132,8 @@
 .verdant-export-icon { margin-bottom: 10px; }
 .verdant-export-count { display: grid; gap: 2px; margin-bottom: 14px; font-size: 28px; font-weight: 700; }
 .verdant-export-count small { color: var(--muted-foreground); font-size: 11px; font-weight: 400; }
-.verdant-print-area { display: none; }
+.verdant-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.verdant-report-print { display: none; }
 .verdant-setting-content { display: grid; gap: 11px; color: var(--muted-foreground); font-size: 13px; }
 .verdant-setting-content p { margin: 0; line-height: 1.5; }
 .verdant-setting-content b { color: var(--foreground); }
@@ -214,10 +215,22 @@
   .verdant-event-info { grid-template-columns: 1fr 1fr; }
 }
 @media print {
+  @page { size: A4; margin: 30mm 17mm 20mm; }
+  html,body { height: auto !important; min-height: 0 !important; overflow: visible !important; }
   body * { visibility: hidden !important; }
-  .verdant-print-area,.verdant-print-area * { visibility: visible !important; }
-  .verdant-print-area { display: block !important; position: absolute; inset: 20px; font-family: Arial,sans-serif; color: #111; }
-  .verdant-print-area h2 { margin-bottom: 20px; }
-  .verdant-print-area table { width: 100%; border-collapse: collapse; }
-  .verdant-print-area th,.verdant-print-area td { padding: 8px; border: 1px solid #777; text-align: left; }
+  .verdant-report-print[data-active='true'],.verdant-report-print[data-active='true'] * { visibility: visible !important; }
+  .verdant-report-print[data-active='true'] { display: block !important; position: static !important; color: #111; font-family: Arial,sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .verdant-print-letterhead { position: fixed; z-index: 0; inset: 0; width: 210mm; height: 297mm; object-fit: fill; }
+  .verdant-print-content { position: relative; z-index: 1; color: #111; font-family: Arial,sans-serif; font-size: 10pt; }
+  .verdant-print-content h1 { margin: 0 0 12mm; font-size: 14pt; text-align: center; break-after: avoid; }
+  .verdant-print-portaria { column-count: 2; column-gap: 12mm; }
+  .verdant-print-section { margin: 0 0 7mm; break-inside: avoid-column; }
+  .verdant-print-section h2 { margin: 0 0 3mm; font-size: 10pt; line-height: 1.35; break-after: avoid; }
+  .verdant-print-group { margin: 0 0 3mm; break-inside: avoid; }
+  .verdant-print-group h3 { margin: 0 0 1.5mm; font-size: 9pt; }
+  .verdant-print-group ol { margin: 0 0 0 5mm; padding-left: 3mm; }
+  .verdant-print-group li,.verdant-print-group p { margin: 0 0 1mm; padding-left: 1mm; line-height: 1.28; }
+  .verdant-print-content table { width: 100%; border-collapse: collapse; font-size: 8pt; }
+  .verdant-print-content th,.verdant-print-content td { padding: 2mm 1.5mm; border-bottom: 1px solid #aaa; text-align: left; vertical-align: top; }
+  .verdant-print-content th { border-bottom: 1.5px solid #333; }
 }

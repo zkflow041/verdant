@@ -13,6 +13,7 @@ export type VerdantEvent = {
   date: string
   eventTime: string
   entryValue: number | string
+  letterheadId?: '' | 'variacao-1' | 'variacao-2' | 'variacao-3' | 'variacao-4'
   active: boolean
 }
 

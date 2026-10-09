@@ -38,6 +38,7 @@ import {
   isOpen,
   makeConfigs,
   makeEvent,
+  money,
   openingDateFor,
   weekday,
   csvDownload,
@@ -211,17 +212,19 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     const date = String(values.get('date') ?? '')
     const eventTime = String(values.get('eventTime') ?? '')
     const entryValue = String(values.get('entryValue') ?? '')
+    const letterheadId = String(values.get('letterheadId') ?? '') as VerdantEvent['letterheadId']
     if (!name || !date) return
     if (selected) {
       update((state) => ({
         ...state,
-        events: state.events.map((item) => item.id === selected.id ? { ...item, name, date, eventTime, entryValue } : item),
+        events: state.events.map((item) => item.id === selected.id ? { ...item, name, date, eventTime, entryValue, letterheadId } : item),
         forms: state.forms.map((form) => form.eventId === selected.id && form.openAt === openingDateFor(selected.date) ? { ...form, openAt: openingDateFor(date) } : form),
       }))
     } else {
       const item = makeEvent(date, name)
       item.eventTime = eventTime
       item.entryValue = entryValue
+      item.letterheadId = letterheadId
       update((state) => ({ ...state, events: [...state.events, item], forms: [...state.forms, ...makeConfigs(item)] }))
       setSelectedId(item.id)
       setNewDate('')
@@ -291,6 +294,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                 <label className='verdant-field'>Data<input name='date' type='date' required defaultValue={draftDate} /></label>
                 <label className='verdant-field'>Horário do evento<input name='eventTime' type='time' defaultValue={selected?.eventTime ?? ''} /></label>
                 <label className='verdant-field'>Valor de entrada<input name='entryValue' type='number' min='0' step='0.01' defaultValue={selected?.entryValue ?? ''} placeholder='A informar' /></label>
+                <label className='verdant-field'>Timbrado dos relatórios<select name='letterheadId' defaultValue={selected?.letterheadId ?? ''}><option value=''>Sem timbrado</option><option value='variacao-1'>Modelo 1 · faixa superior tricolor</option><option value='variacao-2'>Modelo 2 · logo central</option><option value='variacao-3'>Modelo 3 · faixa compacta</option><option value='variacao-4'>Modelo 4 · logo à direita</option></select></label>
                 {selected && <div className='verdant-editor-summary'><div><b>{data.forms.filter((form) => form.eventId === selected.id && form.enabled).length}</b><span>listas habilitadas</span></div><div><b>{data.registrations.filter((row) => row.eventId === selected.id).length}</b><span>inscrições</span></div></div>}
                 <Button type='submit'>{selected ? 'Salvar evento' : 'Criar evento'}</Button>
                 {selected && <Button type='button' variant='outline' onClick={archiveSelected}><Archive size={15} />{selected.active ? 'Arquivar evento' : 'Reativar evento'}</Button>}
@@ -509,40 +513,143 @@ function PersonEditor({ person, events, update }: { person: Person; events: Verd
   )
 }
 
+type PrintReport = 'portaria' | 'leads' | 'djs' | 'influencers'
+type PortariaSection = { title: string; groups: { label: string; names: string[] }[] }
+
+const letterheadOptions = [
+  { id: '', label: 'Sem timbrado', image: '' },
+  { id: 'variacao-1', label: 'Modelo 1 · faixa superior tricolor', image: '/images/timbrado-variacao-1.jpg' },
+  { id: 'variacao-2', label: 'Modelo 2 · logo central', image: '/images/timbrado-variacao-2.jpg' },
+  { id: 'variacao-3', label: 'Modelo 3 · faixa compacta', image: '/images/timbrado-variacao-3.jpg' },
+  { id: 'variacao-4', label: 'Modelo 4 · logo à direita', image: '/images/timbrado-variacao-4.jpg' },
+]
+
+function portariaSections(data: VerdantState, eventId: string): PortariaSection[] {
+  const eventRows = data.registrations.filter((row) => row.eventId === eventId)
+  const definitions: { key: FormKey; title: string }[] = [
+    { key: 'VIP', title: 'LISTA VIP' },
+    { key: 'INFLUENCIADORES', title: 'LISTA INFLUENCERS' },
+    { key: 'ANIVERSARIO', title: 'LISTA ANIVERSÁRIO' },
+    { key: 'DJS', title: 'LISTA DJS' },
+    { key: 'LISTA_LOVERS', title: 'LISTA CANAL LOVER' },
+  ]
+  return definitions.flatMap(({ key, title }) => {
+    const rows = eventRows.filter((row) => row.formKey === key)
+    if (!rows.length) return []
+    const config = data.forms.find((item) => item.key === key && item.eventId === eventId)
+    const price = key === 'ANIVERSARIO'
+      ? config?.guestPriceMode === 'PORTARIA' ? 'valor da portaria' : money(config?.guestPrice ?? 0)
+      : money(config?.price ?? 0)
+    const hours = config?.start ? ` DAS ${config.start.slice(0, 2)}H ATÉ ${config.end.slice(0, 2)}H` : ''
+    const consumptionLabel = config?.consumption && !(key === 'ANIVERSARIO' && config.guestPriceMode === 'PORTARIA') ? ' CONSUMAÇÃO' : ''
+    const detail = key === 'VIP'
+      ? config?.openBarTime ? ` · ${config.openBarTime}` : ' · entrada gratuita após o Open Bar'
+      : config
+        ? ` (${price}${consumptionLabel})${hours}`
+        : ''
+    if (key === 'ANIVERSARIO') return [{
+      title: `${title}${detail}`,
+      groups: rows.map((row) => ({ label: row.name, names: row.guestNames.length ? row.guestNames : [row.name] })),
+    }]
+    if (key === 'DJS' || key === 'INFLUENCIADORES') {
+      const grouped = new Map<string, string[]>()
+      rows.forEach((row) => {
+        const label = row.optionName || 'Profissional não informado'
+        grouped.set(label, [...(grouped.get(label) ?? []), row.name])
+      })
+      return [{ title: `${title}${detail}`, groups: [...grouped].map(([label, names]) => ({ label, names })) }]
+    }
+    if (key === 'VIP') {
+      const grouped = new Map<string, string[]>()
+      rows.forEach((row) => {
+        const label = row.profileType || 'Inclusão VIP'
+        grouped.set(label, [...(grouped.get(label) ?? []), row.name])
+      })
+      return [{ title: `${title}${detail}`, groups: [...grouped].map(([label, names]) => ({ label, names })) }]
+    }
+    return [{ title: `${title}${detail}`, groups: [{ label: '', names: rows.map((row) => row.name) }] }]
+  })
+}
+
+function reportPeople(data: VerdantState, kind: Person['kind']) {
+  return data.people.filter((person) => person.kind === kind && person.active).flatMap((person) => person.eventIds.map((id) => {
+    const relatedEvent = eventById(data, id)
+    const detail = person.eventDetails[id] ?? { track: '', time: '', order: 0 }
+    return { person, relatedEvent, detail }
+  })).filter((row) => row.relatedEvent).sort((a, b) => `${a.relatedEvent?.date}${String(a.detail.order).padStart(3, '0')}`.localeCompare(`${b.relatedEvent?.date}${String(b.detail.order).padStart(3, '0')}`))
+}
+
 export function VerdantReports({ data, embedded = false }: { data: VerdantState; embedded?: boolean }) {
   const [eventId, setEventId] = useState(data.events.find((event) => event.active)?.id ?? '')
+  const [printReport, setPrintReport] = useState<PrintReport | null>(null)
+  const update = useVerdantStore((state) => state.update)
   const event = eventById(data, eventId)
-  const eventRows = data.registrations.filter((row) => row.eventId === eventId)
-  const doorRows = eventRows.flatMap((row) => row.formKey === 'ANIVERSARIO'
-    ? row.guestNames.map((name) => ({ name, detail: `Aniversário · ${row.name}` }))
-    : [{ name: row.name, detail: `${formTitle(row.formKey)}${row.optionName ? ` · ${row.optionName}` : row.profileType ? ` · ${row.profileType}` : ''}` }])
+  const sections = portariaSections(data, eventId)
+  const doorCsvRows = sections.flatMap((section) => section.groups.flatMap((group) => group.names.map((name) => [section.title, group.label, name])))
+  const activeLetterhead = letterheadOptions.find((item) => item.id === (event?.letterheadId ?? '')) ?? letterheadOptions[0]
+  const djRows = reportPeople(data, 'DJ')
+  const influencerRows = reportPeople(data, 'INFLUENCIADORES')
+  const leads = data.registrations.filter((row) => row.consent)
+
+  useEffect(() => {
+    if (!printReport) return
+    const reset = () => setPrintReport(null)
+    window.addEventListener('afterprint', reset, { once: true })
+    window.print()
+    return () => window.removeEventListener('afterprint', reset)
+  }, [printReport])
+
+  function saveLetterhead(value: string) {
+    if (!event) return
+    update((state) => ({ ...state, events: state.events.map((item) => item.id === event.id ? { ...item, letterheadId: value as VerdantEvent['letterheadId'] } : item) }))
+  }
 
   function exportLeads() {
-    const rows = data.registrations.filter((row) => row.consent).map((row) => [row.name, row.whatsapp, row.email])
-    csvDownload('verdant-leads-com-consentimento.csv', [['Nome', 'WhatsApp', 'E-mail'], ...rows])
+    const rows = leads.map((row) => [row.name, row.whatsapp, row.email, compactDate(row.eventDate), row.eventName])
+    csvDownload('verdant-leads-com-consentimento.csv', [['Nome', 'WhatsApp', 'E-mail', 'Data', 'Evento'], ...rows])
   }
 
   function exportPeople(kind: Person['kind']) {
-    const rows = data.people.filter((person) => person.kind === kind && person.active).flatMap((person) => person.eventIds.map((id) => {
-      const relatedEvent = eventById(data, id)
-      const detail = person.eventDetails[id] ?? { track: '', time: '', order: 0 }
-      return { person, relatedEvent, detail }
-    })).filter((row) => row.relatedEvent).sort((a, b) => `${a.relatedEvent?.date}${String(a.detail.order).padStart(3, '0')}`.localeCompare(`${b.relatedEvent?.date}${String(b.detail.order).padStart(3, '0')}`))
-    const rowsCsv = rows.map(({ person, relatedEvent, detail }) => [compactDate(relatedEvent?.date ?? ''), relatedEvent?.name ?? '', detail.track, detail.order, detail.time, person.name])
-    csvDownload(kind === 'DJ' ? 'verdant-relatorio-djs.csv' : 'verdant-relatorio-influencers.csv', [['Data', 'Evento', 'Pista', 'Ordem', 'Horário', 'Profissional'], ...rowsCsv])
+    const rows = reportPeople(data, kind)
+    const rowsCsv = rows.map(({ person, relatedEvent, detail }) => [compactDate(relatedEvent?.date ?? ''), relatedEvent?.name ?? '', detail.track, detail.order, detail.time, person.name, person.phone, person.email, person.instagram])
+    csvDownload(kind === 'DJ' ? 'verdant-relatorio-djs.csv' : 'verdant-relatorio-influencers.csv', [['Data', 'Evento', 'Pista', 'Ordem', 'Horário', 'Profissional', 'WhatsApp', 'E-mail', 'Instagram'], ...rowsCsv])
   }
+
+  const printTitle = printReport === 'portaria' && event
+    ? `LISTAS VERDANT · ${event.name} · ${compactDate(event.date)}`
+    : printReport === 'leads' ? 'Leads com consentimento'
+      : printReport === 'djs' ? 'Relatório de DJs'
+        : 'Relatório de Influencers'
+  const reportForPrint = printReport === 'portaria' ? sections : []
+  const peopleForPrint = printReport === 'djs' ? djRows : printReport === 'influencers' ? influencerRows : []
 
   return (
     <>
-      {embedded ? <div className='verdant-page-heading'><div><div className='verdant-eyebrow'>CENTRAL VERDANT</div><h2>Exportações e relatórios</h2><p>Prepare listas de portaria, leads e relatórios da equipe em um só lugar.</p></div></div> : <SectionHeading section='exportacoes' />}
+      {embedded ? <div className='verdant-page-heading'><div><div className='verdant-eyebrow'>CENTRAL VERDANT</div><h2>Relatórios</h2><p>Imprima ou salve em PDF, ou exporte os dados em CSV.</p></div></div> : <SectionHeading section='exportacoes' />}
       <div className='verdant-export-grid'>
-        <Card><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>Lista de portaria</CardTitle><CardDescription>Escolha o evento, confira os nomes e use Imprimir para salvar em PDF.</CardDescription></CardHeader><CardContent><label className='verdant-field'>Evento<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Selecione</option>{data.events.map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label><div className='verdant-print-area'><h2>{event?.name ?? 'Lista de portaria'}{event ? ` · ${compactDate(event.date)}` : ''}</h2><table><thead><tr><th>Nome</th><th>Lista / opção</th></tr></thead><tbody>{doorRows.map((row, index) => <tr key={`${row.name}-${index}`}><td>{row.name}</td><td>{row.detail}</td></tr>)}</tbody></table>{!doorRows.length && <p>Nenhuma inscrição registrada para este evento.</p>}</div><Button className='mt-4' onClick={() => window.print()} disabled={!event}><Printer size={15} /> Preparar PDF / imprimir</Button></CardContent></Card>
-        <Card><CardHeader><div className='verdant-export-icon'><FileSpreadsheet size={18} /></div><CardTitle>Leads com consentimento</CardTitle><CardDescription>Somente quem aceitou novidades; nome, WhatsApp e e-mail.</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{data.registrations.filter((row) => row.consent).length}<small>contatos autorizados</small></div><Button onClick={exportLeads}><ArrowDownToLine size={15} /> Baixar CSV</Button></CardContent></Card>
-        <Card><CardHeader><div className='verdant-export-icon'><Music2 size={18} /></div><CardTitle>Relatório de DJs</CardTitle><CardDescription>Ordenado por evento, pista, ordem e horário definidos nos vínculos.</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{data.people.filter((person) => person.kind === 'DJ' && person.active).length}<small>cadastros ativos</small></div><Button variant='outline' onClick={() => exportPeople('DJ')}><ArrowDownToLine size={15} /> Baixar CSV</Button></CardContent></Card>
-        <Card><CardHeader><div className='verdant-export-icon'><Megaphone size={18} /></div><CardTitle>Relatório de Influencers</CardTitle><CardDescription>Por evento, com ordem e horário ajustáveis no cadastro.</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{data.people.filter((person) => person.kind === 'INFLUENCIADORES' && person.active).length}<small>cadastros ativos</small></div><Button variant='outline' onClick={() => exportPeople('INFLUENCIADORES')}><ArrowDownToLine size={15} /> Baixar CSV</Button></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>Lista de portaria</CardTitle><CardDescription>Layout em duas colunas, organizado por lista e profissional como no PDF de referência.</CardDescription></CardHeader><CardContent><label className='verdant-field'>Evento<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Selecione</option>{data.events.map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label>{event && <label className='verdant-field'>Timbrado deste evento<select value={event.letterheadId ?? ''} onChange={(e) => saveLetterhead(e.target.value)}>{letterheadOptions.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}</select></label>}<div className='verdant-export-actions'><Button onClick={() => setPrintReport('portaria')} disabled={!event}><Printer size={15} /> Imprimir / salvar PDF</Button><Button variant='outline' onClick={() => csvDownload(`verdant-portaria-${event?.date ?? 'evento'}.csv`, [['Lista', 'Profissional / categoria', 'Nome'], ...doorCsvRows])} disabled={!event}><ArrowDownToLine size={15} /> Exportar CSV</Button></div></CardContent></Card>
+        <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Leads com consentimento' description='Somente quem aceitou novidades; inclui contato, data e evento.' count={leads.length} countLabel='contatos autorizados' onPrint={() => setPrintReport('leads')} onCsv={exportLeads} />
+        <ReportExportCard icon={<Music2 size={18} />} title='Relatório de DJs' description='Por evento, pista, ordem, horário e dados de contato.' count={new Set(djRows.map((row) => row.person.id)).size} countLabel='DJs ativos vinculados' onPrint={() => setPrintReport('djs')} onCsv={() => exportPeople('DJ')} />
+        <ReportExportCard icon={<Megaphone size={18} />} title='Relatório de Influencers' description='Por evento, ordem e dados de contato.' count={new Set(influencerRows.map((row) => row.person.id)).size} countLabel='Influencers ativos vinculados' onPrint={() => setPrintReport('influencers')} onCsv={() => exportPeople('INFLUENCIADORES')} />
+      </div>
+      <div className='verdant-report-print' data-active={Boolean(printReport)} aria-hidden='true'>
+        {printReport === 'portaria' && activeLetterhead.image && <img className='verdant-print-letterhead' src={activeLetterhead.image} alt='' />}
+        <div className='verdant-print-content'>
+          <h1>{printTitle}</h1>
+          {printReport === 'portaria' && <div className='verdant-print-portaria'>{reportForPrint.map((section) => <section className='verdant-print-section' key={section.title}><h2>• {section.title}</h2>{section.groups.map((group, groupIndex) => <div className='verdant-print-group' key={`${group.label}-${groupIndex}`}>{group.label && <h3>➜ {group.label}</h3>}{group.names.length > 1 || group.label ? <ol>{group.names.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}</ol> : <p>{group.names[0]}</p>}</div>)}</section>)}</div>}
+          {printReport === 'leads' && <table><thead><tr><th>Nome</th><th>WhatsApp</th><th>E-mail</th><th>Evento</th><th>Data</th></tr></thead><tbody>{leads.map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.whatsapp}</td><td>{row.email}</td><td>{row.eventName}</td><td>{compactDate(row.eventDate)}</td></tr>)}</tbody></table>}
+          {(printReport === 'djs' || printReport === 'influencers') && <table><thead><tr><th>Data</th><th>Evento</th><th>Pista</th><th>Ordem</th><th>Horário</th><th>Profissional</th><th>WhatsApp</th><th>E-mail</th></tr></thead><tbody>{peopleForPrint.map(({ person, relatedEvent, detail }, index) => <tr key={`${person.id}-${relatedEvent?.id}-${index}`}><td>{compactDate(relatedEvent?.date ?? '')}</td><td>{relatedEvent?.name}</td><td>{detail.track || '—'}</td><td>{detail.order || '—'}</td><td>{detail.time || '—'}</td><td>{person.name}</td><td>{person.phone || '—'}</td><td>{person.email || '—'}</td></tr>)}</tbody></table>}
+          {printReport === 'portaria' && !doorCsvRows.length && <p>Nenhuma inscrição registrada para este evento.</p>}
+          {printReport === 'leads' && !leads.length && <p>Nenhum lead com consentimento cadastrado.</p>}
+          {(printReport === 'djs' || printReport === 'influencers') && !peopleForPrint.length && <p>Nenhum profissional ativo vinculado a eventos.</p>}
+        </div>
       </div>
     </>
   )
+}
+
+function ReportExportCard({ icon, title, description, count, countLabel, onPrint, onCsv }: { icon: React.ReactNode; title: string; description: string; count: number; countLabel: string; onPrint: () => void; onCsv: () => void }) {
+  return <Card><CardHeader><div className='verdant-export-icon'>{icon}</div><CardTitle>{title}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{count}<small>{countLabel}</small></div><div className='verdant-export-actions'><Button onClick={onPrint}><Printer size={15} /> Imprimir / PDF</Button><Button variant='outline' onClick={onCsv}><ArrowDownToLine size={15} /> CSV</Button></div></CardContent></Card>
 }
 
 function ExportsPage({ data }: { data: VerdantState }) {
