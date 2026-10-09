@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { toast } from 'sonner'
 import type { VerdantState } from './data'
 
 type Mutator = (state: VerdantState) => VerdantState
@@ -51,7 +52,10 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
   },
 
   update: (mutate) => {
-    if (!get().serverConnected) return
+    if (!get().serverConnected) {
+      toast.error('Servidor não conectado. Esta alteração não foi salva.')
+      return
+    }
     const previous = get().data
     const next = mutate(previous)
     next.updatedAt = new Date().toISOString()
@@ -63,6 +67,9 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
       body: JSON.stringify(next),
     }).then((response) => {
       if (!response.ok) throw new Error('Falha ao salvar')
-    }).catch(() => set({ data: previous, serverConnected: false }))
+    }).catch(() => {
+      set({ data: previous, serverConnected: false })
+      toast.error('Falha ao sincronizar com o servidor. A alteração foi desfeita.')
+    })
   },
 }))

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { type Table } from '@tanstack/react-table'
 import { Trash2, CircleArrowUp, ArrowUpDown, Download } from 'lucide-react'
 import { toast } from 'sonner'
-import { sleep } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -19,6 +18,7 @@ import { DataTableBulkActions as BulkActionsToolbar } from '@/components/data-ta
 import { priorities, statuses } from '../data/data'
 import { type Task } from '../data/schema'
 import { TasksMultiDeleteDialog } from './tasks-multi-delete-dialog'
+import { useTasks } from './tasks-provider'
 
 type DataTableBulkActionsProps<TData> = {
   table: Table<TData>
@@ -28,11 +28,12 @@ export function DataTableBulkActions<TData>({
   table,
 }: DataTableBulkActionsProps<TData>) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const { saveTask, deleteTask } = useTasks()
   const selectedRows = table.getFilteredSelectedRowModel().rows
 
   const handleBulkStatusChange = (status: string) => {
     const selectedTasks = selectedRows.map((row) => row.original as Task)
-    toast.promise(sleep(2000), {
+    toast.promise(Promise.all(selectedTasks.map(({ id, ...task }) => saveTask({ title: task.title, description: task.description || '', status, label: task.label, priority: task.priority, assignee: task.assignee || '', dueDate: task.dueDate || '' }, id, true))), {
       loading: 'Atualizando status...',
       success: () => {
         table.resetRowSelection()
@@ -41,12 +42,11 @@ export function DataTableBulkActions<TData>({
       },
       error: 'Erro',
     })
-    table.resetRowSelection()
   }
 
   const handleBulkPriorityChange = (priority: string) => {
     const selectedTasks = selectedRows.map((row) => row.original as Task)
-    toast.promise(sleep(2000), {
+    toast.promise(Promise.all(selectedTasks.map(({ id, ...task }) => saveTask({ title: task.title, description: task.description || '', status: task.status, label: task.label, priority, assignee: task.assignee || '', dueDate: task.dueDate || '' }, id, true))), {
       loading: 'Atualizando prioridade...',
       success: () => {
         table.resetRowSelection()
@@ -55,19 +55,17 @@ export function DataTableBulkActions<TData>({
       },
       error: 'Erro',
     })
-    table.resetRowSelection()
   }
 
   const handleBulkExport = () => {
     const selectedTasks = selectedRows.map((row) => row.original as Task)
-    toast.promise(sleep(2000), {
-      loading: 'Exportando tarefas...',
-      success: () => {
-        table.resetRowSelection()
-        return `${selectedTasks.length} ${selectedTasks.length > 1 ? 'tarefas exportadas' : 'tarefa exportada'} para CSV.`
-      },
-      error: 'Erro',
-    })
+    const csv = [['ID', 'Título', 'Descrição', 'Responsável', 'Prazo', 'Status', 'Categoria', 'Prioridade'], ...selectedTasks.map((task) => [task.id, task.title, task.description, task.assigneeName || task.assignee, task.dueDate, task.status, task.label, task.priority])].map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
+    link.download = 'tarefas-verdant.csv'
+    link.click()
+    URL.revokeObjectURL(link.href)
+    toast.success(`${selectedTasks.length} ${selectedTasks.length > 1 ? 'tarefas exportadas' : 'tarefa exportada'} para CSV.`)
     table.resetRowSelection()
   }
 
@@ -189,6 +187,7 @@ export function DataTableBulkActions<TData>({
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
         table={table}
+        onDelete={async (ids) => { await Promise.all(ids.map(deleteTask)); table.resetRowSelection() }}
       />
     </>
   )

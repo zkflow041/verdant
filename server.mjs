@@ -10,6 +10,8 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 const dist = path.join(root, 'dist')
 const seedPath = path.join(root, 'src', 'features', 'verdant', 'seed.json')
 const dataPath = process.env.VERDANT_DATA_FILE || path.join(root, 'storage', 'verdant.json')
+const tasksPath = process.env.VERDANT_TASKS_FILE || path.join(root, 'storage', 'tasks.json')
+const preferencesPath = process.env.VERDANT_PREFERENCES_FILE || path.join(root, 'storage', 'preferences.json')
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
@@ -27,6 +29,22 @@ const mime = {
 
 let currentState
 let writeQueue = Promise.resolve()
+
+async function readJsonFile(filePath, fallback) {
+  try { return JSON.parse(await readFile(filePath, 'utf8')) }
+  catch { return fallback }
+}
+
+function writeJsonFile(filePath, value) {
+  const json = JSON.stringify(value, null, 2)
+  writeQueue = writeQueue.then(async () => {
+    await mkdir(path.dirname(filePath), { recursive: true })
+    const temporary = `${filePath}.${process.pid}.tmp`
+    await writeFile(temporary, json, 'utf8')
+    await rename(temporary, filePath)
+  })
+  return writeQueue
+}
 
 async function readState() {
   if (currentState) return currentState
@@ -78,6 +96,39 @@ function configuredUsers() {
   } catch {
     return []
   }
+}
+
+function publicTeamUsers() {
+  return configuredUsers().filter((user) => user.active !== false).map((user) => ({
+    username: String(user.username || user.email?.split('@')[0] || ''),
+    displayName: String(user.displayName || user.name || user.username || user.email?.split('@')[0] || ''),
+    email: String(user.email || ''),
+  })).filter((user) => user.username)
+}
+
+function validTask(value, existing = {}) {
+  const assignee = String(value.assignee || '')
+  const assignedUser = publicTeamUsers().find((user) => user.username === assignee)
+  const task = {
+    id: String(existing.id || value.id || `task-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`),
+    title: String(value.title || '').trim().slice(0, 180),
+    description: String(value.description || '').trim().slice(0, 2000),
+    status: String(value.status || 'todo'),
+    label: String(value.label || 'feature'),
+    priority: String(value.priority || 'medium'),
+    assignee,
+    assigneeName: assignedUser?.displayName || (assignee === existing.assignee ? existing.assigneeName : '') || '',
+    dueDate: String(value.dueDate || ''),
+    createdAt: existing.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }
+  if (task.title.length < 2) throw new Error('Informe um título com pelo menos 2 caracteres.')
+  if (!['backlog', 'todo', 'in progress', 'done', 'canceled'].includes(task.status)) throw new Error('Status inválido.')
+  if (!['documentation', 'feature', 'bug'].includes(task.label)) throw new Error('Categoria inválida.')
+  if (!['low', 'medium', 'high', 'critical'].includes(task.priority)) throw new Error('Prioridade inválida.')
+  if (task.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) throw new Error('Prazo inválido.')
+  if (task.assignee && !assignedUser && task.assignee !== existing.assignee) throw new Error('Selecione um membro ativo da equipe.')
+  return task
 }
 
 async function passwordMatches(password, storedHash) {
@@ -300,6 +351,70 @@ const server = createServer(async (request, response) => {
       if (token) sessions.delete(token)
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie(request)}`)
       return sendJson(response, 200, { ok: true })
+    }
+    if (url.pathname === '/api/team' && request.method === 'GET') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      return sendJson(response, 200, { users: publicTeamUsers() })
+    }
+    if (url.pathname === '/api/tasks' && request.method === 'GET') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      return sendJson(response, 200, { tasks: await readJsonFile(tasksPath, []) })
+    }
+    if (url.pathname === '/api/tasks' && request.method === 'POST') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request)
+      const tasks = await readJsonFile(tasksPath, [])
+      const task = validTask(value)
+      tasks.unshift(task)
+      await writeJsonFile(tasksPath, tasks)
+      return sendJson(response, 201, task)
+    }
+    if (url.pathname === '/api/tasks/import' && request.method === 'POST') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request)
+      if (!Array.isArray(value.tasks) || value.tasks.length < 1 || value.tasks.length > 500) return sendJson(response, 400, { error: 'O arquivo precisa conter de 1 a 500 tarefas.' })
+      const current = await readJsonFile(tasksPath, [])
+      const imported = value.tasks.map((item) => validTask(item))
+      await writeJsonFile(tasksPath, [...imported, ...current])
+      return sendJson(response, 201, { tasks: imported })
+    }
+    if (url.pathname.startsWith('/api/tasks/') && request.method === 'PUT') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
+      const value = await bodyJson(request)
+      const tasks = await readJsonFile(tasksPath, [])
+      const index = tasks.findIndex((item) => item.id === id)
+      if (index < 0) return sendJson(response, 404, { error: 'Tarefa não encontrada.' })
+      tasks[index] = validTask(value, tasks[index])
+      await writeJsonFile(tasksPath, tasks)
+      return sendJson(response, 200, tasks[index])
+    }
+    if (url.pathname.startsWith('/api/tasks/') && request.method === 'DELETE') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
+      const tasks = await readJsonFile(tasksPath, [])
+      if (!tasks.some((item) => item.id === id)) return sendJson(response, 404, { error: 'Tarefa não encontrada.' })
+      await writeJsonFile(tasksPath, tasks.filter((item) => item.id !== id))
+      return sendJson(response, 200, { ok: true })
+    }
+    if (url.pathname === '/api/preferences' && request.method === 'GET') {
+      const user = sessionUser(request)
+      if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const preferences = await readJsonFile(preferencesPath, {})
+      return sendJson(response, 200, preferences[user.username] || { navigation: [] })
+    }
+    if (url.pathname === '/api/preferences' && request.method === 'PUT') {
+      const user = sessionUser(request)
+      if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request)
+      const allowed = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
+      if (!Array.isArray(value.navigation) || value.navigation.length > allowed.size || value.navigation.some((item) => !allowed.has(item))) {
+        return sendJson(response, 400, { error: 'Preferências de navegação inválidas.' })
+      }
+      const preferences = await readJsonFile(preferencesPath, {})
+      preferences[user.username] = { navigation: [...new Set(value.navigation)] }
+      await writeJsonFile(preferencesPath, preferences)
+      return sendJson(response, 200, preferences[user.username])
     }
     if (request.method === 'GET' && url.pathname.startsWith('/api/public/forms/')) {
       const slug = decodeURIComponent(url.pathname.slice('/api/public/forms/'.length)).toLowerCase()

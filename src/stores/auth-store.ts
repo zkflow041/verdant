@@ -6,6 +6,7 @@ const ACCESS_TOKEN = 'thisisjustarandomstring'
 interface AuthUser {
   accountNo: string
   email: string
+  username?: string
   role: string[]
   exp: number
 }

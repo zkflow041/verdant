@@ -158,13 +158,12 @@ export function money(value: number | string) {
   }).format(Number(value) || 0)
 }
 
-export function isOpen(state: Pick<VerdantState, 'events' | 'forms'>, key: FormKey, eventId: string) {
+export function isOpen(state: Pick<VerdantState, 'events' | 'forms'>, key: FormKey, eventId: string, currentTime = Date.now()) {
   const event = eventById(state, eventId)
   const config = configFor(state, key, eventId)
   if (!event?.active || !config?.enabled) return false
   const closeAt = localDateTime(`${event.date}T${config.cutoff || (key === 'ANIVERSARIO' ? '15:00' : '19:00')}`)
-  const now = Date.now()
-  return now >= localDateTime(config.openAt) && now < closeAt
+  return currentTime >= localDateTime(config.openAt) && currentTime < closeAt
 }
 
 export function openingDateFor(eventDate: string) {

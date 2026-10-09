@@ -1,23 +1,23 @@
-import { showSubmittedData } from '@/lib/show-submitted-data'
+import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { TasksImportDialog } from './tasks-import-dialog'
 import { TasksMutateDrawer } from './tasks-mutate-drawer'
 import { useTasks } from './tasks-provider'
 
 export function TasksDialogs() {
-  const { open, setOpen, currentRow, setCurrentRow } = useTasks()
+  const { open, setOpen, currentRow, setCurrentRow, deleteTask } = useTasks()
   return (
     <>
       <TasksMutateDrawer
         key='task-create'
         open={open === 'create'}
-        onOpenChange={() => setOpen('create')}
+        onOpenChange={(value) => setOpen(value ? 'create' : null)}
       />
 
       <TasksImportDialog
         key='tasks-import'
         open={open === 'import'}
-        onOpenChange={() => setOpen('import')}
+        onOpenChange={(value) => setOpen(value ? 'import' : null)}
       />
 
       {currentRow && (
@@ -25,8 +25,9 @@ export function TasksDialogs() {
           <TasksMutateDrawer
             key={`task-update-${currentRow.id}`}
             open={open === 'update'}
-            onOpenChange={() => {
-              setOpen('update')
+            onOpenChange={(value) => {
+              setOpen(value ? 'update' : null)
+              if (value) return
               setTimeout(() => {
                 setCurrentRow(null)
               }, 500)
@@ -38,21 +39,18 @@ export function TasksDialogs() {
             key='task-delete'
             destructive
             open={open === 'delete'}
-            onOpenChange={() => {
-              setOpen('delete')
+            onOpenChange={(value) => {
+              setOpen(value ? 'delete' : null)
+              if (value) return
               setTimeout(() => {
                 setCurrentRow(null)
               }, 500)
             }}
             handleConfirm={() => {
-              setOpen(null)
-              setTimeout(() => {
+              void deleteTask(currentRow.id).then(() => {
+                setOpen(null)
                 setCurrentRow(null)
-              }, 500)
-              showSubmittedData(
-                currentRow,
-                'The following task has been deleted:'
-              )
+              }).catch((error) => toast.error(error instanceof Error ? error.message : 'Falha ao excluir.'))
             }}
             className='max-w-md'
             title={`Excluir esta tarefa: ${currentRow.id} ?`}

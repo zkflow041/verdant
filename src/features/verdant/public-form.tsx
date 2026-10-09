@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Check, Heart } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   configFor,
@@ -36,12 +36,18 @@ function formatDeadline(date: string, cutoff: string) {
   return `${formatDate(date, { weekday: 'long' })}, às ${cutoff}`
 }
 
+function formatRegistrationOpen(value: string) {
+  if (!value) return 'A informar'
+  const parsed = new Date(value.length === 16 ? `${value}:00-03:00` : value)
+  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(parsed)
+}
+
 export function VerdantPublicForm({ slug }: { slug: string }) {
   const key = keyBySlug[slug.toLowerCase()]
   const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: Person[] }>({ events: [], forms: [], people: [] })
   const [ready, setReady] = useState(false)
   const [serverConnected, setServerConnected] = useState(false)
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
   const [eventId, setEventId] = useState('')
   const [message, setMessage] = useState('')
   const [complete, setComplete] = useState(false)
@@ -67,7 +73,6 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
         if (mounted) setReady(true)
       }
     }
-    setReady(false)
     void load()
     const refresh = window.setInterval(() => { void load() }, 20_000)
     const timer = window.setInterval(() => setNow(Date.now()), 20_000)
@@ -76,7 +81,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
 
   const availableEvents = useMemo(() => {
     if (!key) return []
-    return data.events.filter((event) => isOpen(data, key, event.id)).sort((a, b) => a.date.localeCompare(b.date))
+    return data.events.filter((event) => isOpen(data, key, event.id, now)).sort((a, b) => a.date.localeCompare(b.date))
   }, [data, key, now])
   const event = eventById(data, eventId)
   const config = key && eventId ? configFor(data, key, eventId) : undefined
@@ -187,6 +192,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
               <div><span>Data</span><b>{formatDate(event.date, { weekday: 'long', year: 'numeric' })}</b></div>
               <div><span>Valor</span><b>{key === 'VIP' || key === 'ANIVERSARIO' ? 'Entrada gratuita' : money(config.price)}{config.consumption ? ' em consumação' : ''}</b></div>
               {key !== 'VIP' && <div><span>Horário de acesso</span><b>{config.start && config.end ? `${config.start} às ${config.end}` : 'Conforme condição do evento'}</b></div>}
+              <div><span>Inscrições abrem</span><b>{formatRegistrationOpen(config.openAt)}</b></div>
               <div><span>Inscrições encerram</span><b>{formatDeadline(event.date, config.cutoff)}</b></div>
               {key === 'VIP' && <div><span>Liberação</span><b>{config.openBarTime || 'Após o Open Bar'}</b></div>}
               {key === 'ANIVERSARIO' && <div><span>Convidados</span><b>Até {config.maxGuests} · {config.guestPriceMode === 'PORTARIA' ? 'valor de portaria' : `${money(config.guestPrice)} em consumação`}</b></div>}
@@ -200,6 +206,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             {key === 'ANIVERSARIO' && event && config && <><label className='verdant-field'>Data do aniversário<input type='date' name='birthdayDate' required /></label><label className='verdant-field'>Nome dos convidados · um nome por linha<textarea name='guestNames' rows={5} maxLength={5000} required placeholder={`Até ${config.maxGuests} nomes`} /></label>{config.guestPriceMode === 'PORTARIA' && config.birthdayRule && <div className='verdant-public-alert'>{config.birthdayRule}</div>}{config.skyConditions && <div className='verdant-public-alert'>{config.skyConditions}</div>}{config.acceptsCake && <div className='verdant-public-alert'>Você pode levar um bolo e entregá-lo a um segurança para guardar na geladeira.</div>}</>}
             {key === 'VIP' && event && <div className='verdant-public-alert'>Artistas Drag devem estar montadas e produzidas no momento da entrada. A inclusão será validada pela equipe responsável.</div>}
             {config?.extra && <div className='verdant-public-alert'>{config.extra}</div>}
+            {config?.publicText && <div className='verdant-public-alert'>{config.publicText}</div>}
             <div className='verdant-field'><span>Aceita receber novidades?</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required /> Sim</label><label><input type='radio' name='consent' value='nao' required /> Não</label></div></div>
             {message && <div role='alert' className='verdant-public-alert'>{message}</div>}
             <Button type='submit' className='w-full' disabled={saving || !ready || !serverConnected || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
@@ -207,7 +214,10 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
           </form>
         )}
       </div>
-      <div className='verdant-public-foot'><Heart size={12} className='me-1' /> Verdant · Curitiba</div>
+      <footer className='verdant-public-foot'>
+        <div className='verdant-public-legal'><span>© Verdant Curitiba · Direitos reservados</span><nav aria-label='Links legais'><a href='https://verdantcwb.com/politica-de-privacidade.html' target='_blank' rel='noreferrer'>Privacidade</a><a href='https://verdantcwb.com/termos-de-uso.html' target='_blank' rel='noreferrer'>Termos de uso</a><a href='https://verdantcwb.com/exclusao-de-dados.html' target='_blank' rel='noreferrer'>Exclusão de dados</a></nav></div>
+        <a className='verdant-public-scope' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer' aria-label='Desenvolvido por Scope Deal no Instagram'><span>Desenvolvido por</span><img src='/images/scope-connect-colorida.png' alt='Scope Connect' /></a>
+      </footer>
     </PublicShell>
   )
 }

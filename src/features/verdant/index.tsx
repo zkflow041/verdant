@@ -162,7 +162,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
     <>
       <Header fixed className='bg-background/95 backdrop-blur'>
         <div className='flex min-w-0 flex-1 items-center gap-3'>
-          <img className='verdant-header-logo' src='/images/verdant-logo-colorida.png' alt='Verdant' />
+          <img className='verdant-header-logo' src='/images/verdant-heart.png' alt='Verdant' />
           <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>Operação</span>
         </div>
         <GlobalSearch />
@@ -173,7 +173,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
       <Main className='verdant-main'>
         <div className='verdant-workspace-status'>
           <span className={`verdant-dot ${serverConnected ? 'connected' : ''}`} />
-          {serverConnected ? 'Sincronização com servidor ativa' : 'Modo de teste · dados salvos neste navegador'}
+          {serverConnected ? 'Sincronização com servidor ativa' : 'Servidor desconectado · alterações indisponíveis'}
           {!ready && <span className='ms-2'>· carregando</span>}
         </div>
         {section === 'agenda' && <AgendaPage data={data} update={update} />}
@@ -353,6 +353,8 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
 
 function FormConfigEditor({ config, event, data, update }: { config: FormConfig; event?: VerdantEvent; data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => void }) {
   const [draft, setDraft] = useState(config)
+  // Keep the local editor draft in sync when the selected form configuration changes.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setDraft(config), [config])
   const [message, setMessage] = useState('')
   if (!event) return null
@@ -385,6 +387,7 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
           <label className='verdant-field'>Encerramento no dia do evento<input type='time' value={draft.cutoff} onChange={(e) => setDraft({ ...draft, cutoff: e.target.value })} required /></label>
           {['DJS', 'INFLUENCIADORES', 'LISTA_LOVERS'].includes(config.key) && <label className='verdant-switch-line'><input type='checkbox' checked={draft.consumption} onChange={(e) => setDraft({ ...draft, consumption: e.target.checked })} /><span>Valor revertido em consumação</span></label>}
           {config.key === 'VIP' && <label className='verdant-field'>Liberação / Open Bar<input value={draft.openBarTime} onChange={(e) => setDraft({ ...draft, openBarTime: e.target.value })} placeholder='Após o Open Bar' /></label>}
+          <label className='verdant-field wide'>Texto complementar para esta data<textarea rows={2} value={draft.publicText} onChange={(e) => setDraft({ ...draft, publicText: e.target.value })} placeholder='Detalhes que devem aparecer para quem seleciona este evento' /></label>
           {config.key === 'ANIVERSARIO' && <><label className='verdant-field'>Máximo de convidados<input type='number' min='1' max='100' value={draft.maxGuests} onChange={(e) => setDraft({ ...draft, maxGuests: Number(e.target.value) })} required /></label><label className='verdant-field'>Regra do valor dos convidados<select value={draft.guestPriceMode} onChange={(e) => setDraft({ ...draft, guestPriceMode: e.target.value as FormConfig['guestPriceMode'] })}><option value='PORTARIA'>Convidado paga valor da portaria</option><option value='FIXO'>Valor fixo</option></select></label>{draft.guestPriceMode === 'FIXO' && <label className='verdant-field'>Valor por convidado<input type='number' min='0' step='0.01' value={draft.guestPrice} onChange={(e) => setDraft({ ...draft, guestPrice: Number(e.target.value) })} /></label>}<label className='verdant-field'>Condição do combo B-Day<input value={draft.birthdayRule ?? ''} onChange={(e) => setDraft({ ...draft, birthdayRule: e.target.value })} placeholder='Ex.: 10 convidados confirmados' /></label><label className='verdant-field'>Condições da pista SKY<input value={draft.skyConditions} onChange={(e) => setDraft({ ...draft, skyConditions: e.target.value })} /></label><label className='verdant-switch-line'><input type='checkbox' checked={draft.acceptsCake} onChange={(e) => setDraft({ ...draft, acceptsCake: e.target.checked })} /><span>Informar que pode levar bolo</span></label></>}
           <label className='verdant-field wide'>Condições adicionais desta data<textarea rows={2} value={draft.extra} onChange={(e) => setDraft({ ...draft, extra: e.target.value })} placeholder='Texto específico para este evento' /></label>
         </div>
@@ -459,7 +462,9 @@ function PersonEditor({ person, events, update }: { person: Person; events: Verd
   const [eventIds, setEventIds] = useState(person.eventIds)
   const [details, setDetails] = useState<Record<string, EventDetails>>(person.eventDetails ?? {})
   const [profile, setProfile] = useState({ name: person.name, phone: person.phone, email: person.email, instagram: person.instagram, notes: person.notes })
+  // Rehydrate editable fields when a different professional record is selected.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActive(person.active)
     setEventIds(person.eventIds)
     setDetails(person.eventDetails ?? {})
@@ -587,9 +592,9 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   const sections = portariaSections(data, eventId)
   const doorCsvRows = sections.flatMap((section) => section.groups.flatMap((group) => group.names.map((name) => [section.title, group.label, name])))
   const activeLetterhead = letterheadOptions.find((item) => item.id === (event?.letterheadId ?? '')) ?? letterheadOptions[0]
-  const djRows = reportPeople(data, 'DJ')
-  const influencerRows = reportPeople(data, 'INFLUENCIADORES')
-  const leads = data.registrations.filter((row) => row.consent)
+  const djRows = reportPeople(data, 'DJ').filter((row) => row.relatedEvent?.id === eventId)
+  const influencerRows = reportPeople(data, 'INFLUENCIADORES').filter((row) => row.relatedEvent?.id === eventId)
+  const leads = data.registrations.filter((row) => row.consent && row.eventId === eventId)
 
   useEffect(() => {
     if (!printReport) return
@@ -606,34 +611,35 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
 
   function exportLeads() {
     const rows = leads.map((row) => [row.name, row.whatsapp, row.email, compactDate(row.eventDate), row.eventName])
-    csvDownload('verdant-leads-com-consentimento.csv', [['Nome', 'WhatsApp', 'E-mail', 'Data', 'Evento'], ...rows])
+    csvDownload(`verdant-leads-${event?.date ?? 'evento'}.csv`, [['Nome', 'WhatsApp', 'E-mail', 'Data', 'Evento'], ...rows])
   }
 
   function exportPeople(kind: Person['kind']) {
-    const rows = reportPeople(data, kind)
+    const rows = reportPeople(data, kind).filter((row) => row.relatedEvent?.id === eventId)
     const rowsCsv = rows.map(({ person, relatedEvent, detail }) => [compactDate(relatedEvent?.date ?? ''), relatedEvent?.name ?? '', detail.track, detail.order, detail.time, person.name, person.phone, person.email, person.instagram])
     csvDownload(kind === 'DJ' ? 'verdant-relatorio-djs.csv' : 'verdant-relatorio-influencers.csv', [['Data', 'Evento', 'Pista', 'Ordem', 'Horário', 'Profissional', 'WhatsApp', 'E-mail', 'Instagram'], ...rowsCsv])
   }
 
-  const printTitle = printReport === 'portaria' && event
-    ? `LISTAS VERDANT · ${event.name} · ${compactDate(event.date)}`
-    : printReport === 'leads' ? 'Leads com consentimento'
-      : printReport === 'djs' ? 'Relatório de DJs'
-        : 'Relatório de Influencers'
+  const reportTitle = printReport === 'portaria' ? 'LISTA DE PORTARIA'
+    : printReport === 'leads' ? 'LEADS COM CONSENTIMENTO'
+      : printReport === 'djs' ? 'RELATÓRIO DE DJs'
+        : 'RELATÓRIO DE INFLUENCERS'
+  const printTitle = event ? `${reportTitle} · ${event.name} · ${compactDate(event.date)}` : reportTitle
   const reportForPrint = printReport === 'portaria' ? sections : []
   const peopleForPrint = printReport === 'djs' ? djRows : printReport === 'influencers' ? influencerRows : []
 
   return (
     <>
       {embedded ? <div className='verdant-page-heading'><div><div className='verdant-eyebrow'>CENTRAL VERDANT</div><h2>Relatórios</h2><p>Imprima ou salve em PDF, ou exporte os dados em CSV.</p></div></div> : <SectionHeading section='exportacoes' />}
+      <Card className='mb-4'><CardHeader><CardTitle>Evento e timbrado</CardTitle><CardDescription>Selecione uma data. A escolha aplica-se a todos os relatórios abaixo e fica salva no evento.</CardDescription></CardHeader><CardContent className='grid gap-3 sm:grid-cols-2'><label className='verdant-field'>Evento<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Selecione um evento</option>{data.events.map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label>{event && <label className='verdant-field'>Timbrado deste evento<select value={event.letterheadId ?? ''} onChange={(e) => saveLetterhead(e.target.value)}>{letterheadOptions.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}</select></label>}</CardContent></Card>
       <div className='verdant-export-grid'>
-        <Card><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>Lista de portaria</CardTitle><CardDescription>Layout em duas colunas, organizado por lista e profissional como no PDF de referência.</CardDescription></CardHeader><CardContent><label className='verdant-field'>Evento<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Selecione</option>{data.events.map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label>{event && <label className='verdant-field'>Timbrado deste evento<select value={event.letterheadId ?? ''} onChange={(e) => saveLetterhead(e.target.value)}>{letterheadOptions.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}</select></label>}<div className='verdant-export-actions'><Button onClick={() => setPrintReport('portaria')} disabled={!event}><Printer size={15} /> Imprimir / salvar PDF</Button><Button variant='outline' onClick={() => csvDownload(`verdant-portaria-${event?.date ?? 'evento'}.csv`, [['Lista', 'Profissional / categoria', 'Nome'], ...doorCsvRows])} disabled={!event}><ArrowDownToLine size={15} /> Exportar CSV</Button></div></CardContent></Card>
-        <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Leads com consentimento' description='Somente quem aceitou novidades; inclui contato, data e evento.' count={leads.length} countLabel='contatos autorizados' onPrint={() => setPrintReport('leads')} onCsv={exportLeads} />
-        <ReportExportCard icon={<Music2 size={18} />} title='Relatório de DJs' description='Por evento, pista, ordem, horário e dados de contato.' count={new Set(djRows.map((row) => row.person.id)).size} countLabel='DJs ativos vinculados' onPrint={() => setPrintReport('djs')} onCsv={() => exportPeople('DJ')} />
-        <ReportExportCard icon={<Megaphone size={18} />} title='Relatório de Influencers' description='Por evento, ordem e dados de contato.' count={new Set(influencerRows.map((row) => row.person.id)).size} countLabel='Influencers ativos vinculados' onPrint={() => setPrintReport('influencers')} onCsv={() => exportPeople('INFLUENCIADORES')} />
+        <Card><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>Lista de portaria</CardTitle><CardDescription>Organizada por lista e profissional, seguindo o PDF de referência.</CardDescription></CardHeader><CardContent><div className='verdant-export-actions'><Button onClick={() => setPrintReport('portaria')} disabled={!event}><Printer size={15} /> Imprimir / salvar PDF</Button><Button variant='outline' onClick={() => csvDownload(`verdant-portaria-${event?.date ?? 'evento'}.csv`, [['Lista', 'Profissional / categoria', 'Nome'], ...doorCsvRows])} disabled={!event}><ArrowDownToLine size={15} /> Exportar CSV</Button></div></CardContent></Card>
+        <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Leads com consentimento' description='Do evento selecionado: nome, WhatsApp, e-mail, data e evento.' count={leads.length} countLabel='contatos autorizados' onPrint={() => setPrintReport('leads')} onCsv={exportLeads} disabled={!event} />
+        <ReportExportCard icon={<Music2 size={18} />} title='Relatório de DJs' description='Do evento selecionado: pista, ordem, horário e dados de contato.' count={djRows.length} countLabel='DJs vinculados' onPrint={() => setPrintReport('djs')} onCsv={() => exportPeople('DJ')} disabled={!event} />
+        <ReportExportCard icon={<Megaphone size={18} />} title='Relatório de Influencers' description='Do evento selecionado: ordem e dados de contato.' count={influencerRows.length} countLabel='Influencers vinculados' onPrint={() => setPrintReport('influencers')} onCsv={() => exportPeople('INFLUENCIADORES')} disabled={!event} />
       </div>
       <div className='verdant-report-print' data-active={Boolean(printReport)} aria-hidden='true'>
-        {printReport === 'portaria' && activeLetterhead.image && <img className='verdant-print-letterhead' src={activeLetterhead.image} alt='' />}
+        {activeLetterhead.image && <img className='verdant-print-letterhead' src={activeLetterhead.image} alt='' />}
         <div className='verdant-print-content'>
           <h1>{printTitle}</h1>
           {printReport === 'portaria' && <div className='verdant-print-portaria'>{reportForPrint.map((section) => <section className='verdant-print-section' key={section.title}><h2>• {section.title}</h2>{section.groups.map((group, groupIndex) => <div className='verdant-print-group' key={`${group.label}-${groupIndex}`}>{group.label && <h3>➜ {group.label}</h3>}{group.names.length > 1 || group.label ? <ol>{group.names.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}</ol> : <p>{group.names[0]}</p>}</div>)}</section>)}</div>}
@@ -648,8 +654,8 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   )
 }
 
-function ReportExportCard({ icon, title, description, count, countLabel, onPrint, onCsv }: { icon: React.ReactNode; title: string; description: string; count: number; countLabel: string; onPrint: () => void; onCsv: () => void }) {
-  return <Card><CardHeader><div className='verdant-export-icon'>{icon}</div><CardTitle>{title}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{count}<small>{countLabel}</small></div><div className='verdant-export-actions'><Button onClick={onPrint}><Printer size={15} /> Imprimir / PDF</Button><Button variant='outline' onClick={onCsv}><ArrowDownToLine size={15} /> CSV</Button></div></CardContent></Card>
+function ReportExportCard({ icon, title, description, count, countLabel, onPrint, onCsv, disabled = false }: { icon: React.ReactNode; title: string; description: string; count: number; countLabel: string; onPrint: () => void; onCsv: () => void; disabled?: boolean }) {
+  return <Card><CardHeader><div className='verdant-export-icon'>{icon}</div><CardTitle>{title}</CardTitle><CardDescription>{description}</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{count}<small>{countLabel}</small></div><div className='verdant-export-actions'><Button onClick={onPrint} disabled={disabled}><Printer size={15} /> Imprimir / PDF</Button><Button variant='outline' onClick={onCsv} disabled={disabled}><ArrowDownToLine size={15} /> CSV</Button></div></CardContent></Card>
 }
 
 function ExportsPage({ data }: { data: VerdantState }) {
@@ -664,7 +670,7 @@ function SettingsPage({ data }: { data: VerdantState }) {
       <SectionHeading section='configuracoes' />
       <div className='verdant-settings-grid'>
         <Card><CardHeader><div className='verdant-export-icon'><Clock3 size={18} /></div><CardTitle>Horários e fuso</CardTitle><CardDescription>Horários dos eventos e formulários são configurados por data.</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p><b>Fuso padrão:</b> Curitiba · America/Sao_Paulo</p><p><b>Abertura de referência:</b> terça-feira às 20h</p><p><b>Encerramento padrão:</b> 19h no dia do evento</p><p><b>Aniversário:</b> 15h no dia do evento</p><p>Cada regra pode ser ajustada individualmente na área Formulários.</p><Button asChild variant='outline'><Link to='/verdant/formularios'><Settings2 size={15} /> Configurar datas e regras</Link></Button></CardContent></Card>
-        <Card><CardHeader><div className='verdant-export-icon'><Heart size={18} /></div><CardTitle>Integração e armazenamento</CardTitle><CardDescription>Estado atual da base de operação.</CardDescription></CardHeader><CardContent className='verdant-setting-content'><div className={`verdant-connection ${serverConnected ? 'online' : ''}`}><span className='verdant-dot' />{serverConnected ? 'Servidor conectado' : 'Armazenamento local neste navegador'}</div><p>{serverConnected ? 'As alterações são sincronizadas com a API do servidor.' : 'O app já está preparado para enviar e ler dados de /api/state. Sem a API, testes e respostas ficam neste dispositivo.'}</p><p><b>{count}</b> configurações de formulário · <b>{data.people.length}</b> profissionais · <b>{data.registrations.length}</b> inscrições</p></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><Heart size={18} /></div><CardTitle>Integração e armazenamento</CardTitle><CardDescription>Estado atual da base de operação.</CardDescription></CardHeader><CardContent className='verdant-setting-content'><div className={`verdant-connection ${serverConnected ? 'online' : ''}`}><span className='verdant-dot' />{serverConnected ? 'Servidor conectado' : 'Servidor desconectado'}</div><p>{serverConnected ? 'Alterações e inscrições são gravadas na base do servidor.' : 'Os dados não estão disponíveis agora e não podem ser editados. Verifique a implantação da API.'}</p><p><b>{count}</b> configurações de formulário · <b>{data.people.length}</b> profissionais · <b>{data.registrations.length}</b> inscrições</p></CardContent></Card>
         <Card><CardHeader><div className='verdant-export-icon'><AtSign size={18} /></div><CardTitle>Tráfego do site e Meta</CardTitle><CardDescription>As áreas atuais do painel foram mantidas.</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p>Use a navegação original para conectar ou acompanhar as fontes que já estavam no painel. A operação de listas fica separada, em <b>Verdant · Operação</b>.</p><p>Conectar Meta ou Analytics depende das credenciais e permissões configuradas na própria integração.</p><Button asChild variant='outline'><Link to='/apps'>Abrir Apps</Link></Button></CardContent></Card>
       </div>
     </>

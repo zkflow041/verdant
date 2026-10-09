@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { type Table } from '@tanstack/react-table'
 import { AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
-import { sleep } from '@/lib/utils'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,6 +13,7 @@ type TaskMultiDeleteDialogProps<TData> = {
   open: boolean
   onOpenChange: (open: boolean) => void
   table: Table<TData>
+  onDelete: (ids: string[]) => Promise<void>
 }
 
 const CONFIRM_WORD = 'EXCLUIR'
@@ -22,28 +22,25 @@ export function TasksMultiDeleteDialog<TData>({
   open,
   onOpenChange,
   table,
+  onDelete,
 }: TaskMultiDeleteDialogProps<TData>) {
   const [value, setValue] = useState('')
 
   const selectedRows = table.getFilteredSelectedRowModel().rows
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (value.trim() !== CONFIRM_WORD) {
       toast.error(`Digite "${CONFIRM_WORD}" para confirmar.`)
       return
     }
 
-    onOpenChange(false)
-
-    toast.promise(sleep(2000), {
-      loading: 'Excluindo tarefas...',
-      success: () => {
-        setValue('')
-        table.resetRowSelection()
-        return `${selectedRows.length} ${selectedRows.length > 1 ? 'tarefas excluídas' : 'tarefa excluída'}.`
-      },
-      error: 'Erro',
-    })
+    try {
+      await onDelete(selectedRows.map((row) => String((row.original as { id: string }).id)))
+      setValue('')
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível excluir as tarefas.')
+    }
   }
 
   return (

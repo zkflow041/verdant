@@ -1,211 +1,78 @@
+import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { showSubmittedData } from '@/lib/show-submitted-data'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
-import { SelectDropdown } from '@/components/select-dropdown'
+import { Textarea } from '@/components/ui/textarea'
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { type Task } from '../data/schema'
+import { useTasks } from './tasks-provider'
 
-type TaskMutateDrawerProps = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  currentRow?: Task
-}
-
-const formSchema = z.object({
-  title: z.string().min(1, 'Informe o título.'),
-  status: z.string().min(1, 'Selecione um status.'),
-  label: z.string().min(1, 'Selecione uma categoria.'),
-  priority: z.string().min(1, 'Selecione uma prioridade.'),
+type Props = { open: boolean; onOpenChange: (open: boolean) => void; currentRow?: Task }
+const schema = z.object({
+  title: z.string().trim().min(2, 'Informe um título.'),
+  description: z.string().max(2000),
+  status: z.string().min(1),
+  label: z.string().min(1),
+  priority: z.string().min(1),
+  assignee: z.string(),
+  dueDate: z.string(),
 })
-type TaskForm = z.infer<typeof formSchema>
+type FormValues = z.infer<typeof schema>
 
-export function TasksMutateDrawer({
-  open,
-  onOpenChange,
-  currentRow,
-}: TaskMutateDrawerProps) {
-  const isUpdate = !!currentRow
-
-  const form = useForm<TaskForm>({
-    resolver: zodResolver(formSchema),
-    defaultValues: currentRow ?? {
-      title: '',
-      status: '',
-      label: '',
-      priority: '',
+export function TasksMutateDrawer({ open, onOpenChange, currentRow }: Props) {
+  const { team, saveTask } = useTasks()
+  const [saving, setSaving] = useState(false)
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      title: currentRow?.title ?? '', description: currentRow?.description ?? '',
+      status: currentRow?.status ?? 'todo', label: currentRow?.label ?? 'feature',
+      priority: currentRow?.priority ?? 'medium', assignee: currentRow?.assignee ?? '',
+      dueDate: currentRow?.dueDate ?? '',
     },
   })
 
-  const onSubmit = (data: TaskForm) => {
-    // do something with the form data
-    onOpenChange(false)
-    form.reset()
-    showSubmittedData(data)
+  useEffect(() => {
+    if (!open) form.reset()
+  }, [open, form])
+
+  async function onSubmit(values: FormValues) {
+    setSaving(true)
+    try {
+      await saveTask(values, currentRow?.id)
+      onOpenChange(false)
+      form.reset()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar a tarefa.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(v) => {
-        onOpenChange(v)
-        form.reset()
-      }}
-    >
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className='flex flex-col'>
         <SheetHeader className='text-start'>
-          <SheetTitle>{isUpdate ? 'Atualizar' : 'Criar'} Tarefa</SheetTitle>
-          <SheetDescription>
-            {isUpdate
-              ? 'Atualize as informações da tarefa.'
-              : 'Informe os dados para criar uma tarefa.'}
-            {' '}Salve para concluir.
-          </SheetDescription>
+          <SheetTitle>{currentRow ? 'Editar tarefa' : 'Nova tarefa'}</SheetTitle>
+          <SheetDescription>Defina o que precisa ser feito, quem ficará responsável e até quando.</SheetDescription>
         </SheetHeader>
         <Form {...form}>
-          <form
-            id='tasks-form'
-            onSubmit={form.handleSubmit(onSubmit)}
-            className='flex-1 space-y-6 overflow-y-auto px-4'
-          >
-            <FormField
-              control={form.control}
-              name='title'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Título</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder='Digite um título' />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='status'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Status</FormLabel>
-                  <SelectDropdown
-                    defaultValue={field.value}
-                    onValueChange={field.onChange}
-                    placeholder='Selecione uma opção'
-                    items={[
-                      { label: 'Em andamento', value: 'in progress' },
-                      { label: 'A fazer', value: 'backlog' },
-                      { label: 'Pendente', value: 'todo' },
-                      { label: 'Cancelada', value: 'canceled' },
-                      { label: 'Concluída', value: 'done' },
-                    ]}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='label'
-              render={({ field }) => (
-                <FormItem className='relative'>
-                  <FormLabel>Categoria</FormLabel>
-                  <FormControl>
-                    <RadioGroup
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      className='flex flex-col space-y-1'
-                    >
-                      <FormItem className='flex items-center'>
-                        <FormControl>
-                          <RadioGroupItem value='documentation' />
-                        </FormControl>
-                        <FormLabel className='font-normal'>
-                          Documentação
-                        </FormLabel>
-                      </FormItem>
-                      <FormItem className='flex items-center'>
-                        <FormControl>
-                          <RadioGroupItem value='feature' />
-                        </FormControl>
-                        <FormLabel className='font-normal'>Melhoria</FormLabel>
-                      </FormItem>
-                      <FormItem className='flex items-center'>
-                        <FormControl>
-                          <RadioGroupItem value='bug' />
-                        </FormControl>
-                        <FormLabel className='font-normal'>Erro</FormLabel>
-                      </FormItem>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name='priority'
-              render={({ field }) => (
-                <FormItem className='relative'>
-                  <FormLabel>Prioridade</FormLabel>
-                  <FormControl>
-                    <RadioGroup
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      className='flex flex-col space-y-1'
-                    >
-                      <FormItem className='flex items-center'>
-                        <FormControl>
-                          <RadioGroupItem value='high' />
-                        </FormControl>
-                        <FormLabel className='font-normal'>Alta</FormLabel>
-                      </FormItem>
-                      <FormItem className='flex items-center'>
-                        <FormControl>
-                          <RadioGroupItem value='medium' />
-                        </FormControl>
-                        <FormLabel className='font-normal'>Média</FormLabel>
-                      </FormItem>
-                      <FormItem className='flex items-center'>
-                        <FormControl>
-                          <RadioGroupItem value='low' />
-                        </FormControl>
-                        <FormLabel className='font-normal'>Baixa</FormLabel>
-                      </FormItem>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+          <form id='tasks-form' onSubmit={form.handleSubmit(onSubmit)} className='flex-1 space-y-5 overflow-y-auto px-4'>
+            <FormField control={form.control} name='title' render={({ field }) => <FormItem><FormLabel>Título</FormLabel><FormControl><Input {...field} maxLength={180} placeholder='Ex.: revisar lista do evento' /></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name='description' render={({ field }) => <FormItem><FormLabel>Descrição</FormLabel><FormControl><Textarea {...field} maxLength={2000} rows={3} placeholder='Detalhes para a pessoa responsável' /></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name='assignee' render={({ field }) => <FormItem><FormLabel>Responsável</FormLabel><FormControl><select {...field} className='h-9 w-full rounded-md border border-input bg-background px-3 text-sm'><option value=''>Sem responsável</option>{team.map((member) => <option value={member.username} key={member.username}>{member.displayName} · {member.username}</option>)}</select></FormControl><FormMessage /></FormItem>} />
+            {team.length === 0 && <p className='text-xs text-muted-foreground'>Nenhum usuário ativo foi configurado no servidor; cadastre a equipe em VERDANT_USERS_JSON para atribuir tarefas.</p>}
+            <FormField control={form.control} name='dueDate' render={({ field }) => <FormItem><FormLabel>Prazo</FormLabel><FormControl><Input {...field} type='date' /></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name='status' render={({ field }) => <FormItem><FormLabel>Status</FormLabel><FormControl><select {...field} className='h-9 w-full rounded-md border border-input bg-background px-3 text-sm'><option value='backlog'>A fazer</option><option value='todo'>Pendente</option><option value='in progress'>Em andamento</option><option value='done'>Concluída</option><option value='canceled'>Cancelada</option></select></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name='label' render={({ field }) => <FormItem><FormLabel>Categoria</FormLabel><FormControl><select {...field} className='h-9 w-full rounded-md border border-input bg-background px-3 text-sm'><option value='documentation'>Documentação</option><option value='feature'>Melhoria</option><option value='bug'>Erro</option></select></FormControl><FormMessage /></FormItem>} />
+            <FormField control={form.control} name='priority' render={({ field }) => <FormItem><FormLabel>Prioridade</FormLabel><FormControl><select {...field} className='h-9 w-full rounded-md border border-input bg-background px-3 text-sm'><option value='low'>Baixa</option><option value='medium'>Média</option><option value='high'>Alta</option><option value='critical'>Crítica</option></select></FormControl><FormMessage /></FormItem>} />
           </form>
         </Form>
-        <SheetFooter className='gap-2'>
-          <SheetClose asChild>
-            <Button variant='outline'>Fechar</Button>
-          </SheetClose>
-          <Button form='tasks-form' type='submit'>
-            Salvar alterações
-          </Button>
-        </SheetFooter>
+        <SheetFooter className='gap-2'><SheetClose asChild><Button variant='outline'>Cancelar</Button></SheetClose><Button form='tasks-form' type='submit' disabled={saving}>{saving ? 'Salvando…' : 'Salvar tarefa'}</Button></SheetFooter>
       </SheetContent>
     </Sheet>
   )

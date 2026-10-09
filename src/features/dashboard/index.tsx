@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Link } from '@tanstack/react-router'
 import {
   Card,
   CardContent,
@@ -10,7 +11,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
-import { TopNav } from '@/components/layout/top-nav'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
@@ -33,7 +33,6 @@ export function Dashboard() {
   return (
     <>
       <Header>
-        <TopNav links={topNav} className='me-auto' />
         <Search />
         <ThemeSwitch />
         <ConfigDrawer />
@@ -42,9 +41,7 @@ export function Dashboard() {
       <Main>
         <div className='mb-2 flex items-center justify-between space-y-2'>
           <h1 className='text-2xl font-bold tracking-tight'>Resumo</h1>
-          <div className='flex items-center space-x-2'>
-            <Button>Baixar</Button>
-          </div>
+          <Button asChild variant='outline'><Link to='/verdant/exportacoes'>Relatórios</Link></Button>
         </div>
         <Tabs
           orientation='vertical'
@@ -54,12 +51,9 @@ export function Dashboard() {
           <div className='w-full overflow-x-auto pb-2'>
             <TabsList>
               <TabsTrigger value='overview'>Visão geral</TabsTrigger>
-              <TabsTrigger value='analytics'>Análises</TabsTrigger>
+              <TabsTrigger value='analytics'>Tráfego</TabsTrigger>
               <TabsTrigger value='reports'>
                 Relatórios
-              </TabsTrigger>
-              <TabsTrigger value='notifications' disabled>
-                Notificações
               </TabsTrigger>
             </TabsList>
           </div>
@@ -140,9 +134,3 @@ export function Dashboard() {
   )
 }
 
-const topNav = [
-  { title: 'Visão geral', href: 'dashboard/overview', isActive: true, disabled: false },
-  { title: 'Clientes', href: '/verdant/inscricoes', isActive: false, disabled: false },
-  { title: 'Produtos', href: 'dashboard/products', isActive: false, disabled: true },
-  { title: 'Configurações', href: 'dashboard/settings', isActive: false, disabled: true },
-]

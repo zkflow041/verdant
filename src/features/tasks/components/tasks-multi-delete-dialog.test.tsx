@@ -17,7 +17,7 @@ describe('TasksMultiDeleteDialog', () => {
     const { table } = createTableMock()
 
     const { getByRole, getByText } = await render(
-      <TasksMultiDeleteDialog open onOpenChange={vi.fn()} table={table} />
+      <TasksMultiDeleteDialog open onOpenChange={vi.fn()} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
     )
 
     const title = getByRole('heading', {
@@ -44,7 +44,7 @@ describe('TasksMultiDeleteDialog', () => {
   it('keeps the delete button disabled until the confirm delete input is filled correctly', async () => {
     const { table } = createTableMock()
     const { getByRole } = await render(
-      <TasksMultiDeleteDialog open onOpenChange={vi.fn()} table={table} />
+      <TasksMultiDeleteDialog open onOpenChange={vi.fn()} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
     )
 
     const confirmDeleteInput = getByRole('textbox', {
@@ -65,7 +65,7 @@ describe('TasksMultiDeleteDialog', () => {
     const onOpenChange = vi.fn()
     const { table } = createTableMock()
     const { getByRole } = await render(
-      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} />
+      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
     )
 
     const cancelButton = getByRole('button', { name: /Cancel/i })
@@ -90,6 +90,7 @@ describe('TasksMultiDeleteDialog', () => {
               open={open}
               onOpenChange={setOpen}
               table={table}
+              onDelete={vi.fn().mockResolvedValue(undefined)}
             />
           ) : null}
         </>
@@ -116,7 +117,7 @@ describe('TasksMultiDeleteDialog', () => {
     const { table, resetRowSelection } = createTableMock()
     const onOpenChange = vi.fn()
     const { getByRole } = await render(
-      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} />
+      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
     )
 
     const confirmDeleteInput = getByRole('textbox', {
@@ -141,7 +142,7 @@ describe('TasksMultiDeleteDialog', () => {
     const { table, resetRowSelection } = createTableMock()
     const onOpenChange = vi.fn()
     const { getByRole } = await render(
-      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} />
+      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
     )
 
     const confirmDeleteInput = getByRole('textbox', {

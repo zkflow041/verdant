@@ -98,9 +98,10 @@ export function Apps() {
             Integrações de apps
           </h1>
           <p className='text-muted-foreground'>
-            Gerencie aqui as integrações disponíveis para o painel.
+            Catálogo de serviços. A conexão OAuth/API ainda precisa ser configurada para cada serviço.
           </p>
         </div>
+        <div role='status' className='rounded-lg border border-amber-300/60 bg-amber-50/70 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100'>Nenhuma integração está conectada no momento. Os cartões abaixo são apenas catálogo; WhatsApp, Telegram e Gmail não sincronizam mensagens até a configuração de credenciais e autorização.</div>
         <div className='my-4 flex items-end justify-between sm:my-0 sm:items-center'>
           <div className='flex flex-col gap-4 sm:my-4 sm:flex-row'>
             <Input
@@ -159,9 +160,10 @@ export function Apps() {
                 <Button
                   variant='outline'
                   size='sm'
+                  disabled={!app.connected}
                   className={`${app.connected ? 'border border-blue-300 bg-blue-50 hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950 dark:hover:bg-blue-900' : ''}`}
                 >
-                  {app.connected ? 'Conectado' : 'Conectar'}
+                  {app.connected ? 'Conectado' : 'Configuração pendente'}
                 </Button>
               </div>
               <div>

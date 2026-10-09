@@ -14,10 +14,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SignOutDialog } from '@/components/sign-out-dialog'
+import { CalendarDays, CircleHelp, ClipboardList, FileSpreadsheet, Headphones, Heart, LayoutDashboard, ListTodo, Megaphone, MessagesSquare, Package, Settings2, Users } from 'lucide-react'
 
 export function ProfileDropdown() {
   const [open, setOpen] = useDialogState()
   const email = useAuthStore((state) => state.auth.user?.email)
+  const username = useAuthStore((state) => state.auth.user?.username)
 
   return (
     <>
@@ -25,41 +27,36 @@ export function ProfileDropdown() {
         <DropdownMenuTrigger asChild>
           <Button variant='ghost' className='relative h-8 w-8 rounded-full'>
             <Avatar className='h-8 w-8'>
-            <AvatarImage src='/avatars/01.png' alt='Equipe Verdant' />
-            <AvatarFallback>EV</AvatarFallback>
+              <AvatarImage src='/images/verdant-heart.png' alt='Verdant' />
+              <AvatarFallback>V</AvatarFallback>
             </Avatar>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className='w-56' align='end' forceMount>
+        <DropdownMenuContent className='max-h-[75svh] w-64 overflow-y-auto' align='end' forceMount>
           <DropdownMenuLabel className='font-normal'>
             <div className='flex flex-col gap-1.5'>
-              <p className='text-sm leading-none font-medium'>Equipe Verdant</p>
+              <p className='text-sm leading-none font-medium'>{username || 'Equipe Verdant'}</p>
               <p className='text-xs leading-none text-muted-foreground'>
                 {email || 'Acesso interno'}
               </p>
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuLabel className='text-xs text-muted-foreground'>Acesso rápido</DropdownMenuLabel>
           <DropdownMenuGroup>
-            <DropdownMenuItem asChild>
-              <Link to='/settings'>
-                Perfil
-                <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to='/settings'>
-                Cobrança
-                <DropdownMenuShortcut>⌘B</DropdownMenuShortcut>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link to='/settings'>
-                Configurações
-                <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem>Nova equipe</DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/'><LayoutDashboard className='me-2 size-4' />Resumo</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/tasks'><ListTodo className='me-2 size-4' />Tarefas</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/apps'><Package className='me-2 size-4' />Apps</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/chats'><MessagesSquare className='me-2 size-4' />Conversas</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/users'><Users className='me-2 size-4' />Equipe</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/verdant/agenda'><CalendarDays className='me-2 size-4' />Agenda de eventos</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/verdant/formularios'><ClipboardList className='me-2 size-4' />Formulários</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/verdant/inscricoes'><Heart className='me-2 size-4' />Clientes</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/verdant/djs'><Headphones className='me-2 size-4' />Cadastro de DJs</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/verdant/influencers'><Megaphone className='me-2 size-4' />Cadastro de Influencers</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/verdant/exportacoes'><FileSpreadsheet className='me-2 size-4' />Relatórios</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/settings'><Settings2 className='me-2 size-4' />Configurações</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to='/help-center'><CircleHelp className='me-2 size-4' />Central de ajuda</Link></DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant='destructive' onClick={() => setOpen(true)}>

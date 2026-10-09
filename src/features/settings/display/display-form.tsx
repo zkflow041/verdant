@@ -1,121 +1,67 @@
-import { z } from 'zod'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { showSubmittedData } from '@/lib/show-submitted-data'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form'
 
-const items = [
-  {
-    id: 'recents',
-    label: 'Recentes',
-  },
-  {
-    id: 'home',
-    label: 'Início',
-  },
-  {
-    id: 'applications',
-    label: 'Aplicativos',
-  },
-  {
-    id: 'desktop',
-    label: 'Computador',
-  },
-  {
-    id: 'downloads',
-    label: 'Downloads',
-  },
-  {
-    id: 'documents',
-    label: 'Documentos',
-  },
+const navigationOptions = [
+  { id: '/', label: 'Resumo' },
+  { id: '/tasks', label: 'Tarefas' },
+  { id: '/apps', label: 'Apps' },
+  { id: '/chats', label: 'Conversas' },
+  { id: '/users', label: 'Equipe' },
+  { id: '/verdant/agenda', label: 'Agenda de eventos' },
+  { id: '/verdant/formularios', label: 'Formulários' },
+  { id: '/verdant/inscricoes', label: 'Clientes' },
+  { id: '/verdant/djs', label: 'Cadastro de DJs' },
+  { id: '/verdant/influencers', label: 'Cadastro de Influencers' },
+  { id: '/verdant/configuracoes', label: 'Configurações Verdant' },
+  { id: '/help-center', label: 'Central de ajuda' },
+  { id: '/settings', label: 'Configurações da conta' },
+  { id: '/settings/account', label: 'Conta' },
+  { id: '/settings/appearance', label: 'Aparência' },
+  { id: '/settings/notifications', label: 'Notificações' },
+  { id: '/settings/display', label: 'Exibição' },
 ] as const
 
-const displayFormSchema = z.object({
-  items: z.array(z.string()).refine((value) => value.some((item) => item), {
-    message: 'Selecione pelo menos um item.',
-  }),
-})
-
-type DisplayFormValues = z.infer<typeof displayFormSchema>
-
-// This can come from your database or API.
-const defaultValues: Partial<DisplayFormValues> = {
-  items: ['recents', 'home'],
-}
-
 export function DisplayForm() {
-  const form = useForm<DisplayFormValues>({
-    resolver: zodResolver(displayFormSchema),
-    defaultValues,
-  })
+  const [selected, setSelected] = useState<string[]>(navigationOptions.map((option) => option.id))
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
 
-  return (
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit((data) => showSubmittedData(data))}
-        className='space-y-8'
-      >
-        <FormField
-          control={form.control}
-          name='items'
-          render={() => (
-            <FormItem>
-              <div className='mb-4'>
-                <FormLabel className='text-base'>Menu lateral</FormLabel>
-                <FormDescription>
-                  Selecione o que deseja exibir no menu lateral.
-                </FormDescription>
-              </div>
-              {items.map((item) => (
-                <FormField
-                  key={item.id}
-                  control={form.control}
-                  name='items'
-                  render={({ field }) => {
-                    return (
-                      <FormItem
-                        key={item.id}
-                        className='flex flex-row items-start'
-                      >
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value?.includes(item.id)}
-                            onCheckedChange={(checked) => {
-                              return checked
-                                ? field.onChange([...field.value, item.id])
-                                : field.onChange(
-                                    field.value?.filter(
-                                      (value) => value !== item.id
-                                    )
-                                  )
-                            }}
-                          />
-                        </FormControl>
-                        <FormLabel className='font-normal'>
-                          {item.label}
-                        </FormLabel>
-                      </FormItem>
-                    )
-                  }}
-                />
-              ))}
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <Button type='submit'>Salvar exibição</Button>
-      </form>
-    </Form>
-  )
+  useEffect(() => {
+    let alive = true
+    fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Não foi possível carregar as preferências da equipe.')
+        return await response.json() as { navigation?: string[] }
+      })
+      .then((value) => { if (alive && value.navigation?.length) setSelected(value.navigation) })
+      .catch((error) => toast.error(error instanceof Error ? error.message : 'Erro ao carregar preferências.'))
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [])
+
+  function toggle(id: string, checked: boolean) {
+    setSelected((current) => checked ? [...new Set([...current, id])] : current.filter((value) => value !== id))
+  }
+
+  async function save() {
+    if (!selected.length) return toast.error('Mantenha pelo menos uma opção no menu.')
+    setSaving(true)
+    try {
+      const response = await fetch('/api/preferences', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ navigation: selected }) })
+      const result = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(result.error || 'Não foi possível salvar as preferências.')
+      window.dispatchEvent(new CustomEvent('verdant:navigation-preferences', { detail: selected }))
+      toast.success('Menu salvo para sua conta.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Erro ao salvar preferências.')
+    } finally { setSaving(false) }
+  }
+
+  return <div className='space-y-5'>
+    <div><h3 className='text-base font-medium'>Navegação do painel</h3><p className='mt-1 text-sm text-muted-foreground'>Escolha quais áreas quer ver no menu. A preferência fica salva na sua conta e não altera o acesso dos outros membros.</p></div>
+    <div className='grid gap-3 sm:grid-cols-2'>{navigationOptions.map((option) => <label key={option.id} className='flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm'><Checkbox checked={selected.includes(option.id)} onCheckedChange={(checked) => toggle(option.id, checked === true)} />{option.label}</label>)}</div>
+    <Button type='button' disabled={loading || saving} onClick={() => void save()}>{saving ? 'Salvando…' : 'Salvar navegação'}</Button>
+  </div>
 }

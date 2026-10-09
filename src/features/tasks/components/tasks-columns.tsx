@@ -89,6 +89,16 @@ export const tasksColumns: ColumnDef<Task>[] = [
     },
   },
   {
+    accessorKey: 'assignee',
+    header: 'Responsável',
+    cell: ({ row }) => <span className='text-sm'>{row.original.assigneeName || row.original.assignee || 'Não atribuído'}</span>,
+  },
+  {
+    accessorKey: 'dueDate',
+    header: 'Prazo',
+    cell: ({ row }) => row.original.dueDate ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(`${row.original.dueDate}T12:00:00Z`)) : <span className='text-muted-foreground'>—</span>,
+  },
+  {
     accessorKey: 'priority',
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title='Prioridade' />

@@ -1,179 +1,36 @@
-import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
-import { showSubmittedData } from '@/lib/show-submitted-data'
 import { type Task } from '../data/schema'
 import { TasksMutateDrawer } from './tasks-mutate-drawer'
 
-vi.mock('@/lib/show-submitted-data', () => ({ showSubmittedData: vi.fn() }))
+const { saveTaskMock } = vi.hoisted(() => ({ saveTaskMock: vi.fn() }))
+vi.mock('./tasks-provider', () => ({ useTasks: () => ({ team: [{ username: 'equipe1', displayName: 'Pessoa da equipe' }], saveTask: saveTaskMock }) }))
 
-const MOCK_TASK = {
-  id: 'task-1',
-  title: 'Existing task',
-  status: 'in progress',
-  label: 'feature',
-  priority: 'medium',
-} as const satisfies Task
+const MOCK_TASK = { id: 'task-1', title: 'Revisar evento', description: '', status: 'in progress', label: 'feature', priority: 'medium', assignee: '', assigneeName: '', dueDate: '' } satisfies Task
 
 describe('TasksMutateDrawer', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => { vi.clearAllMocks(); saveTaskMock.mockResolvedValue(undefined) })
 
-  it('renders create title and description', async () => {
-    const { getByRole, getByText } = await render(
-      <TasksMutateDrawer open onOpenChange={vi.fn()} />
-    )
-
-    const title = getByRole('heading', {
-      level: 2,
-      name: /Create Task/i,
-    })
-    const desc = getByText(/Add a new task/i)
-
-    await expect.element(title).toBeInTheDocument()
-    await expect.element(desc).toBeInTheDocument()
-  })
-
-  it('renders edit title, description, and prefilled title', async () => {
-    const { getByRole, getByText } = await render(
-      <TasksMutateDrawer open onOpenChange={vi.fn()} currentRow={MOCK_TASK} />
-    )
-
-    const title = getByRole('heading', {
-      level: 2,
-      name: /Update Task/i,
-    })
-    const desc = getByText(/Update the task/i)
-
-    const titleInput = getByRole('textbox', { name: /Title/i })
-    const statusSelect = getByRole('combobox', { name: /Status/i })
-    const labelRadio = getByRole('radio', { name: MOCK_TASK.label })
-    const priorityRadio = getByRole('radio', { name: MOCK_TASK.priority })
-
-    await expect.element(title).toBeInTheDocument()
-    await expect.element(desc).toBeInTheDocument()
-    await expect.element(titleInput).toHaveValue(MOCK_TASK.title)
-    await expect
-      .element(statusSelect)
-      .toHaveTextContent(new RegExp(MOCK_TASK.status, 'i'))
-    await expect.element(labelRadio).toBeChecked()
-    await expect.element(priorityRadio).toBeChecked()
-  })
-
-  it('shows validation messages when submitting an empty form', async () => {
-    const { getByRole, getByText } = await render(
-      <TasksMutateDrawer open onOpenChange={vi.fn()} />
-    )
-
-    const saveButton = getByRole('button', { name: /Save changes/i })
-    await userEvent.click(saveButton)
-
-    await expect.element(getByText(/Title is required.$/i)).toBeInTheDocument()
-    await expect
-      .element(getByText(/Please select a status.$/i))
-      .toBeInTheDocument()
-    await expect
-      .element(getByText(/Please select a label.$/i))
-      .toBeInTheDocument()
-    await expect
-      .element(getByText(/Please choose a priority.$/i))
-      .toBeInTheDocument()
-  })
-
-  it('submits create form and shows submitted data', async () => {
+  it('salva a tarefa com responsável e prazo atribuídos', async () => {
     const onOpenChange = vi.fn()
-    const { getByRole } = await render(
-      <TasksMutateDrawer open onOpenChange={onOpenChange} />
-    )
+    const { getByRole } = await render(<TasksMutateDrawer open onOpenChange={onOpenChange} />)
+    await userEvent.fill(getByRole('textbox', { name: 'Título' }), 'Preparar lista do sábado')
+    await userEvent.selectOptions(getByRole('combobox', { name: 'Responsável' }), 'equipe1')
+    await userEvent.fill(getByRole('textbox', { name: 'Prazo' }), '2026-10-10')
+    await userEvent.click(getByRole('button', { name: 'Salvar tarefa' }))
 
-    const titleInput = getByRole('textbox', { name: /Title/i })
-    await userEvent.fill(titleInput, 'New task title')
-
-    const statusSelect = getByRole('combobox', { name: /Status/i })
-    await userEvent.click(statusSelect)
-    await userEvent.click(getByRole('option', { name: /Todo/i }))
-
-    await userEvent.click(getByRole('radio', { name: /^Bug$/i }))
-    await userEvent.click(getByRole('radio', { name: /^Low$/i }))
-
-    const saveButton = getByRole('button', { name: /Save changes/i })
-    await userEvent.click(saveButton)
-
-    expect(onOpenChange).toHaveBeenCalledOnce()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-
-    expect(showSubmittedData).toHaveBeenCalledOnce()
-    expect(showSubmittedData).toHaveBeenCalledWith({
-      title: 'New task title',
-      status: 'todo',
-      label: 'bug',
-      priority: 'low',
-    })
-  })
-
-  it('closes when Close is clicked', async () => {
-    const onOpenChange = vi.fn()
-    const { getByRole } = await render(
-      <TasksMutateDrawer open onOpenChange={onOpenChange} />
-    )
-
-    const closeButtons = getByRole('dialog')
-      .getByRole('button', {
-        name: /Close/i,
-      })
-      .all()
-    expect(closeButtons).toHaveLength(2)
-    await userEvent.click(closeButtons[1])
-
-    expect(onOpenChange).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(saveTaskMock).toHaveBeenCalledWith({
+      title: 'Preparar lista do sábado', description: '', status: 'todo', label: 'feature',
+      priority: 'medium', assignee: 'equipe1', dueDate: '2026-10-10',
+    }, undefined))
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('resets entered values when the sheet is closed and reopened', async () => {
-    function Harness() {
-      const [open, setOpen] = useState(true)
-      return (
-        <>
-          <button type='button' onClick={() => setOpen(true)}>
-            Reopen
-          </button>
-          <TasksMutateDrawer open={open} onOpenChange={setOpen} />
-        </>
-      )
-    }
-
-    const { getByRole } = await render(<Harness />)
-
-    const titleInput = getByRole('textbox', { name: /Title/i })
-    await userEvent.fill(titleInput, 'Draft title')
-    await expect.element(titleInput).toHaveValue('Draft title')
-
-    const statusSelect = getByRole('combobox', { name: /Status/i })
-    await userEvent.click(statusSelect)
-    await userEvent.click(getByRole('option', { name: /Todo/i }))
-    await expect.element(statusSelect).toHaveTextContent(/Todo/i)
-
-    const labelRadio = getByRole('radio', { name: /^Documentation$/i })
-    await userEvent.click(labelRadio)
-    await expect.element(labelRadio).toBeChecked()
-
-    const priorityRadio = getByRole('radio', { name: /^High$/i })
-    await userEvent.click(priorityRadio)
-    await expect.element(priorityRadio).toBeChecked()
-
-    const closeButtons = getByRole('dialog')
-      .getByRole('button', {
-        name: /Close/i,
-      })
-      .all()
-    await userEvent.click(closeButtons[0])
-
-    const reopenButton = getByRole('button', { name: /Reopen/i })
-    await userEvent.click(reopenButton)
-
-    await expect.element(titleInput).toHaveValue('')
-    await expect.element(statusSelect).not.toHaveTextContent(/Todo/i)
-    await expect.element(labelRadio).not.toBeChecked()
-    await expect.element(priorityRadio).not.toBeChecked()
+  it('atualiza uma tarefa existente mantendo o mesmo identificador', async () => {
+    const { getByRole } = await render(<TasksMutateDrawer open onOpenChange={vi.fn()} currentRow={MOCK_TASK} />)
+    await userEvent.fill(getByRole('textbox', { name: 'Descrição' }), 'Confirmar os nomes antes da festa')
+    await userEvent.click(getByRole('button', { name: 'Salvar tarefa' }))
+    await vi.waitFor(() => expect(saveTaskMock).toHaveBeenCalledWith(expect.objectContaining({ description: 'Confirmar os nomes antes da festa' }), 'task-1'))
   })
 })

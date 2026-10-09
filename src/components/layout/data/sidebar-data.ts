@@ -17,7 +17,6 @@ import {
   UserX,
   Users,
   MessagesSquare,
-  ShieldCheck,
   AudioWaveform,
   Command,
   GalleryVerticalEnd,
@@ -71,12 +70,7 @@ export const sidebarData: SidebarData = {
           url: '/apps',
           icon: Package,
         },
-        {
-          title: 'Conversas',
-          url: '/chats',
-          badge: '3',
-          icon: MessagesSquare,
-        },
+        { title: 'Conversas', url: '/chats', icon: MessagesSquare },
         {
           title: 'Equipe',
           url: '/users',
@@ -98,32 +92,6 @@ export const sidebarData: SidebarData = {
     {
       title: 'Páginas',
       items: [
-        {
-          title: 'Acesso da equipe',
-          icon: ShieldCheck,
-          items: [
-            {
-              title: 'Entrar',
-              url: '/sign-in',
-            },
-            {
-              title: 'Entrar (layout alternativo)',
-              url: '/sign-in-2',
-            },
-            {
-              title: 'Criar conta',
-              url: '/sign-up',
-            },
-            {
-              title: 'Esqueci minha senha',
-              url: '/forgot-password',
-            },
-            {
-              title: 'Código de verificação',
-              url: '/otp',
-            },
-          ],
-        },
         {
           title: 'Alertas',
           icon: Bug,
