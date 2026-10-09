@@ -180,10 +180,10 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   }
 
   return (
-    <PublicShell>
+    <PublicShell listIcon={definition.icon}>
       <div className='verdant-public-card'>
         <div className='verdant-pride-rule' />
-        <div className='verdant-public-form-title'><img src={definition.icon} width={72} height={72} fetchPriority='high' decoding='async' alt='' /><h1>{definition.title}</h1></div>
+        <div className='verdant-public-form-title'><h1>{definition.title}</h1></div>
         <p className='verdant-public-description'>{definition.description}</p>
         {complete ? (
           <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>Inscrição recebida</h2><p>{savedOnServer ? 'Sua resposta foi salva com segurança.' : 'Não foi possível confirmar o envio.'} Confira os dados antes de fechar esta página.</p><Button className='verdant-public-primary' onClick={() => { setComplete(false); setMessage('') }}>Enviar outra resposta</Button></div>
@@ -233,7 +233,7 @@ function compact(date: string) {
   return `${day}/${month}`
 }
 
-function PublicShell({ children }: { children: React.ReactNode }) {
+function PublicShell({ children, listIcon }: { children: React.ReactNode; listIcon?: string }) {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       return window.localStorage.getItem('verdant-public-theme') === 'light' ? 'light' : 'dark'
@@ -248,5 +248,5 @@ function PublicShell({ children }: { children: React.ReactNode }) {
     try { window.localStorage.setItem('verdant-public-theme', next) } catch { /* preference is optional */ }
   }
 
-  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'><img src='/images/verdant-wordmark-colorida.webp' width={640} height={160} alt='Verdant' /><small>Curitiba · Paraná</small></div><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={`Ativar tema ${light ? 'escuro' : 'claro'}`} aria-pressed={light} title={`Ativar tema ${light ? 'escuro' : 'claro'}`}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>Tema {light ? 'escuro' : 'claro'}</span></button></div>{children}</div></main>
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} fetchPriority='high' decoding='async' alt='' />}<img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} alt='Verdant' /><small>Curitiba · Paraná</small></div><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={`Ativar tema ${light ? 'escuro' : 'claro'}`} aria-pressed={light} title={`Ativar tema ${light ? 'escuro' : 'claro'}`}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>Tema {light ? 'escuro' : 'claro'}</span></button></div>{children}</div></main>
 }
