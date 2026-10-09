@@ -117,3 +117,20 @@ Crafted with 🤍 by [@satnaing](https://github.com/satnaing)
 ## License
 
 Licensed under the [MIT License](https://choosealicense.com/licenses/mit/)
+# Acesso seguro da Central Verdant
+
+O login da equipe é validado no servidor. Não há cadastro público nem senha padrão. As senhas ficam armazenadas como hash scrypt na variável privada `VERDANT_USERS_JSON` do ambiente de produção. Não coloque essa variável em arquivos versionados.
+
+Para gerar um hash individual, abra um terminal no projeto e execute `npm run auth:hash`. Digite a senha duas vezes; os caracteres não aparecem na tela. Use uma senha exclusiva com pelo menos 12 caracteres. Repita para cada integrante e configure no Hostinger uma variável `VERDANT_USERS_JSON` com uma lista JSON neste formato:
+
+```json
+[
+  { "email": "pessoa1@empresa.com", "passwordHash": "HASH_GERADO_1" },
+  { "email": "pessoa2@empresa.com", "passwordHash": "HASH_GERADO_2" },
+  { "email": "pessoa3@empresa.com", "passwordHash": "HASH_GERADO_3" }
+]
+```
+
+O servidor cria sessões em cookie `HttpOnly`, `Secure` em produção e `SameSite=Lax`, com validade de 12 horas e bloqueio temporário após cinco tentativas inválidas. As rotas privadas `/api/state` exigem sessão. Os formulários públicos usam `/api/public/forms/:slug`, que retorna apenas datas, regras e opções públicas necessárias; não retorna cadastros completos nem inscrições anteriores.
+
+Para autenticação e gravação funcionarem, a Hostinger precisa executar `server.mjs` como aplicação Node.js com a pasta `dist` gerada pelo build. Uma publicação apenas estática não ativa a autenticação nem a API.
