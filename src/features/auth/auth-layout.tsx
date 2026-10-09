@@ -1,13 +1,16 @@
 type AuthLayoutProps = {
   children: React.ReactNode
+  variant?: 'default' | 'login'
 }
 
-export function AuthLayout({ children }: AuthLayoutProps) {
+export function AuthLayout({ children, variant = 'default' }: AuthLayoutProps) {
+  const isLogin = variant === 'login'
+
   return (
-    <div className='container grid h-svh max-w-none items-center justify-center'>
-      <div className='mx-auto flex w-full flex-col justify-center space-y-2 py-8 sm:p-8'>
-        <div className='mb-4 flex items-center justify-center'>
-          <img src='/images/verdant-logo-colorida.png' alt='Verdant' className='h-16 w-auto object-contain' />
+    <div className={`container grid ${isLogin ? 'min-h-svh py-4 verdant-login-page' : 'h-svh'} max-w-none items-center justify-center`}>
+      <div className={`mx-auto flex w-full flex-col justify-center space-y-2 py-8 sm:p-8 ${isLogin ? 'max-w-sm py-2 sm:py-3 verdant-login-content' : ''}`}>
+        <div className={`flex items-center justify-center ${isLogin ? 'mb-2 verdant-login-brand' : 'mb-4'}`}>
+          <img src='/images/verdant-logo-colorida.png' alt='Verdant' className={`${isLogin ? 'h-20' : 'h-16'} w-auto object-contain`} />
         </div>
         {children}
       </div>
