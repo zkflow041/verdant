@@ -21,6 +21,12 @@ import {
   AudioWaveform,
   Command,
   GalleryVerticalEnd,
+  CalendarDays,
+  ClipboardList,
+  Headphones,
+  Megaphone,
+  FileSpreadsheet,
+  Heart,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -77,6 +83,18 @@ export const sidebarData: SidebarData = {
           url: '/users',
           icon: Users,
         },
+      ],
+    },
+    {
+      title: 'Verdant · Operação',
+      items: [
+        { title: 'Agenda de eventos', url: '/verdant/agenda', icon: CalendarDays },
+        { title: 'Formulários', url: '/verdant/formularios', icon: ClipboardList },
+        { title: 'Inscrições', url: '/verdant/inscricoes', icon: Heart },
+        { title: 'Cadastro de DJs', url: '/verdant/djs', icon: Headphones },
+        { title: 'Cadastro de Influencers', url: '/verdant/influencers', icon: Megaphone },
+        { title: 'Exportações', url: '/verdant/exportacoes', icon: FileSpreadsheet },
+        { title: 'Configurações Verdant', url: '/verdant/configuracoes', icon: Settings },
       ],
     },
     {

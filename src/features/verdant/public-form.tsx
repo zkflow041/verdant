@@ -1,0 +1,194 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Check, Heart } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  configFor,
+  eventById,
+  FORM_DEFS,
+  formatDate,
+  isOpen,
+  money,
+  type FormKey,
+  type Registration,
+} from './data'
+import { useVerdantStore } from './store'
+import './verdant.css'
+
+const keyBySlug: Record<string, FormKey> = {
+  djs: 'DJS',
+  influencers: 'INFLUENCIADORES',
+  lover: 'LISTA_LOVERS',
+  vip: 'VIP',
+  aniversario: 'ANIVERSARIO',
+}
+
+function mondayOf(date: string) {
+  const [year, month, day] = date.split('-').map(Number)
+  const value = new Date(Date.UTC(year, month - 1, day, 12))
+  value.setUTCDate(value.getUTCDate() - ((value.getUTCDay() + 6) % 7))
+  return value.toISOString().slice(0, 10)
+}
+
+function formatDeadline(date: string, cutoff: string) {
+  if (!date || !cutoff) return 'A informar'
+  return `${formatDate(date, { weekday: 'long' })}, às ${cutoff}`
+}
+
+export function VerdantPublicForm({ slug }: { slug: string }) {
+  const key = keyBySlug[slug.toLowerCase()]
+  const data = useVerdantStore((state) => state.data)
+  const ready = useVerdantStore((state) => state.ready)
+  const serverConnected = useVerdantStore((state) => state.serverConnected)
+  const initialize = useVerdantStore((state) => state.initialize)
+  const submit = useVerdantStore((state) => state.submit)
+  const [now, setNow] = useState(Date.now())
+  const [eventId, setEventId] = useState('')
+  const [message, setMessage] = useState('')
+  const [complete, setComplete] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [savedOnServer, setSavedOnServer] = useState(false)
+  const definition = FORM_DEFS.find((form) => form.key === key)
+
+  useEffect(() => {
+    void initialize()
+    const timer = window.setInterval(() => setNow(Date.now()), 20_000)
+    return () => window.clearInterval(timer)
+  }, [initialize])
+
+  const availableEvents = useMemo(() => {
+    if (!key) return []
+    return data.events.filter((event) => isOpen(data, key, event.id)).sort((a, b) => a.date.localeCompare(b.date))
+  }, [data, key, now])
+  const event = eventById(data, eventId)
+  const config = key && eventId ? configFor(data, key, eventId) : undefined
+  const options = key && event ? data.people.filter((person) => {
+    const typeOk = key === 'DJS' ? person.kind === 'DJ' : person.kind === 'INFLUENCIADORES'
+    return typeOk && person.active && person.eventIds.includes(event.id)
+  }).sort((a, b) => (a.eventDetails[event.id]?.order ?? 999) - (b.eventDetails[event.id]?.order ?? 999)) : []
+
+  async function onSubmit(eventSubmit: FormEvent<HTMLFormElement>) {
+    eventSubmit.preventDefault()
+    if (!key) return
+    setMessage('')
+    const form = eventSubmit.currentTarget
+    const values = new FormData(form)
+    const name = String(values.get('name') ?? '').trim()
+    const whatsapp = String(values.get('whatsapp') ?? '').replace(/\D/g, '')
+    const email = String(values.get('email') ?? '').trim()
+    const consent = values.get('consent') === 'sim'
+    const selectedEventId = String(values.get('eventId') ?? '')
+    const currentEvent = eventById(data, selectedEventId)
+    const currentConfig = currentEvent ? configFor(data, key, currentEvent.id) : undefined
+    if (name.length < 3) return setMessage('Informe seu nome completo.')
+    if (whatsapp.length < 10 || whatsapp.length > 13) return setMessage('Confira o WhatsApp com DDD.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMessage('Informe um e-mail válido.')
+    if (!currentEvent || !isOpen(data, key, selectedEventId)) return setMessage('As inscrições desta data encerraram ou ainda não abriram. Atualize a página e escolha outra opção.')
+
+    let optionId = ''
+    let optionName = ''
+    let profileType = ''
+    let birthdayDate = ''
+    let guestNames: string[] = []
+    if (key === 'DJS' || key === 'INFLUENCIADORES') {
+      optionId = String(values.get('optionId') ?? '')
+      const person = data.people.find((item) => item.id === optionId && item.active && item.eventIds.includes(selectedEventId))
+      if (!person) return setMessage(`Selecione ${key === 'DJS' ? 'o DJ' : 'o Influencer'} associado à data escolhida.`)
+      optionName = person.name
+    }
+    if (key === 'VIP') {
+      profileType = String(values.get('profileType') ?? '')
+      if (!['Pessoa trans', 'Artista Drag'].includes(profileType)) return setMessage('Selecione o tipo de inclusão.')
+    }
+    if (key === 'ANIVERSARIO') {
+      birthdayDate = String(values.get('birthdayDate') ?? '')
+      guestNames = String(values.get('guestNames') ?? '').split(/\r?\n/).map((value) => value.trim()).filter(Boolean)
+      if (!birthdayDate || mondayOf(birthdayDate) !== mondayOf(currentEvent.date)) return setMessage('A data do aniversário precisa estar na mesma semana do evento, de segunda a domingo.')
+      if (!guestNames.length) return setMessage('Informe os nomes dos convidados, um por linha.')
+      if (guestNames.length > (currentConfig?.maxGuests ?? 0)) return setMessage(`Esta lista aceita até ${currentConfig?.maxGuests ?? 0} convidados nesta data.`)
+    }
+
+    const registration: Omit<Registration, 'id' | 'createdAt' | 'status'> = {
+      formKey: key,
+      eventId: currentEvent.id,
+      eventName: currentEvent.name,
+      eventDate: currentEvent.date,
+      name,
+      whatsapp,
+      email,
+      consent,
+      optionId,
+      optionName,
+      profileType,
+      birthdayDate,
+      guestNames,
+    }
+    setSaving(true)
+    try {
+      const destination = await submit(registration)
+      setSavedOnServer(destination === 'server')
+      setComplete(true)
+      form.reset()
+      setEventId('')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir a inscrição.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!definition) {
+    return <PublicShell><div className='verdant-public-card'><h1>Formulário não encontrado</h1><p>Confira o link enviado pela equipe Verdant.</p></div></PublicShell>
+  }
+
+  return (
+    <PublicShell>
+      <div className='verdant-public-card'>
+        <div className='verdant-pride-rule' />
+        <h1>{definition.title}</h1>
+        <p className='verdant-public-description'>{definition.description}</p>
+        {complete ? (
+          <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>Inscrição recebida</h2><p>{savedOnServer ? 'Sua resposta foi salva no servidor.' : 'Sua resposta foi salva neste navegador para o teste.'} Confira os dados antes de fechar esta página.</p><Button onClick={() => { setComplete(false); setMessage('') }}>Enviar outra resposta</Button></div>
+        ) : (
+          <form className='verdant-public-form' onSubmit={onSubmit}>
+            <label className='verdant-field'>Nome completo<input name='name' autoComplete='name' maxLength={160} required placeholder='Seu nome completo' /></label>
+            <label className='verdant-field'>WhatsApp com DDD<input name='whatsapp' type='tel' autoComplete='tel' inputMode='tel' required placeholder='(41) 99999-9999' /></label>
+            <label className='verdant-field'>E-mail<input name='email' type='email' autoComplete='email' required placeholder='voce@exemplo.com' /></label>
+            <label className='verdant-field'>Selecione o evento<select name='eventId' required value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Escolha uma data aberta</option>{availableEvents.map((item) => <option key={item.id} value={item.id}>{formatDate(item.date, { weekday: 'long' })} · {item.name} · {compact(item.date)}</option>)}</select></label>
+            {!availableEvents.length && <div className='verdant-public-alert'>Não há datas com inscrições abertas neste formulário agora. As demais listas e datas têm prazos independentes.</div>}
+            {event && config && <div className='verdant-event-info' aria-live='polite'>
+              <div><span>Data</span><b>{formatDate(event.date, { weekday: 'long', year: 'numeric' })}</b></div>
+              <div><span>Valor</span><b>{key === 'VIP' || key === 'ANIVERSARIO' ? 'Entrada gratuita' : money(config.price)}{config.consumption ? ' em consumação' : ''}</b></div>
+              {key !== 'VIP' && <div><span>Horário de acesso</span><b>{config.start && config.end ? `${config.start} às ${config.end}` : 'Conforme condição do evento'}</b></div>}
+              <div><span>Inscrições encerram</span><b>{formatDeadline(event.date, config.cutoff)}</b></div>
+              {key === 'VIP' && <div><span>Liberação</span><b>{config.openBarTime || 'Após o Open Bar'}</b></div>}
+              {key === 'ANIVERSARIO' && <div><span>Convidados</span><b>Até {config.maxGuests} · {config.guestPriceMode === 'PORTARIA' ? 'valor de portaria' : `${money(config.guestPrice)} em consumação`}</b></div>}
+              {event.eventTime && <div><span>Evento</span><b>{event.eventTime}</b></div>}
+            </div>}
+            {key === 'DJS' && event && <label className='verdant-field'>Selecione o DJ<select name='optionId' required defaultValue=''><option value=''>Escolha o DJ desta data</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}{person.eventDetails[event.id]?.track ? ` · ${person.eventDetails[event.id].track}` : ''}</option>)}</select></label>}
+            {key === 'INFLUENCIADORES' && event && <label className='verdant-field'>Selecione o Influencer<select name='optionId' required defaultValue=''><option value=''>Escolha o Influencer desta data</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
+            {key === 'INFLUENCIADORES' && event && !options.length && <div className='verdant-public-alert'>A equipe ainda não vinculou Influencers a esta data.</div>}
+            {key === 'DJS' && event && !options.length && <div className='verdant-public-alert'>A equipe ainda não vinculou DJs a esta data.</div>}
+            {key === 'VIP' && event && <label className='verdant-field'>Tipo de inclusão<select name='profileType' required defaultValue=''><option value=''>Selecione</option><option>Pessoa trans</option><option>Artista Drag</option></select></label>}
+            {key === 'ANIVERSARIO' && event && config && <><label className='verdant-field'>Data do aniversário<input type='date' name='birthdayDate' required /></label><label className='verdant-field'>Nome dos convidados · um nome por linha<textarea name='guestNames' rows={5} maxLength={5000} required placeholder={`Até ${config.maxGuests} nomes`} /></label>{config.guestPriceMode === 'PORTARIA' && config.birthdayRule && <div className='verdant-public-alert'>{config.birthdayRule}</div>}{config.skyConditions && <div className='verdant-public-alert'>{config.skyConditions}</div>}{config.acceptsCake && <div className='verdant-public-alert'>Você pode levar um bolo e entregá-lo a um segurança para guardar na geladeira.</div>}</>}
+            {key === 'VIP' && event && <div className='verdant-public-alert'>Artistas Drag devem estar montadas e produzidas no momento da entrada. A inclusão será validada pela equipe responsável.</div>}
+            {config?.extra && <div className='verdant-public-alert'>{config.extra}</div>}
+            <div className='verdant-field'><span>Aceita receber novidades?</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required /> Sim</label><label><input type='radio' name='consent' value='nao' required /> Não</label></div></div>
+            {message && <div role='alert' className='verdant-public-alert'>{message}</div>}
+            <Button type='submit' className='w-full' disabled={saving || !ready || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
+            <div className='text-center text-xs text-muted-foreground'>{serverConnected ? 'Resposta gravada na base da Verdant.' : 'Modo de teste: resposta salva neste navegador.'}</div>
+          </form>
+        )}
+      </div>
+      <div className='verdant-public-foot'><Heart size={12} className='me-1' /> Verdant · Curitiba</div>
+    </PublicShell>
+  )
+}
+
+function compact(date: string) {
+  const [, month, day] = date.split('-')
+  return `${day}/${month}`
+}
+
+function PublicShell({ children }: { children: React.ReactNode }) {
+  return <main className='verdant-public'><div className='verdant-public-shell'><div className='verdant-public-brand'><img src='/images/verdant-logo-colorida.png' alt='Verdant' /><small>Curitiba · Paraná</small></div>{children}</div></main>
+}

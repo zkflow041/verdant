@@ -26,13 +26,13 @@ export const apps = [
   {
     name: 'Notion',
     logo: <IconNotion />,
-    connected: true,
+    connected: false,
     desc: 'Sincronize páginas do Notion e colabore com a equipe.',
   },
   {
     name: 'Figma',
     logo: <IconFigma />,
-    connected: true,
+    connected: false,
     desc: 'Visualize e colabore em designs do Figma em um só lugar.',
   },
   {
@@ -50,7 +50,7 @@ export const apps = [
   {
     name: 'Zoom',
     logo: <IconZoom />,
-    connected: true,
+    connected: false,
     desc: 'Organize reuniões do Zoom diretamente pelo painel.',
   },
   {
@@ -62,7 +62,7 @@ export const apps = [
   {
     name: 'Gmail',
     logo: <IconGmail />,
-    connected: true,
+    connected: false,
     desc: 'Acesse e gerencie mensagens do Gmail.',
   },
   {

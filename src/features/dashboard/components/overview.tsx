@@ -1,60 +1,23 @@
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import type { Registration } from '@/features/verdant/data'
 
-const data = [
-  {
-    name: 'Jan',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Fev',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Mar',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Abr',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Mai',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Jun',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Jul',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Ago',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Set',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Out',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Nov',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-  {
-    name: 'Dez',
-    total: Math.floor(Math.random() * 5000) + 1000,
-  },
-]
+const monthName = (date: Date) =>
+  new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(date)
 
-export function Overview() {
+export function Overview({ registrations }: { registrations: Registration[] }) {
+  const now = new Date()
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 11 + index, 1)
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    return {
+      name: monthName(date).replace('.', ''),
+      total: registrations.filter((item) => item.createdAt.slice(0, 7) === key).length,
+    }
+  })
+
   return (
     <ResponsiveContainer width='100%' height={350}>
-      <BarChart data={data}>
+      <BarChart data={months}>
         <XAxis
           dataKey='name'
           stroke='#888888'
@@ -63,12 +26,12 @@ export function Overview() {
           axisLine={false}
         />
         <YAxis
+          allowDecimals={false}
           direction='ltr'
           stroke='#888888'
           fontSize={12}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(value) => `R$ ${value}`}
         />
         <Bar
           dataKey='total'
