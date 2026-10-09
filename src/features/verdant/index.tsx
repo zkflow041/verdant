@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   Archive,
+  AlertTriangle,
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
@@ -21,6 +22,7 @@ import {
   Printer,
   Search,
   Settings2,
+  Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -50,6 +52,7 @@ import {
   type VerdantState,
 } from './data'
 import { useVerdantStore } from './store'
+import { readCustomerImport, type ImportedCustomer } from './customer-import'
 import './verdant.css'
 
 type Section = 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
@@ -65,7 +68,7 @@ const slugByForm: Record<FormKey, string> = {
 const sectionInfo: Record<Section, { title: string; description: string }> = {
   agenda: { title: 'Agenda de eventos', description: 'Cadastre qualquer data, inclusive feriados, e configure suas listas por evento.' },
   formularios: { title: 'Formulários públicos', description: 'Cada lista tem seu link fixo; novas datas entram como opções no mesmo formulário.' },
-  clientes: { title: 'Clientes', description: 'Consulte em um só lugar os contatos e as inscrições recebidas pelos formulários. Cada linha representa uma inscrição; uma pessoa pode aparecer mais de uma vez.' },
+  clientes: { title: 'Clientes', description: 'Consulte as inscrições dos formulários e importe a base histórica de clientes para cruzamentos futuros.' },
   djs: { title: 'Cadastro de DJs', description: 'Mantenha o cadastro geral e escolha, em cada evento, quem aparece na lista.' },
   influencers: { title: 'Cadastro de Influencers', description: 'Mantenha o cadastro geral e vincule cada pessoa às datas em que participará.' },
   exportacoes: { title: 'Exportações', description: 'Prepare a lista de portaria, leads e relatórios de profissionais.' },
@@ -409,8 +412,10 @@ function RegistrationsPage({ data }: { data: VerdantState }) {
   return (
     <>
       <SectionHeading section='clientes' />
+      <CustomerImportPanel />
       <Card>
         <CardContent className='pt-6'>
+          <div className='mb-4'><h2 className='font-semibold'>Inscrições dos formulários</h2><p className='mt-1 text-sm text-muted-foreground'>Respostas novas recebidas nos cinco formulários.</p></div>
           <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder='Buscar nome, WhatsApp, e-mail ou evento' /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Todos os eventos</option>{data.events.map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>Todas as listas</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}>{form.title}</option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>Todos os consentimentos</option><option value='sim'>Aceitou novidades</option><option value='nao'>Não aceitou</option></select></div>
           <div className='verdant-table-wrap'><table className='verdant-table'><thead><tr><th>Nome</th><th>WhatsApp</th><th>E-mail</th><th>Evento</th><th>Formulário</th><th>Opção / convidados</th><th>Novidades</th><th>Recebido</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.whatsapp}</td><td>{row.email}</td><td>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td>{formTitle(row.formKey)}</td><td>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} convidados: ${row.guestNames.join(', ')}` : row.optionName || row.profileType || '—'}</td><td>{row.consent ? 'Sim' : 'Não'}</td><td>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody></table></div>
           {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{data.registrations.length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
@@ -419,6 +424,112 @@ function RegistrationsPage({ data }: { data: VerdantState }) {
       </Card>
     </>
   )
+}
+
+type StoredCustomer = ImportedCustomer & { id: string; cpfValid: boolean; sourceSystem: string; importedAt: string; updatedAt: string }
+
+function CustomerImportPanel() {
+  const [customers, setCustomers] = useState<StoredCustomer[]>([])
+  const [preview, setPreview] = useState<ImportedCustomer[] | null>(null)
+  const [fileName, setFileName] = useState('')
+  const [skipped, setSkipped] = useState(0)
+  const [duplicateRows, setDuplicateRows] = useState(0)
+  const [possibleDuplicateRows, setPossibleDuplicateRows] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [total, setTotal] = useState(0)
+  const [offset, setOffset] = useState(0)
+
+  const loadCustomers = useCallback(async (nextOffset = 0, search = '') => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({ q: search, offset: String(nextOffset), limit: '50' })
+      const response = await fetch(`/api/customers?${params}`, { credentials: 'same-origin', cache: 'no-store' })
+      if (!response.ok) throw new Error(response.status === 401 ? 'Entre novamente para consultar a base.' : 'Não foi possível carregar a base de clientes.')
+      const result = await response.json() as { total: number; customers: StoredCustomer[] }
+      setCustomers(result.customers)
+      setTotal(result.total)
+      setOffset(nextOffset)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Falha ao consultar a base.')
+    } finally { setLoading(false) }
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadCustomers(0, query) }, 300)
+    return () => window.clearTimeout(timer)
+  }, [loadCustomers, query])
+
+  async function selectFile(file?: File) {
+    if (!file) return
+    setError(''); setNotice(''); setPreview(null); setFileName(file.name); setProgress(0)
+    setLoading(true)
+    try {
+      const result = await readCustomerImport(file)
+      setPreview(result.customers)
+      setSkipped(result.skipped)
+      setDuplicateRows(result.duplicateRows)
+      setPossibleDuplicateRows(result.possibleDuplicateRows)
+      if (!result.customers.length) throw new Error('O arquivo não contém registros com nome e identificador de origem.')
+    } catch (cause) {
+      setFileName('')
+      setError(cause instanceof Error ? cause.message : 'Não foi possível ler o arquivo.')
+    } finally { setLoading(false) }
+  }
+
+  async function importFile() {
+    if (!preview?.length) return
+    setImporting(true); setError(''); setNotice(''); setProgress(0)
+    const batchSize = 400
+    let created = 0
+    let updated = 0
+    let completedPercent = 0
+    try {
+      for (let start = 0; start < preview.length; start += batchSize) {
+        const response = await fetch('/api/customers/import', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sourceSystem: 'export-verdant', customers: preview.slice(start, start + batchSize) }),
+        })
+        const result = await response.json() as { created?: number; updated?: number; error?: string }
+        if (!response.ok) throw new Error(result.error || 'A importação foi interrompida.')
+        created += result.created ?? 0
+        updated += result.updated ?? 0
+        completedPercent = Math.min(100, Math.round((Math.min(start + batchSize, preview.length) / preview.length) * 100))
+        setProgress(completedPercent)
+      }
+      setNotice(`Importação concluída: ${created.toLocaleString('pt-BR')} clientes novos e ${updated.toLocaleString('pt-BR')} registros atualizados/mesclados.`)
+      setPreview(null); setFileName(''); setProgress(100)
+      await loadCustomers(0, '')
+    } catch (cause) {
+      setError(`${cause instanceof Error ? cause.message : 'Erro na importação'} Progresso parcial: ${completedPercent}%. Você pode selecionar o mesmo arquivo novamente; os identificadores estáveis evitam duplicar os registros já importados.`)
+    } finally { setImporting(false) }
+  }
+
+  const flagged = preview?.filter((customer) => customer.qualityFlags.length).length ?? 0
+  return <Card className='mb-5'>
+    <CardHeader><div className='flex items-start justify-between gap-3'><div><CardTitle>Base histórica de clientes</CardTitle><CardDescription>Importe o Excel ou CSV de origem. O sistema seleciona os campos úteis para identificação e conferência, sem levar as colunas operacionais que não serão usadas.</CardDescription></div><div className='verdant-export-icon'><FileSpreadsheet size={18} /></div></div></CardHeader>
+    <CardContent className='space-y-4'>
+      <div className='rounded-lg border bg-muted/30 p-3 text-sm'><b>Campos importados:</b> identificador de origem, nome, CPF, WhatsApp, e-mail, aniversário, presenças, primeira entrada, última visita, saldo, consumo, ID do evento e data da primeira interação. <span className='text-muted-foreground'>Gênero, aplicativo ativo e primeira utilização ficam de fora. Consentimento de marketing não existe no arquivo e não será presumido.</span></div>
+      <div className='flex flex-wrap items-center gap-3'><label className='verdant-search-field max-w-full cursor-pointer'><Upload size={16} /><span>Selecionar arquivo .xlsx ou .csv</span><input className='sr-only' type='file' accept='.xlsx,.csv' disabled={loading || importing} onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} /></label><span className='text-sm text-muted-foreground'>{fileName || 'A importação mostra uma prévia antes de gravar.'}</span>{loading && <span className='text-sm'>Lendo arquivo…</span>}</div>
+      {preview && <div className='space-y-3 rounded-lg border p-4'>
+        <div><b>Prévia antes de importar</b><p className='text-sm text-muted-foreground'>{preview.length.toLocaleString('pt-BR')} linhas prontas · {flagged.toLocaleString('pt-BR')} com campos para revisão · {skipped.toLocaleString('pt-BR')} sem identificador/nome ignoradas · {duplicateRows.toLocaleString('pt-BR')} repetidas por identificador ou CPF válido serão atualizadas, sem criar nova ficha · {possibleDuplicateRows.toLocaleString('pt-BR')} possíveis duplicidades por contato ficam marcadas para conferência.</p><p className='mt-1 text-sm text-muted-foreground'>Correspondência automática somente por identificador de origem ou CPF válido. Nome, e-mail e telefone repetidos não são unificados automaticamente.</p></div>
+        {flagged > 0 && <div className='flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100'><AlertTriangle size={17} className='mt-0.5 shrink-0' /><span>Registros com CPF, data, e-mail ou telefone fora do padrão serão importados marcados para revisão; não serão apagados silenciosamente nem usados como chave para mesclar.</span></div>}
+        <div className='max-h-52 overflow-auto'><table className='verdant-table'><thead><tr><th>Nome</th><th>CPF</th><th>WhatsApp</th><th>Última visita</th><th>Revisão</th></tr></thead><tbody>{preview.slice(0, 8).map((customer) => <tr key={customer.sourceId}><td>{customer.name}</td><td>{customer.cpf || '—'}</td><td>{customer.phone || '—'}</td><td>{customer.lastVisitAt || '—'}</td><td>{customer.qualityFlags.join(', ') || 'OK'}</td></tr>)}</tbody></table></div>
+        {preview.length > 8 && <small className='text-muted-foreground'>Exibindo 8 exemplos; os demais também serão processados.</small>}
+        {importing && <div className='space-y-1'><div className='h-2 overflow-hidden rounded bg-muted'><div className='h-full bg-emerald-500 transition-all' style={{ width: `${progress}%` }} /></div><small>{progress}% importado</small></div>}
+        <Button className='verdant-report-primary' onClick={() => void importFile()} disabled={importing || !preview.length}><Upload size={15} />{importing ? 'Importando…' : `Importar ${preview.length.toLocaleString('pt-BR')} registros`}</Button>
+      </div>}
+      {notice && <p role='status' className='rounded-md bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100'>{notice}</p>}
+      {error && <p role='alert' className='rounded-md bg-destructive/10 p-3 text-sm text-destructive'>{error}</p>}
+      <div className='flex flex-wrap items-center justify-between gap-3 border-t pt-4'><div><b>{total.toLocaleString('pt-BR')}</b> clientes históricos na base<p className='text-xs text-muted-foreground'>Registros importados ficam separados das inscrições recentes, mas disponíveis nesta aba para busca e conferência.</p></div><label className='verdant-search-field max-w-full'><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder='Buscar na base por nome, CPF ou telefone' /></label></div>
+      <div className='verdant-table-wrap'><table className='verdant-table'><thead><tr><th>Nome</th><th>CPF</th><th>WhatsApp</th><th>E-mail</th><th>Presenças</th><th>Última visita</th><th>Saldo / consumo</th><th>Origem</th></tr></thead><tbody>{customers.map((customer) => <tr key={customer.id}><td>{customer.name}{customer.qualityFlags?.length > 0 && <small>{customer.qualityFlags.join(' · ')}</small>}</td><td>{customer.cpf || '—'}{customer.cpf && !customer.cpfValid && <small>Revisar</small>}</td><td>{customer.phone || '—'}</td><td>{customer.email || '—'}</td><td>{customer.presenceCount}</td><td>{customer.lastVisitAt || '—'}</td><td>{money(customer.availableBalance)} / {money(customer.consumption)}</td><td>{customer.sourceSystem}</td></tr>)}</tbody></table></div>
+      <div className='flex items-center justify-between text-sm text-muted-foreground'><span>{loading ? 'Carregando…' : `${customers.length ? offset + 1 : 0}–${Math.min(offset + customers.length, total)} de ${total}`}</span><div className='flex gap-2'><Button variant='outline' size='sm' disabled={loading || offset === 0} onClick={() => void loadCustomers(Math.max(0, offset - 50))}>Anterior</Button><Button variant='outline' size='sm' disabled={loading || offset + 50 >= total} onClick={() => void loadCustomers(offset + 50)}>Próxima</Button></div></div>
+    </CardContent>
+  </Card>
 }
 
 function PeoplePage({ kind, data, update }: { kind: Person['kind']; data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => void }) {
