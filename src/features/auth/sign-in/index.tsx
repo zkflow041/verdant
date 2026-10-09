@@ -16,13 +16,12 @@ export function SignIn() {
 
   return (
     <AuthLayout variant='login'>
-      <Card className='verdant-login-card max-w-sm gap-3 rounded-2xl'>
+      <Card className='verdant-login-card max-w-md gap-3 rounded-2xl'>
         <CardHeader>
           <CardTitle className='text-lg tracking-tight'>Entrar</CardTitle>
           <CardDescription>
-            Entre com seu acesso individual da equipe Verdant.
-            <br />
-            Acesso gerenciado por @scope.deal.
+            <span className='block'>Entre com seu acesso individual da equipe Verdant.</span>
+            <span className='mt-1 block'>Acesso gerenciado por @scope.deal.</span>
           </CardDescription>
         </CardHeader>
         <CardContent>
