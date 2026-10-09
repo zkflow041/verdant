@@ -13,6 +13,17 @@ export type ImportedCustomer = {
   sourceEventId: string
   firstInteractionAt: string
   qualityFlags: string[]
+  sourceSystems?: string
+  sourceIdentifiers?: string
+  nameVariants?: string
+  emailAlternates?: string
+  phoneAlternates?: string
+  gender?: string
+  appActive?: string
+  firstUse?: string
+  registrationLists?: string
+  registrationCount?: number
+  matchBasis?: string
 }
 
 const normHeader = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -166,9 +177,36 @@ async function parseXlsx(file: File) {
   return rows
 }
 
-const fieldIndex = (headers: string[], name: string) => headers.findIndex((value) => normHeader(value) === name)
-const field = (row: string[], headers: string[], name: string) => {
-  const index = fieldIndex(headers, name)
+const columnAliases: Record<string, string[]> = {
+  identificador: ['identificador', 'customerkey', 'customerid', 'idcliente', 'id'],
+  nome: ['nome', 'name', 'fullname', 'nomecompleto'],
+  cpf: ['cpf', 'documento'],
+  email: ['email', 'e-mail'],
+  telefone: ['telefone', 'phone', 'whatsapp', 'celular'],
+  aniversario: ['aniversario', 'birthday', 'nascimento', 'datadenascimento'],
+  presencas: ['presencas', 'presencecount', 'visitas', 'visitcount'],
+  primeiraentradanolocal: ['primeiraentradanolocal', 'firstentryat', 'firstentry', 'primeiraentrada'],
+  ultimavisita: ['ultimavisita', 'lastvisitat', 'lastvisit'],
+  saldodisponivel: ['saldodisponivel', 'availablebalance', 'saldo'],
+  consumo: ['consumo', 'consumption'],
+  idevento: ['idevento', 'sourceeventid', 'eventid'],
+  primeirainteracao: ['primeirainteracao', 'firstinteractionat', 'firstinteraction'],
+  qualityflags: ['qualityflags', 'sinalizadores', 'observacoes'],
+  sourcesystems: ['sourcesystems'],
+  sourceidentifiers: ['sourceidentifiers'],
+  namevariants: ['namevariants'],
+  emailalternates: ['emailalternates'],
+  phonealternates: ['phonealternates'],
+  gender: ['gender', 'genero'],
+  appactive: ['appactive'],
+  firstuse: ['firstuse'],
+  registrationlists: ['registrationlists', 'listasdeinscricao'],
+  registrationcount: ['registrationcount'],
+  matchbasis: ['matchbasis'],
+}
+const fieldAny = (row: string[], headers: string[], name: string) => {
+  const aliases = columnAliases[name] ?? [name]
+  const index = headers.findIndex((value) => aliases.includes(normHeader(value)))
   return index < 0 ? '' : String(row[index] ?? '').trim()
 }
 
@@ -179,24 +217,23 @@ export async function readCustomerImport(file: File) {
       ? await parseXlsx(file)
       : (() => { throw new Error('Selecione um arquivo .xlsx ou .csv.') })()
   const headers = (rows.shift() ?? []).map((value) => String(value).replace(/^\uFEFF/, '').trim())
-  const required = ['identificador', 'nome']
-  const missing = required.filter((name) => fieldIndex(headers, name) < 0)
-  if (missing.length) throw new Error(`Colunas obrigatórias ausentes: ${missing.join(', ')}.`)
+  const missing = ['identificador', 'nome'].filter((name) => !headers.some((header) => (columnAliases[name] ?? [name]).includes(normHeader(header))))
+  if (missing.length) throw new Error(`Colunas obrigatórias ausentes: ${missing.map((name) => name === 'identificador' ? 'identificador/customer_key' : 'nome/name').join(', ')}.`)
   const customers: ImportedCustomer[] = []
   let skipped = 0
   for (const row of rows) {
     if (!row.some((cell) => String(cell ?? '').trim())) continue
-    const sourceId = field(row, headers, 'identificador')
-    const name = field(row, headers, 'nome')
+    const sourceId = fieldAny(row, headers, 'identificador')
+    const name = fieldAny(row, headers, 'nome')
     if (!sourceId || !name) { skipped++; continue }
-    const cpf = field(row, headers, 'cpf')
-    const email = field(row, headers, 'email').toLowerCase()
-    const phone = field(row, headers, 'telefone')
-    const birthdayRaw = field(row, headers, 'aniversario')
+    const cpf = fieldAny(row, headers, 'cpf')
+    const email = fieldAny(row, headers, 'email').toLowerCase()
+    const phone = fieldAny(row, headers, 'telefone')
+    const birthdayRaw = fieldAny(row, headers, 'aniversario')
     const birthday = excelDate(birthdayRaw)
     const digitsOnly = digits(phone)
     const phoneLengthValid = [10, 11].includes(digitsOnly.length) || (digitsOnly.startsWith('55') && [12, 13].includes(digitsOnly.length))
-    const qualityFlags: string[] = []
+    const qualityFlags: string[] = fieldAny(row, headers, 'qualityflags').split(/[;|]/).map((flag) => flag.trim()).filter(Boolean)
     if (cpf && !isValidCpf(cpf)) qualityFlags.push('CPF para revisão')
     if (birthdayRaw && !birthday) qualityFlags.push('Aniversário para revisão')
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) qualityFlags.push('E-mail para revisão')
@@ -204,14 +241,25 @@ export async function readCustomerImport(file: File) {
     customers.push({
       sourceId, name, cpf, email, phone,
       birthday,
-      presenceCount: Math.max(0, Math.trunc(numberValue(field(row, headers, 'presencas')))),
-      firstEntryAt: excelDate(field(row, headers, 'primeiraentradanolocal')),
-      lastVisitAt: excelDate(field(row, headers, 'ultimavisita')),
-      availableBalance: Math.max(0, numberValue(field(row, headers, 'saldodisponivel'))),
-      consumption: Math.max(0, numberValue(field(row, headers, 'consumo'))),
-      sourceEventId: field(row, headers, 'idevento'),
-      firstInteractionAt: excelDate(field(row, headers, 'primeirainteracao')),
+      presenceCount: Math.max(0, Math.trunc(numberValue(fieldAny(row, headers, 'presencas')))),
+      firstEntryAt: excelDate(fieldAny(row, headers, 'primeiraentradanolocal')),
+      lastVisitAt: excelDate(fieldAny(row, headers, 'ultimavisita')),
+      availableBalance: Math.max(0, numberValue(fieldAny(row, headers, 'saldodisponivel'))),
+      consumption: Math.max(0, numberValue(fieldAny(row, headers, 'consumo'))),
+      sourceEventId: fieldAny(row, headers, 'idevento'),
+      firstInteractionAt: excelDate(fieldAny(row, headers, 'primeirainteracao')),
       qualityFlags,
+      sourceSystems: fieldAny(row, headers, 'sourcesystems'),
+      sourceIdentifiers: fieldAny(row, headers, 'sourceidentifiers'),
+      nameVariants: fieldAny(row, headers, 'namevariants'),
+      emailAlternates: fieldAny(row, headers, 'emailalternates'),
+      phoneAlternates: fieldAny(row, headers, 'phonealternates'),
+      gender: fieldAny(row, headers, 'gender'),
+      appActive: fieldAny(row, headers, 'appactive'),
+      firstUse: fieldAny(row, headers, 'firstuse'),
+      registrationLists: fieldAny(row, headers, 'registrationlists'),
+      registrationCount: Math.max(0, Math.trunc(numberValue(fieldAny(row, headers, 'registrationcount')))),
+      matchBasis: fieldAny(row, headers, 'matchbasis'),
     })
   }
   const sourceIds = new Set<string>()

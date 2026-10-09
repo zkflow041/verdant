@@ -5,6 +5,7 @@ import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import mysql from 'mysql2/promise'
 import { migrateVerdantState } from './lib/verdant-state-migration.mjs'
 import { PUBLIC_FORM_META, personalizeFormShareHtml } from './lib/public-form-meta.mjs'
 
@@ -34,28 +35,246 @@ const mime = {
 let currentState
 let writeQueue = Promise.resolve()
 let teamUserMutationQueue = Promise.resolve()
+let mysqlPool = null
 
-async function readJsonFile(filePath, fallback) {
+function jsonStoreKey(filePath) {
+  const resolved = path.resolve(filePath)
+  if (resolved === path.resolve(dataPath)) return 'verdant_state'
+  if (resolved === path.resolve(tasksPath)) return 'tasks'
+  if (resolved === path.resolve(preferencesPath)) return 'preferences'
+  if (resolved === path.resolve(teamUsersPath)) return 'team_users'
+  if (resolved === path.resolve(customersPath)) return 'customers_legacy'
+  return ''
+}
+
+async function readJsonFileFromDisk(filePath, fallback) {
   try { return JSON.parse(await readFile(filePath, 'utf8')) }
   catch { return fallback }
 }
 
+async function readJsonFile(filePath, fallback) {
+  const storeKey = jsonStoreKey(filePath)
+  if (mysqlPool && storeKey && storeKey !== 'customers_legacy') {
+    const [rows] = await mysqlPool.execute('SELECT payload FROM verdant_app_data WHERE store_key = ?', [storeKey])
+    return rows.length ? JSON.parse(rows[0].payload) : fallback
+  }
+  if (mysqlPool && storeKey === 'customers_legacy') {
+    const [rows] = await mysqlPool.query('SELECT payload FROM verdant_customers ORDER BY updated_at DESC')
+    return rows.map((row) => JSON.parse(row.payload))
+  }
+  return readJsonFileFromDisk(filePath, fallback)
+}
+
 function writeJsonFile(filePath, value) {
-  const json = JSON.stringify(value, null, 2)
+  const storeKey = jsonStoreKey(filePath)
+  const json = JSON.stringify(value)
   writeQueue = writeQueue.then(async () => {
+    if (mysqlPool && storeKey && storeKey !== 'customers_legacy') {
+      await mysqlPool.execute(
+        'INSERT INTO verdant_app_data (store_key, payload) VALUES (?, ?) ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = CURRENT_TIMESTAMP',
+        [storeKey, json],
+      )
+      return
+    }
+    if (mysqlPool && storeKey === 'customers_legacy') {
+      const items = Array.isArray(value) ? value : []
+      const connection = await mysqlPool.getConnection()
+      try {
+        await connection.beginTransaction()
+        for (const item of items) await saveCustomerRecord(connection, item)
+        await connection.commit()
+      } catch (error) {
+        await connection.rollback()
+        throw error
+      } finally { connection.release() }
+      return
+    }
     await mkdir(path.dirname(filePath), { recursive: true })
     const temporary = `${filePath}.${process.pid}.tmp`
-    await writeFile(temporary, json, 'utf8')
+    await writeFile(temporary, JSON.stringify(value, null, 2), 'utf8')
     await rename(temporary, filePath)
   })
   return writeQueue
 }
 
+async function initializeMySql() {
+  const supplied = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].some((key) => process.env[key])
+  if (!supplied) return
+  const missing = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].filter((key) => !process.env[key])
+  if (missing.length) throw new Error(`Variáveis MySQL ausentes: ${missing.join(', ')}`)
+  const portValue = Number(process.env.DB_PORT || 3306)
+  if (!Number.isInteger(portValue) || portValue < 1 || portValue > 65535) throw new Error('DB_PORT inválida.')
+  mysqlPool = mysql.createPool({
+    host: process.env.DB_HOST,
+    port: portValue,
+    database: process.env.DB_NAME,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    waitForConnections: true,
+    connectionLimit: Math.max(2, Math.min(20, Number(process.env.DB_CONNECTION_LIMIT) || 10)),
+    queueLimit: 0,
+    charset: 'utf8mb4',
+    decimalNumbers: true,
+  })
+  await mysqlPool.query(`
+    CREATE TABLE IF NOT EXISTS verdant_app_data (
+      store_key VARCHAR(64) NOT NULL PRIMARY KEY,
+      payload LONGTEXT NOT NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+  await mysqlPool.query(`
+    CREATE TABLE IF NOT EXISTS verdant_customers (
+      id VARCHAR(80) NOT NULL PRIMARY KEY,
+      cpf_key CHAR(11) NULL UNIQUE,
+      email_key VARCHAR(254) NULL,
+      phone_key VARCHAR(15) NULL,
+      name VARCHAR(160) NOT NULL,
+      phone VARCHAR(50) NOT NULL DEFAULT '',
+      email VARCHAR(254) NOT NULL DEFAULT '',
+      source_event_id VARCHAR(128) NOT NULL DEFAULT '',
+      payload LONGTEXT NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_verdant_customer_name (name),
+      INDEX idx_verdant_customer_email (email_key),
+      INDEX idx_verdant_customer_phone (phone_key),
+      INDEX idx_verdant_customer_event (source_event_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+  await mysqlPool.query(`
+    CREATE TABLE IF NOT EXISTS verdant_customer_sources (
+      source_system VARCHAR(80) NOT NULL,
+      source_id VARCHAR(128) NOT NULL,
+      customer_id VARCHAR(80) NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (source_system, source_id),
+      INDEX idx_verdant_source_customer (customer_id),
+      CONSTRAINT fk_verdant_source_customer FOREIGN KEY (customer_id) REFERENCES verdant_customers(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+
+  const stores = [
+    ['verdant_state', dataPath, JSON.parse(await readFile(seedPath, 'utf8'))],
+    ['tasks', tasksPath, []],
+    ['preferences', preferencesPath, {}],
+    ['team_users', teamUsersPath, []],
+  ]
+  for (const [key, filePath, fallback] of stores) {
+    const [existing] = await mysqlPool.execute('SELECT store_key FROM verdant_app_data WHERE store_key = ?', [key])
+    if (!existing.length) {
+      const value = await readJsonFileFromDisk(filePath, fallback)
+      await mysqlPool.execute('INSERT IGNORE INTO verdant_app_data (store_key, payload) VALUES (?, ?)', [key, JSON.stringify(value)])
+    }
+  }
+  const [[{ total }]] = await mysqlPool.query('SELECT COUNT(*) AS total FROM verdant_customers')
+  if (!Number(total)) {
+    const legacyCustomers = await readJsonFileFromDisk(customersPath, [])
+    if (Array.isArray(legacyCustomers)) {
+      const connection = await mysqlPool.getConnection()
+      try {
+        await connection.beginTransaction()
+        for (const [index, item] of legacyCustomers.entries()) {
+          const customer = { ...item, id: String(item.id || `legacy-${index + 1}`), sourceSystem: item.sourceSystem || 'legacy-json', sourceId: String(item.sourceId || item.id || index + 1) }
+          await saveCustomerRecord(connection, customer)
+        }
+        await connection.commit()
+      } catch (error) {
+        await connection.rollback()
+        throw error
+      } finally { connection.release() }
+    }
+  }
+  await mysqlPool.query('SELECT 1')
+}
+
+async function saveCustomerRecord(connection, customer) {
+  const sourceSystem = String(customer.sourceSystem || 'legacy-json').slice(0, 80)
+  const sourceId = String(customer.sourceId || customer.id || '').slice(0, 128)
+  const cpfKey = customer.cpfValid && customer.cpfKey ? String(customer.cpfKey).slice(0, 11) : null
+  let persisted = customer
+  const [bySource] = await connection.execute(
+    `SELECT c.id, c.payload FROM verdant_customer_sources s JOIN verdant_customers c ON c.id = s.customer_id
+     WHERE s.source_system = ? AND s.source_id = ? LIMIT 1`,
+    [sourceSystem, sourceId],
+  )
+  const [byCpf] = !bySource.length && cpfKey
+    ? await connection.execute('SELECT id, payload FROM verdant_customers WHERE cpf_key = ? LIMIT 1', [cpfKey])
+    : [[]]
+  const existingRows = bySource.length ? bySource : byCpf
+  if (existingRows.length) {
+    persisted = mergeCustomer(JSON.parse(existingRows[0].payload), customer)
+    persisted.id = existingRows[0].id
+  }
+  const id = String(persisted.id || `customer-${randomBytes(12).toString('hex')}`).slice(0, 80)
+  await connection.execute(
+    `INSERT INTO verdant_customers (id, cpf_key, email_key, phone_key, name, phone, email, source_event_id, payload)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE email_key = VALUES(email_key), phone_key = VALUES(phone_key), name = VALUES(name),
+       phone = VALUES(phone), email = VALUES(email), source_event_id = VALUES(source_event_id), payload = VALUES(payload), updated_at = CURRENT_TIMESTAMP`,
+    [id, persisted.cpfValid && persisted.cpfKey ? String(persisted.cpfKey).slice(0, 11) : null, persisted.emailKey || null, persisted.phoneKey || null, String(persisted.name || '').slice(0, 160), String(persisted.phone || '').slice(0, 50), String(persisted.email || '').slice(0, 254), String(persisted.sourceEventId || '').slice(0, 128), JSON.stringify(persisted)],
+  )
+  if (sourceId) await connection.execute(
+    'INSERT INTO verdant_customer_sources (source_system, source_id, customer_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE customer_id = VALUES(customer_id)',
+    [sourceSystem, sourceId, id],
+  )
+}
+
+async function importCustomersToMySql(sourceSystem, rows) {
+  const connection = await mysqlPool.getConnection()
+  let created = 0
+  let updated = 0
+  try {
+    await connection.beginTransaction()
+    for (const raw of rows) {
+      const incoming = normalizeImportedCustomer(raw, sourceSystem)
+      const [bySource] = await connection.execute(
+        `SELECT c.id, c.payload FROM verdant_customer_sources s JOIN verdant_customers c ON c.id = s.customer_id
+         WHERE s.source_system = ? AND s.source_id = ? FOR UPDATE`,
+        [incoming.sourceSystem, incoming.sourceId],
+      )
+      let existing = bySource[0]
+      if (!existing && incoming.cpfKey) {
+        const [byCpf] = await connection.execute('SELECT id, payload FROM verdant_customers WHERE cpf_key = ? FOR UPDATE', [incoming.cpfKey])
+        existing = byCpf[0]
+      }
+      if (existing) {
+        const merged = mergeCustomer(JSON.parse(existing.payload), incoming)
+        merged.id = existing.id
+        await saveCustomerRecord(connection, merged)
+        updated++
+      } else {
+        const customer = { ...incoming, id: `customer-${randomBytes(12).toString('hex')}`, sourceRefs: [{ system: incoming.sourceSystem, id: incoming.sourceId }] }
+        await saveCustomerRecord(connection, customer)
+        created++
+      }
+    }
+    await connection.commit()
+  } catch (error) {
+    await connection.rollback()
+    throw error
+  } finally { connection.release() }
+  const [[{ total }]] = await mysqlPool.query('SELECT COUNT(*) AS total FROM verdant_customers')
+  return { created, updated, total: Number(total) }
+}
+
+async function queryCustomers(query, offset, limit) {
+  if (!mysqlPool) {
+    const records = await readJsonFile(customersPath, [])
+    const filtered = query ? records.filter((customer) => `${customer.name} ${customer.cpf} ${customer.phone} ${customer.email} ${customer.sourceEventId}`.toLowerCase().includes(query.toLowerCase())) : records
+    return { total: filtered.length, customers: filtered.slice(offset, offset + limit) }
+  }
+  const where = query ? 'WHERE CONCAT_WS(\' \', name, cpf_key, phone, email, source_event_id) LIKE ?' : ''
+  const values = query ? [`%${query}%`] : []
+  const [[{ total }]] = await mysqlPool.execute(`SELECT COUNT(*) AS total FROM verdant_customers ${where}`, values)
+  const [rows] = await mysqlPool.execute(`SELECT payload FROM verdant_customers ${where} ORDER BY updated_at DESC LIMIT ? OFFSET ?`, [...values, limit, offset])
+  return { total: Number(total), customers: rows.map((row) => JSON.parse(row.payload)) }
+}
+
 async function readState() {
   if (currentState) return currentState
-  try {
-    currentState = JSON.parse(await readFile(dataPath, 'utf8'))
-  } catch {
+  currentState = await readJsonFile(dataPath, null)
+  if (!currentState) {
     currentState = JSON.parse(await readFile(seedPath, 'utf8'))
     await saveState(currentState)
   }
@@ -70,14 +289,7 @@ async function readState() {
 
 function saveState(state) {
   currentState = state
-  const json = JSON.stringify(state, null, 2)
-  writeQueue = writeQueue.then(async () => {
-    await mkdir(path.dirname(dataPath), { recursive: true })
-    const temporary = `${dataPath}.${process.pid}.tmp`
-    await writeFile(temporary, json, 'utf8')
-    await rename(temporary, dataPath)
-  })
-  return writeQueue
+  return writeJsonFile(dataPath, state)
 }
 
 function sendJson(response, status, value) {
@@ -124,6 +336,17 @@ function normalizeImportedCustomer(value, sourceSystem) {
     consumption: Math.max(0, Math.min(1_000_000_000, Number(value.consumption) || 0)),
     sourceEventId: String(value.sourceEventId ?? '').slice(0, 128),
     firstInteractionAt: String(value.firstInteractionAt ?? '').slice(0, 32),
+    sourceSystems: String(value.sourceSystems ?? '').slice(0, 254),
+    sourceIdentifiers: String(value.sourceIdentifiers ?? '').slice(0, 2000),
+    nameVariants: String(value.nameVariants ?? '').slice(0, 1000),
+    emailAlternates: String(value.emailAlternates ?? '').slice(0, 1000),
+    phoneAlternates: String(value.phoneAlternates ?? '').slice(0, 1000),
+    gender: String(value.gender ?? '').slice(0, 40),
+    appActive: String(value.appActive ?? '').slice(0, 40),
+    firstUse: String(value.firstUse ?? '').slice(0, 40),
+    registrationLists: String(value.registrationLists ?? '').slice(0, 2000),
+    registrationCount: Math.max(0, Math.min(1000000, Math.trunc(Number(value.registrationCount) || 0))),
+    matchBasis: String(value.matchBasis ?? '').slice(0, 80),
     qualityFlags: flags,
     importedAt: String(value.importedAt ?? new Date().toISOString()),
     updatedAt: new Date().toISOString(),
@@ -132,12 +355,13 @@ function normalizeImportedCustomer(value, sourceSystem) {
 
 function mergeCustomer(existing, incoming) {
   const merged = { ...existing }
-  for (const key of ['name', 'cpf', 'email', 'phone', 'birthday', 'firstEntryAt', 'lastVisitAt', 'sourceEventId', 'firstInteractionAt']) {
+  for (const key of ['name', 'cpf', 'email', 'phone', 'birthday', 'firstEntryAt', 'lastVisitAt', 'sourceEventId', 'firstInteractionAt', 'sourceSystems', 'sourceIdentifiers', 'nameVariants', 'emailAlternates', 'phoneAlternates', 'gender', 'appActive', 'firstUse', 'registrationLists', 'matchBasis']) {
     if (incoming[key]) merged[key] = incoming[key]
   }
   for (const key of ['presenceCount', 'availableBalance', 'consumption']) {
     if (Number.isFinite(incoming[key])) merged[key] = incoming[key]
   }
+  if (Number.isFinite(incoming.registrationCount)) merged.registrationCount = Math.max(Number(existing.registrationCount) || 0, incoming.registrationCount)
   if (incoming.cpfValid) { merged.cpfValid = true; merged.cpfKey = incoming.cpfKey }
   if (incoming.emailKey) merged.emailKey = incoming.emailKey
   if (incoming.phoneKey) merged.phoneKey = incoming.phoneKey
@@ -150,6 +374,7 @@ function mergeCustomer(existing, incoming) {
 let customerMutationQueue = Promise.resolve()
 function importCustomers(sourceSystem, rows) {
   const operation = customerMutationQueue.then(async () => {
+    if (mysqlPool) return importCustomersToMySql(sourceSystem, rows)
     const current = await readJsonFile(customersPath, [])
     const records = Array.isArray(current) ? current : []
     const bySource = new Map()
@@ -604,16 +829,14 @@ const server = createServer(async (request, response) => {
       return publicData ? sendJson(response, 200, publicData) : sendJson(response, 404, { error: 'Formulário não encontrado.' })
     }
     if (request.method === 'GET' && url.pathname === '/api/health') {
-      return sendJson(response, 200, { ok: true, updatedAt: (await readState()).updatedAt || '' })
+      return sendJson(response, 200, { ok: true, storage: mysqlPool ? 'mysql' : 'json', updatedAt: (await readState()).updatedAt || '' })
     }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
       if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
-      const records = await readJsonFile(customersPath, [])
       const query = String(url.searchParams.get('q') || '').trim().toLowerCase()
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
-      const filtered = query ? records.filter((customer) => `${customer.name} ${customer.cpf} ${customer.phone} ${customer.email} ${customer.sourceEventId}`.toLowerCase().includes(query)) : records
-      return sendJson(response, 200, { total: filtered.length, customers: filtered.slice(offset, offset + limit) })
+      return sendJson(response, 200, await queryCustomers(query, offset, limit))
     }
     if (request.method === 'POST' && url.pathname === '/api/customers/import') {
       if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
@@ -656,6 +879,7 @@ const server = createServer(async (request, response) => {
   }
 })
 
+await initializeMySql()
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Central Verdant disponível na porta ${port}`)
+  console.log(`Central Verdant disponível na porta ${port} (${mysqlPool ? 'MySQL' : 'JSON'})`)
 })
