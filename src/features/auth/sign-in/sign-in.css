@@ -46,14 +46,15 @@
 }
 
 .verdant-login-card {
+  width: min(100%, 28rem);
   overflow: hidden;
   border: 0 !important;
   border-radius: 1.25rem !important;
-  background: rgb(20 22 33 / 58%) !important;
+  background: rgb(20 22 33 / 34%) !important;
   color: #f7f6fb !important;
-  box-shadow: 0 24px 70px rgb(0 0 0 / 28%), inset 0 1px rgb(255 255 255 / 4%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 20%), inset 0 1px rgb(255 255 255 / 5%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
 
 .verdant-login-card [data-slot='card-header'] {
@@ -68,6 +69,10 @@
 .verdant-login-card [data-slot='card-description'] {
   color: rgb(241 239 249 / 68%);
   line-height: 1.55;
+}
+
+.verdant-login-card [data-slot='card-description'] span {
+  text-wrap: pretty;
 }
 
 .verdant-login-card [data-slot='card-content'] {
