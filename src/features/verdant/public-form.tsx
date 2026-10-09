@@ -56,6 +56,13 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   const definition = FORM_DEFS.find((form) => form.key === key)
 
   useEffect(() => {
+    if (!definition) return
+    document.title = definition.title
+    const description = document.querySelector('meta[name="description"]')
+    if (description) description.setAttribute('content', definition.description)
+  }, [definition])
+
+  useEffect(() => {
     let mounted = true
     const load = async () => {
       if (!key) { setReady(true); return }

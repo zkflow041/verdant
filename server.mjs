@@ -5,6 +5,8 @@ import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { migrateVerdantState } from './lib/verdant-state-migration.mjs'
+import { PUBLIC_FORM_META, personalizeFormShareHtml } from './lib/public-form-meta.mjs'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const dist = path.join(root, 'dist')
@@ -54,6 +56,12 @@ async function readState() {
     currentState = JSON.parse(await readFile(dataPath, 'utf8'))
   } catch {
     currentState = JSON.parse(await readFile(seedPath, 'utf8'))
+    await saveState(currentState)
+  }
+  const seed = JSON.parse(await readFile(seedPath, 'utf8'))
+  const migration = migrateVerdantState(currentState, seed)
+  currentState = migration.state
+  if (migration.changed) {
     await saveState(currentState)
   }
   return currentState
@@ -329,6 +337,14 @@ async function serveStatic(request, response, pathname) {
   }
   try {
     const extension = path.extname(target)
+    const formSlug = pathname.match(/^\/lista\/([^/]+)\/?$/)?.[1]?.toLowerCase()
+    const formMeta = formSlug ? PUBLIC_FORM_META[formSlug] : undefined
+    if (extension === '.html' && formMeta && target === path.join(dist, 'index.html')) {
+      const html = personalizeFormShareHtml(await readFile(target, 'utf8'), formSlug)
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })
+      response.end(html)
+      return
+    }
     response.writeHead(200, {
       'Content-Type': mime[extension] || 'application/octet-stream',
       'Cache-Control': extension === '.html' ? 'no-cache' : 'public, max-age=3600',
