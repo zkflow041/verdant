@@ -18,28 +18,31 @@ import {
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
 
-const formSchema = z.object({
-  email: z.email({
-    error: (iss) => (iss.input === '' ? 'Digite seu e-mail.' : undefined),
-  }),
-  password: z
-    .string()
-    .min(1, 'Digite sua senha.')
-    .min(12, 'A senha precisa ter pelo menos 12 caracteres.'),
-})
+const passwordSchema = z
+  .string()
+  .min(1, 'Digite sua senha.')
+  .min(12, 'A senha precisa ter pelo menos 12 caracteres.')
 
 interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
   redirectTo?: string
+  appearance?: 'default' | 'verdant'
 }
 
 export function UserAuthForm({
   className,
   redirectTo,
+  appearance = 'default',
   ...props
 }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const navigate = useNavigate()
   const { auth } = useAuthStore()
+  const formSchema = z.object({
+    email: appearance === 'verdant'
+      ? z.string().trim().min(1, 'Digite seu nome de usuário.').max(80, 'O nome de usuário é muito longo.')
+      : z.email({ error: (iss) => (iss.input === '' ? 'Digite seu e-mail.' : undefined) }),
+    password: passwordSchema,
+  })
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -57,7 +60,9 @@ export function UserAuthForm({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify(data),
+        body: JSON.stringify(appearance === 'verdant'
+          ? { username: data.email, password: data.password }
+          : data),
       })
       const result = await response.json() as { error?: string; user?: { accountNo: string; email: string; role: string[]; exp: number } }
       if (!response.ok || !result.user) throw new Error(result.error || 'Não foi possível entrar.')
@@ -83,9 +88,9 @@ export function UserAuthForm({
           name='email'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>E-mail</FormLabel>
+              <FormLabel>{appearance === 'verdant' ? 'Nome de usuário' : 'E-mail'}</FormLabel>
               <FormControl>
-                <Input placeholder='nome@exemplo.com' {...field} />
+                <Input placeholder={appearance === 'verdant' ? 'seu.usuario' : 'nome@exemplo.com'} autoComplete={appearance === 'verdant' ? 'username' : 'email'} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -96,22 +101,39 @@ export function UserAuthForm({
           name='password'
           render={({ field }) => (
             <FormItem className='relative'>
-              <FormLabel>Senha</FormLabel>
+              {appearance === 'verdant' ? (
+                <div className='verdant-login-password-label'>
+                  <FormLabel>Senha</FormLabel>
+                  <span>Acesso gerenciado por @scope.deal</span>
+                </div>
+              ) : (
+                <>
+                  <FormLabel>Senha</FormLabel>
+                  <span className='absolute inset-e-0 -top-0.5 text-xs text-muted-foreground'>Acesso gerenciado pela equipe</span>
+                </>
+              )}
               <FormControl>
                 <PasswordInput placeholder='********' {...field} />
               </FormControl>
               <FormMessage />
-              <span className='absolute inset-e-0 -top-0.5 text-xs text-muted-foreground'>Acesso gerenciado pela equipe</span>
             </FormItem>
           )}
         />
-        <Button className='mt-2' disabled={isLoading}>
+        <Button className={cn('mt-2', appearance === 'verdant' && 'verdant-login-button')} disabled={isLoading}>
           {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
           Entrar
         </Button>
 
         {form.formState.errors.root?.message && <p role='alert' className='text-sm text-destructive'>{form.formState.errors.root.message}</p>}
-        <p className='text-center text-xs text-muted-foreground'>Precisa de acesso ou redefinir a senha? Fale com a equipe @verdantcwb.</p>
+        {appearance === 'verdant' ? (
+          <p className='verdant-login-support'>
+            Precisa de acesso ou redefinir sua senha?
+            <br />
+            Fale com a <span>@scope.deal</span>.
+          </p>
+        ) : (
+          <p className='text-center text-xs text-muted-foreground'>Precisa de acesso ou redefinir a senha? Fale com a equipe @verdantcwb.</p>
+        )}
       </form>
     </Form>
   )
