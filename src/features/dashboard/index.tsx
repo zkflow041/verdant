@@ -113,8 +113,8 @@ export function Dashboard() {
             </div>
             <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
               <Card className='col-span-1 lg:col-span-4'>
-                <CardHeader><CardTitle>Inscrições por período</CardTitle></CardHeader>
-                <CardContent className='ps-2'><Overview registrations={data.registrations} /></CardContent>
+                <CardHeader><CardTitle>Agenda e inscrições por período</CardTitle><CardDescription>Alterne entre eventos agendados, inscrições totais e inscrições separadas por lista.</CardDescription></CardHeader>
+                <CardContent className='ps-2'><Overview registrations={data.registrations} events={data.events} /></CardContent>
               </Card>
               <Card className='col-span-1 lg:col-span-3'>
                 <CardHeader>
