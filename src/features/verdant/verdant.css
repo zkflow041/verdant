@@ -157,9 +157,13 @@
 .verdant-public:before { width: 440px; height: 250px; top: -115px; left: 14%; background: radial-gradient(ellipse at center,#fff 0 20%,#fff4 45%,transparent 74%); }
 .verdant-public:after { width: 460px; height: 260px; right: -150px; bottom: -90px; background: radial-gradient(ellipse at center,#d49aff33 0 24%,#fff2 48%,transparent 73%); }
 .verdant-public-shell { position: relative; z-index: 1; width: min(760px,100%); margin: 0 auto; }
+.verdant-public-header { position: relative; }
 .verdant-public-brand { display: flex; flex-direction: column; align-items: center; margin-bottom: 22px; }
-.verdant-public-brand img { width: min(230px,55vw); height: 74px; object-fit: contain; opacity: .87; }
+.verdant-public-brand img { width: min(210px,55vw); height: 54px; object-fit: contain; opacity: .87; }
 .verdant-public-brand small { margin-top: 3px; color: #c4c0d0b8; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.verdant-public-theme-toggle { position: absolute; top: 8px; right: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; border: 1px solid rgb(255 255 255 / 17%); border-radius: 999px; padding: 0 12px; color: rgb(247 246 251 / 84%); background: rgb(20 22 33 / 30%); font: inherit; font-size: 11px; cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: background .16s ease, border-color .16s ease; }
+.verdant-public-theme-toggle:hover { border-color: rgb(255 255 255 / 30%); background: rgb(255 255 255 / 9%); }
+.verdant-public-theme-toggle:focus-visible { outline: 2px solid #9d7de8; outline-offset: 3px; }
 .verdant-public-card { border: 0; border-radius: 20px; padding: clamp(20px,4vw,34px); background: rgb(20 22 33 / 40%); color: #f7f6fb; box-shadow: 0 24px 70px rgb(0 0 0 / 22%),inset 0 1px rgb(255 255 255 / 5%); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
 .verdant-pride-rule { height: 3px; margin: -34px -34px 26px; border-radius: 20px 20px 0 0; opacity: .55; background: linear-gradient(90deg,#d76f78 0 16.6%,#e3a45f 16.6% 33.2%,#dfcf68 33.2% 49.8%,#68a875 49.8% 66.4%,#6296bc 66.4% 83%,#9979a9 83% 100%); }
 .verdant-public-card h1 { margin: 0 0 9px; font-size: clamp(23px,4vw,31px); letter-spacing: -.03em; }
@@ -193,15 +197,10 @@
 .verdant-public-complete h2 { margin: 0; font-size: 24px; }
 .verdant-public-complete p { margin: 0; color: #617472; line-height: 1.55; font-size: 13px; }
 .verdant-public .verdant-public-complete p { color: rgb(235 239 246 / 76%); }
-
-
-.verdant-public-header { position: relative; }
-.verdant-public-theme-toggle { position: absolute; top: 8px; right: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; border: 1px solid rgb(255 255 255 / 17%); border-radius: 999px; padding: 0 12px; color: rgb(247 246 251 / 84%); background: rgb(20 22 33 / 30%); font: inherit; font-size: 11px; cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: background .16s ease, border-color .16s ease; }
-.verdant-public-theme-toggle:hover { border-color: rgb(255 255 255 / 30%); background: rgb(255 255 255 / 9%); }
-.verdant-public-theme-toggle:focus-visible { outline: 2px solid #9d7de8; outline-offset: 3px; }
 .verdant-public .verdant-public-primary,.verdant-public .verdant-public-primary:hover:not(:disabled) { border: 0; color: #fff; background: linear-gradient(105deg,#299bd7 0%,#7657cf 43%,#c94e9f 100%); box-shadow: 0 7px 22px rgb(155 79 197 / 22%); }
 .verdant-public .verdant-public-primary:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 9px 26px rgb(155 79 197 / 30%); }
 .verdant-public .verdant-public-primary:disabled { opacity: .55; }
+
 .verdant-public-light { background: radial-gradient(ellipse at 14% 18%,rgb(68 151 232 / 15%),transparent 35%),radial-gradient(ellipse at 84% 24%,rgb(206 91 188 / 13%),transparent 34%),radial-gradient(ellipse at 50% 100%,rgb(130 95 216 / 11%),transparent 44%),#edf0f8; color: #242333; }
 .verdant-public-light:before { background: radial-gradient(ellipse at center,#fff 0 22%,#fff9 48%,transparent 76%); }
 .verdant-public-light:after { background: radial-gradient(ellipse at center,#d49aff44 0 24%,#fff6 48%,transparent 73%); }
@@ -245,6 +244,10 @@
   .verdant-event-row-name { min-width: calc(100% - 70px); }
   .verdant-event-meta { margin-left: 54px; }
   .verdant-form-group-head { flex-direction: column; }
+  .verdant-form-link-title { align-items: flex-start; }
+  .verdant-form-link-title img { width: 48px; height: 48px; flex-basis: 48px; }
+  .verdant-public-form-title { gap: 10px; }
+  .verdant-public-form-title img { width: 58px; height: 58px; flex-basis: 58px; }
   .verdant-form-group-actions { justify-content: flex-start; }
   .verdant-config-fields,.verdant-table-filters,.verdant-export-grid,.verdant-settings-grid,.verdant-new-person { grid-template-columns: 1fr; }
   .verdant-config-fields .wide { grid-column: auto; }
@@ -282,11 +285,4 @@
   .verdant-print-content table { width: 100%; border-collapse: collapse; font-size: 8pt; }
   .verdant-print-content th,.verdant-print-content td { padding: 2mm 1.5mm; border-bottom: 1px solid #aaa; text-align: left; vertical-align: top; }
   .verdant-print-content th { border-bottom: 1.5px solid #333; }
-}
-
-@media(max-width:680px) {
-  .verdant-form-link-title { align-items: flex-start; }
-  .verdant-form-link-title img { width: 48px; height: 48px; flex-basis: 48px; }
-  .verdant-public-form-title { gap: 10px; }
-  .verdant-public-form-title img { width: 58px; height: 58px; flex-basis: 58px; }
 }

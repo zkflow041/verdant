@@ -217,7 +217,6 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             <div className='verdant-field'><span>Aceita receber novidades?</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required /> Sim</label><label><input type='radio' name='consent' value='nao' required /> Não</label></div></div>
             {message && <div role='alert' className='verdant-public-alert'>{message}</div>}
             <Button type='submit' className='w-full verdant-public-primary' disabled={saving || !ready || !serverConnected || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
-            <div className='text-center text-xs text-muted-foreground'>{serverConnected ? 'Resposta gravada na base da Verdant.' : 'O envio fica disponível quando o servidor estiver conectado.'}</div>
           </form>
         )}
       </div>
@@ -249,5 +248,5 @@ function PublicShell({ children }: { children: React.ReactNode }) {
     try { window.localStorage.setItem('verdant-public-theme', next) } catch { /* preference is optional */ }
   }
 
-  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'><img src='/images/verdant-logo-colorida.webp' width={640} height={349} alt='Verdant' /><small>Curitiba · Paraná</small></div><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={`Ativar tema ${light ? 'escuro' : 'claro'}`} aria-pressed={light} title={`Ativar tema ${light ? 'escuro' : 'claro'}`}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>Tema {light ? 'escuro' : 'claro'}</span></button></div>{children}</div></main>
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'><img src='/images/verdant-wordmark-colorida.webp' width={640} height={160} alt='Verdant' /><small>Curitiba · Paraná</small></div><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={`Ativar tema ${light ? 'escuro' : 'claro'}`} aria-pressed={light} title={`Ativar tema ${light ? 'escuro' : 'claro'}`}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>Tema {light ? 'escuro' : 'claro'}</span></button></div>{children}</div></main>
 }
