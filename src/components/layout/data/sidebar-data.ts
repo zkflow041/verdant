@@ -37,7 +37,7 @@ export const sidebarData: SidebarData = {
   },
   teams: [
     {
-      name: 'Central Verdant',
+      name: 'verdantcwb',
       logo: Command,
       plan: 'Painel interno',
     },

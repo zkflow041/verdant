@@ -25,8 +25,8 @@ export function AppTitle() {
               onClick={() => setOpenMobile(false)}
               className='grid flex-1 text-start text-sm leading-tight'
             >
-              <span className='truncate font-bold'>Central Verdant</span>
-              <span className='truncate text-xs'>Painel de gestão da Verdant</span>
+              <span className='truncate font-bold'>verdantcwb</span>
+              <span className='truncate text-xs'>Painel de gestão</span>
             </Link>
             <ToggleSidebar />
           </div>

@@ -111,7 +111,7 @@ export function UserAuthForm({
         </Button>
 
         {form.formState.errors.root?.message && <p role='alert' className='text-sm text-destructive'>{form.formState.errors.root.message}</p>}
-        <p className='text-center text-xs text-muted-foreground'>Precisa de acesso ou redefinir a senha? Fale com o administrador da Central Verdant.</p>
+        <p className='text-center text-xs text-muted-foreground'>Precisa de acesso ou redefinir a senha? Fale com a equipe @verdantcwb.</p>
       </form>
     </Form>
   )
