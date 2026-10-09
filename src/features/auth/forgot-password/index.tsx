@@ -14,7 +14,7 @@ export function ForgotPassword() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className='text-sm text-muted-foreground'>Entre em contato com o administrador da Central Verdant para redefinir seu acesso.</p>
+          <p className='text-sm text-muted-foreground'>Entre em contato com a equipe @verdantcwb para redefinir seu acesso.</p>
         </CardContent>
       </Card>
     </AuthLayout>
