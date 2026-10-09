@@ -12,8 +12,8 @@ export function sleep(ms: number = 1000) {
 /**
  * Generates page numbers for pagination with ellipsis
  * @param currentPage - Current page number (1-based)
- * @param totalPages - Total number of pages
- * @returns Array of page numbers and ellipsis strings
+ * @param totalPages - Total number de pages
+ * @returns Array de page numbers and ellipsis strings
  *
  * Examples:
  * - Small dataset (≤5 pages): [1, 2, 3, 4, 5]
@@ -22,7 +22,7 @@ export function sleep(ms: number = 1000) {
  * - Near end: [1, '...', 7, 8, 9, 10]
  */
 export function getPageNumbers(currentPage: number, totalPages: number) {
-  const maxVisiblePages = 5 // Maximum number of page buttons to show
+  const maxVisiblePages = 5 // Maximum number de page buttons to show
   const rangeWithDots = []
 
   if (totalPages <= maxVisiblePages) {
@@ -60,8 +60,8 @@ export function getPageNumbers(currentPage: number, totalPages: number) {
 }
 
 /**
- * Initials from a display name: first character of the first word + first
- * character of the last word. One word only: first two characters. Empty: `?`.
+ * Initials from a display name: first character de the first word + first
+ * character de the last word. One word only: first two characters. Empty: `?`.
  */
 export function getDisplayNameInitials(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean)

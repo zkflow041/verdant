@@ -17,19 +17,19 @@ import {
 const items = [
   {
     id: 'recents',
-    label: 'Recents',
+    label: 'Recentes',
   },
   {
     id: 'home',
-    label: 'Home',
+    label: 'Início',
   },
   {
     id: 'applications',
-    label: 'Applications',
+    label: 'Aplicativos',
   },
   {
     id: 'desktop',
-    label: 'Desktop',
+    label: 'Computador',
   },
   {
     id: 'downloads',
@@ -37,13 +37,13 @@ const items = [
   },
   {
     id: 'documents',
-    label: 'Documents',
+    label: 'Documentos',
   },
 ] as const
 
 const displayFormSchema = z.object({
   items: z.array(z.string()).refine((value) => value.some((item) => item), {
-    message: 'You have to select at least one item.',
+    message: 'Selecione pelo menos um item.',
   }),
 })
 
@@ -72,9 +72,9 @@ export function DisplayForm() {
           render={() => (
             <FormItem>
               <div className='mb-4'>
-                <FormLabel className='text-base'>Sidebar</FormLabel>
+                <FormLabel className='text-base'>Menu lateral</FormLabel>
                 <FormDescription>
-                  Select the items you want to display in the sidebar.
+                  Selecione o que deseja exibir no menu lateral.
                 </FormDescription>
               </div>
               {items.map((item) => (
@@ -114,7 +114,7 @@ export function DisplayForm() {
             </FormItem>
           )}
         />
-        <Button type='submit'>Update display</Button>
+        <Button type='submit'>Salvar exibição</Button>
       </form>
     </Form>
   )

@@ -48,7 +48,7 @@ export function Chats() {
     (acc: Record<string, Convo[]>, obj) => {
       const key = format(obj.timestamp, 'd MMM, yyyy')
 
-      // Create an array for the category if it doesn't exist
+      // Criar an array for the category if it doesn't exist
       if (!acc[key]) {
         acc[key] = []
       }
@@ -80,7 +80,7 @@ export function Chats() {
             <div className='sticky top-0 z-10 -mx-4 bg-background px-4 pb-3 shadow-md sm:static sm:z-auto sm:mx-0 sm:p-0 sm:shadow-none'>
               <div className='flex items-center justify-between py-2'>
                 <div className='flex gap-2'>
-                  <h1 className='text-2xl font-bold'>Inbox</h1>
+                  <h1 className='text-2xl font-bold'>Mensagens</h1>
                   <MessagesSquare size={20} />
                 </div>
 
@@ -105,7 +105,7 @@ export function Chats() {
                 <input
                   type='text'
                   className='w-full flex-1 bg-inherit text-sm focus-visible:outline-hidden'
-                  placeholder='Search chat...'
+                  placeholder='Buscar conversa...'
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -117,8 +117,8 @@ export function Chats() {
                 const { id, profile, username, messages, fullName } = chatUsr
                 const lastConvo = messages[0]
                 const lastMsg =
-                  lastConvo.sender === 'You'
-                    ? `You: ${lastConvo.message}`
+                  lastConvo.sender === 'Você'
+                    ? `Você: ${lastConvo.message}`
                     : lastConvo.message
                 return (
                   <Fragment key={id}>
@@ -238,7 +238,7 @@ export function Chats() {
                                 key={`${msg.sender}-${msg.timestamp}-${index}`}
                                 className={cn(
                                   'chat-box max-w-72 px-3 py-2 wrap-break-word shadow-lg',
-                                  msg.sender === 'You'
+                                  msg.sender === 'Você'
                                     ? 'self-end rounded-[16px_16px_0_16px] bg-primary/90 text-primary-foreground/75'
                                     : 'self-start rounded-[16px_16px_16px_0] bg-muted'
                                 )}
@@ -247,7 +247,7 @@ export function Chats() {
                                 <span
                                   className={cn(
                                     'mt-1 block text-xs font-light text-foreground/75 italic',
-                                    msg.sender === 'You' &&
+                                    msg.sender === 'Você' &&
                                       'text-end text-primary-foreground/85'
                                   )}
                                 >
@@ -296,10 +296,10 @@ export function Chats() {
                       </Button>
                     </div>
                     <label className='flex-1'>
-                      <span className='sr-only'>Chat Text Box</span>
+                      <span className='sr-only'>Campo de mensagem</span>
                       <input
                         type='text'
-                        placeholder='Type your messages...'
+                        placeholder='Digite sua mensagem...'
                         className='h-8 w-full bg-inherit focus-visible:outline-hidden'
                       />
                     </label>
@@ -328,13 +328,13 @@ export function Chats() {
                   <MessagesSquare className='size-8' />
                 </div>
                 <div className='space-y-2 text-center'>
-                  <h1 className='text-xl font-semibold'>Your messages</h1>
+                  <h1 className='text-xl font-semibold'>Suas mensagens</h1>
                   <p className='text-sm text-muted-foreground'>
                     Send a message to start a chat.
                   </p>
                 </div>
                 <Button onClick={() => setCreateConversationDialog(true)}>
-                  Send message
+                  Enviar mensagem
                 </Button>
               </div>
             </div>

@@ -2,7 +2,7 @@ import { type Table } from '@tanstack/react-table'
 import { vi } from 'vitest'
 
 /**
- * Minimal TanStack Table mock for tests that only need selected row count and
+ * Minimal TanStack Table mock for tests that only need selecionados row count and
  * `resetRowSelection` (e.g. multi-delete dialogs).
  */
 export function createTableMock(rowCount = 2) {

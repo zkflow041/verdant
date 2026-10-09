@@ -18,14 +18,14 @@ type DataTableBulkActionsProps<TData> = {
 }
 
 /**
- * A modular toolbar for displaying bulk actions when table rows are selected.
+ * Barra de ações para operar sobre as linhas selecionadas da tabela.
  *
- * @template TData The type of data in the table.
+ * @template TData Tipo dos dados da tabela.
  * @param {object} props The component props.
  * @param {Table<TData>} props.table The react-table instance.
- * @param {string} props.entityName The name of the entity being acted upon (e.g., "task", "user").
+ * @param {string} props.entityName Nome da entidade exibida no plural.
  * @param {React.ReactNode} props.children The action buttons to be rendered inside the toolbar.
- * @returns {React.ReactNode | null} The rendered component or null if no rows are selected.
+ * @returns {React.ReactNode | null} Barra de ações ou null quando não há linhas selecionadas.
  */
 export function DataTableBulkActions<TData>({
   table,
@@ -40,7 +40,7 @@ export function DataTableBulkActions<TData>({
   // Announce selection changes to screen readers
   useEffect(() => {
     if (selectedCount > 0) {
-      const message = `${selectedCount} ${entityName}${selectedCount > 1 ? 's' : ''} selected. Bulk actions toolbar is available.`
+      const message = `${selectedCount} ${entityName}${selectedCount > 1 ? 's' : ''} ${selectedCount > 1 ? 'selecionadas' : 'selecionada'}. Ações em lote disponíveis.`
 
       // Use queueMicrotask to defer state update and avoid cascading renders
       queueMicrotask(() => {
@@ -138,7 +138,7 @@ export function DataTableBulkActions<TData>({
       <div
         ref={toolbarRef}
         role='toolbar'
-        aria-label={`Bulk actions for ${selectedCount} selected ${entityName}${selectedCount > 1 ? 's' : ''}`}
+        aria-label={`Ações em lote para ${selectedCount} ${entityName}${selectedCount > 1 ? 's' : ''} ${selectedCount > 1 ? 'selecionadas' : 'selecionada'}`}
         aria-describedby='bulk-actions-description'
         tabIndex={-1}
         onKeyDown={handleKeyDown}
@@ -163,15 +163,15 @@ export function DataTableBulkActions<TData>({
                 size='icon'
                 onClick={handleClearSelection}
                 className='size-6 rounded-full'
-                aria-label='Clear selection'
-                title='Clear selection (Escape)'
+                aria-label='Limpar seleção'
+                title='Limpar seleção (Esc)'
               >
                 <X />
-                <span className='sr-only'>Clear selection</span>
+                <span className='sr-only'>Limpar seleção</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              <p>Clear selection (Escape)</p>
+              <p>Limpar seleção (Esc)</p>
             </TooltipContent>
           </Tooltip>
 
@@ -188,15 +188,14 @@ export function DataTableBulkActions<TData>({
             <Badge
               variant='default'
               className='min-w-8 rounded-lg'
-              aria-label={`${selectedCount} selected`}
+              aria-label={`${selectedCount} ${selectedCount > 1 ? 'itens selecionados' : 'item selecionado'}`}
             >
               {selectedCount}
             </Badge>{' '}
             <span className='hidden sm:inline'>
-              {entityName}
-              {selectedCount > 1 ? 's' : ''}
+              {selectedCount > 1 ? `${entityName}s` : entityName}
             </span>{' '}
-            selected
+            {selectedCount > 1 ? 'selecionadas' : 'selecionada'}
           </div>
 
           <Separator

@@ -58,7 +58,7 @@ const queryClient = new QueryClient({
           router.navigate({ to: '/sign-in', search: { redirect } })
         }
         if (error.response?.status === 500) {
-          toast.error('Internal Server Error!')
+          toast.error('Erro interno do servidor.')
           // Only navigate to error page in production to avoid disrupting HMR in development
           if (import.meta.env.PROD) {
             router.navigate({ to: '/500' })
@@ -72,7 +72,7 @@ const queryClient = new QueryClient({
   }),
 })
 
-// Create a new router instance
+// Criar a new router instance
 const router = createRouter({
   routeTree,
   context: { queryClient },
