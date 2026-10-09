@@ -53,6 +53,22 @@ describe('UserAuthForm', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true }))
   })
 
+  it('uses a username on the Verdant login screen while keeping the same server session flow', async () => {
+    await screen.rerender(<UserAuthForm appearance='verdant' />)
+    const usernameInput = screen.getByRole('textbox', { name: /nome de usuário/i })
+    await userEvent.fill(usernameInput, 'bruno')
+    await userEvent.fill(passwordInput, 'UmaSenhaForte2026!')
+    await userEvent.click(signInButton)
+
+    await vi.waitFor(() => expect(setUserMock).toHaveBeenCalledWith(user))
+    expect(fetch).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({
+      method: 'POST',
+      credentials: 'same-origin',
+      body: JSON.stringify({ username: 'bruno', password: 'UmaSenhaForte2026!' }),
+    }))
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true }))
+  })
+
   it('shows the server rejection without saving a client-side token', async () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'E-mail ou senha inválidos.' }) } as Response)
     await userEvent.fill(emailInput, 'equipe@verdant.test')
