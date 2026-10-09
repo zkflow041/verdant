@@ -104,7 +104,6 @@ export function UserAuthForm({
               {appearance === 'verdant' ? (
                 <div className='verdant-login-password-label'>
                   <FormLabel>Senha</FormLabel>
-                  <span>Acesso gerenciado por <a className='verdant-login-contact' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer'>@scope.deal</a></span>
                 </div>
               ) : (
                 <>

@@ -16,12 +16,11 @@ export function SignIn() {
 
   return (
     <AuthLayout variant='login'>
-      <Card className='verdant-login-card max-w-md gap-3 rounded-2xl'>
+      <Card className='verdant-login-card mx-auto max-w-none gap-3 rounded-2xl'>
         <CardHeader>
           <CardTitle className='text-lg tracking-tight'>Entrar</CardTitle>
           <CardDescription>
             <span className='block'>Entre com seu acesso individual da equipe Verdant.</span>
-            <span className='mt-1 block'>Acesso gerenciado por <a className='verdant-login-contact' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer'>@scope.deal</a>.</span>
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -35,8 +34,9 @@ export function SignIn() {
           </p>
           <div className='verdant-login-signature'>
             <span>Desenvolvido por</span>
-            <img src='/images/scope-connect-colorida.png' alt='Logo Scope Connect' />
-            <small><a className='verdant-login-contact' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer'>@scope.deal</a></small>
+            <a className='verdant-login-signature-link' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer' aria-label='Scope Connect no Instagram'>
+              <img src='/images/scope-connect-colorida.png' alt='Logo Scope Connect' />
+            </a>
           </div>
         </CardFooter>
       </Card>

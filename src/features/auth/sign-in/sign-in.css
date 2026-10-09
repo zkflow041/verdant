@@ -41,12 +41,12 @@
 }
 
 .verdant-login-brand img {
-  height: 5rem;
+  height: 6.25rem;
   filter: drop-shadow(0 6px 24px rgb(224 117 213 / 12%));
 }
 
 .verdant-login-card {
-  width: min(100%, 28rem);
+  width: min(100%, 56rem);
   overflow: hidden;
   border: 0 !important;
   border-radius: 1.25rem !important;
@@ -151,6 +151,10 @@
 
 .verdant-login-support {
   margin: .25rem 0 0;
+  padding: .8rem 1rem;
+  border: 0;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 3%);
   color: rgb(241 239 249 / 60%);
   font-size: .75rem;
   line-height: 1.55;
@@ -194,9 +198,14 @@
   opacity: .58;
 }
 
-.verdant-login-signature small {
-  color: rgb(241 239 249 / 44%);
-  font-size: .6rem;
+.verdant-login-signature-link {
+  display: inline-flex;
+  border-radius: .25rem;
+}
+
+.verdant-login-signature-link:focus-visible {
+  outline: 2px solid rgb(193 126 230 / 80%);
+  outline-offset: 3px;
 }
 
 @media (max-width: 380px) {
