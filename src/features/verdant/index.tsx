@@ -140,7 +140,7 @@ function DashboardLinkCard() {
         <span className='verdant-stat-inline'>{data.events.filter((event) => event.active).length} eventos ativos</span>
         <span className='verdant-stat-inline'>{opened} opções abertas</span>
         <span className='verdant-stat-inline'>{count} inscrições</span>
-        <Button asChild size='sm' className='ms-auto'>
+        <Button asChild size='sm' className='verdant-report-primary ms-auto'>
           <Link to='/verdant/agenda'>Abrir operação <ArrowRight size={15} /></Link>
         </Button>
       </CardContent>
