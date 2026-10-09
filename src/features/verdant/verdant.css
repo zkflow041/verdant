@@ -189,6 +189,39 @@
 .verdant-public-complete p { margin: 0; color: #617472; line-height: 1.55; font-size: 13px; }
 .verdant-public .verdant-public-complete p { color: rgb(235 239 246 / 76%); }
 
+
+.verdant-public-header { position: relative; }
+.verdant-public-theme-toggle { position: absolute; top: 8px; right: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; border: 1px solid rgb(255 255 255 / 17%); border-radius: 999px; padding: 0 12px; color: rgb(247 246 251 / 84%); background: rgb(20 22 33 / 30%); font: inherit; font-size: 11px; cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); transition: background .16s ease, border-color .16s ease; }
+.verdant-public-theme-toggle:hover { border-color: rgb(255 255 255 / 30%); background: rgb(255 255 255 / 9%); }
+.verdant-public-theme-toggle:focus-visible { outline: 2px solid #9d7de8; outline-offset: 3px; }
+.verdant-public .verdant-public-primary,.verdant-public .verdant-public-primary:hover:not(:disabled) { border: 0; color: #fff; background: linear-gradient(105deg,#299bd7 0%,#7657cf 43%,#c94e9f 100%); box-shadow: 0 7px 22px rgb(155 79 197 / 22%); }
+.verdant-public .verdant-public-primary:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 9px 26px rgb(155 79 197 / 30%); }
+.verdant-public .verdant-public-primary:disabled { opacity: .55; }
+.verdant-public-light { background: radial-gradient(ellipse at 14% 18%,rgb(68 151 232 / 15%),transparent 35%),radial-gradient(ellipse at 84% 24%,rgb(206 91 188 / 13%),transparent 34%),radial-gradient(ellipse at 50% 100%,rgb(130 95 216 / 11%),transparent 44%),#edf0f8; color: #242333; }
+.verdant-public-light:before { background: radial-gradient(ellipse at center,#fff 0 22%,#fff9 48%,transparent 76%); }
+.verdant-public-light:after { background: radial-gradient(ellipse at center,#d49aff44 0 24%,#fff6 48%,transparent 73%); }
+.verdant-public-light .verdant-public-brand small { color: #69667a; }
+.verdant-public-light .verdant-public-theme-toggle { border-color: rgb(61 58 79 / 15%); color: #484457; background: rgb(255 255 255 / 48%); }
+.verdant-public-light .verdant-public-theme-toggle:hover { border-color: rgb(61 58 79 / 26%); background: rgb(255 255 255 / 78%); }
+.verdant-public-light .verdant-public-card { color: #262536; background: rgb(255 255 255 / 55%); box-shadow: 0 24px 70px rgb(44 39 76 / 12%),inset 0 1px rgb(255 255 255 / 68%); }
+.verdant-public-light .verdant-public-card h1,.verdant-public-light .verdant-public-complete h2 { color: #252437; }
+.verdant-public-light .verdant-public-description { color: rgb(44 42 60 / 70%); }
+.verdant-public-light .verdant-public-form .verdant-field { color: rgb(39 38 55 / 88%); }
+.verdant-public-light .verdant-public-form .verdant-field input,.verdant-public-light .verdant-public-form .verdant-field select,.verdant-public-light .verdant-public-form .verdant-field textarea { border-color: rgb(48 45 68 / 16%); background: rgb(255 255 255 / 62%); color: #282638; }
+.verdant-public-light .verdant-public-form .verdant-field input::placeholder,.verdant-public-light .verdant-public-form .verdant-field textarea::placeholder { color: rgb(61 58 79 / 48%); }
+.verdant-public-light .verdant-public-form .verdant-field option { color: #282638; background: #fff; }
+.verdant-public-light .verdant-event-info { border-color: rgb(48 45 68 / 12%); background: rgb(255 255 255 / 40%); }
+.verdant-public-light .verdant-event-info span { color: rgb(54 51 70 / 58%); }
+.verdant-public-light .verdant-event-info b { color: #302e42; }
+.verdant-public-light .verdant-public-alert { color: #70402f; background: rgb(255 240 232 / 76%); border-color: rgb(126 73 53 / 12%); }
+.verdant-public-light .verdant-public-alert.success { color: #235f41; background: rgb(233 246 235 / 82%); border-color: rgb(71 132 87 / 16%); }
+.verdant-public-light .verdant-public-complete p { color: rgb(50 54 65 / 72%); }
+.verdant-public-light .verdant-public-foot { color: rgb(54 51 70 / 61%); }
+.verdant-public-light .verdant-public-foot a { color: rgb(54 51 70 / 72%); }
+.verdant-public-light .verdant-public-foot a:hover { color: #282638; }
+.verdant-public-light .verdant-public-scope img { opacity: .8; }
+.verdant-public-light .text-muted-foreground { color: rgb(54 51 70 / 65%); }
+
 @media (max-width: 1050px) {
   .verdant-calendar-layout { grid-template-columns: 1fr; }
   .verdant-table-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -216,6 +249,8 @@
   .verdant-config-footer { align-items: flex-start; flex-direction: column; }
   .verdant-person-card>summary .verdant-status { margin-left: auto; }
   .verdant-public-card { padding: 22px 18px; }
+  .verdant-public-header { padding-top: 40px; }
+  .verdant-public-theme-toggle { top: 0; min-height: 34px; padding: 0 10px; font-size: 10px; }
   .verdant-pride-rule { margin: -22px -18px 22px; }
   .verdant-event-info { grid-template-columns: 1fr 1fr; }
   .verdant-public-foot { align-items: flex-start; flex-direction: column; }
