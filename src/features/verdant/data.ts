@@ -31,12 +31,15 @@ export type Person = {
   eventDetails: Record<string, EventDetails>
 }
 
+export type FormRequiredFields = { name: boolean; whatsapp: boolean; email: boolean; consent: boolean }
+
 export type FormConfig = {
   id: string
   key: FormKey
   eventId: string
   enabled: boolean
   openAt: string
+  requiredFields?: FormRequiredFields
   price: number
   start: string
   end: string
@@ -118,6 +121,13 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
       'Celebre seu aniversário em grande estilo na Verdant! O aniversariante tem entrada VIP gratuita. A disponibilidade da área VIP na pista SKY depende de ela estar aberta e da capacidade do local. O benefício não é válido em festas especiais. Você pode trazer um bolo e entregá-lo a um segurança para guardar na geladeira. Envie a lista até 15h do dia do evento. Confira os nomes antes de enviar: a lista não pode ser alterada depois do envio.',
   },
 ]
+
+export const requiredFieldsFor = (config?: Pick<FormConfig, 'requiredFields'> | null): FormRequiredFields => ({
+  name: config?.requiredFields?.name ?? true,
+  whatsapp: config?.requiredFields?.whatsapp ?? true,
+  email: config?.requiredFields?.email ?? true,
+  consent: config?.requiredFields?.consent ?? true,
+})
 
 export const emptyState = (): VerdantState =>
   JSON.parse(JSON.stringify(seed)) as VerdantState

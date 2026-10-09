@@ -601,9 +601,11 @@ function validateSubmission(state, value) {
   const name = String(value.name || '').trim()
   const phone = String(value.whatsapp || '').replace(/\D/g, '')
   const email = String(value.email || '').trim()
-  if (name.length < 3) throw new Error('Informe seu nome completo.')
-  if (phone.length < 10 || phone.length > 13) throw new Error('Informe um WhatsApp válido com DDD.')
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Informe um e-mail válido.')
+  const requiredFields = { name: true, whatsapp: true, email: true, consent: true, ...(config.requiredFields || {}) }
+  if ((requiredFields.name || name) && name.length < 3) throw new Error('Informe seu nome completo.')
+  if ((requiredFields.whatsapp || phone) && (phone.length < 10 || phone.length > 13)) throw new Error('Informe um WhatsApp válido com DDD.')
+  if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Informe um e-mail válido.')
+  if (requiredFields.consent && value.consentAnswered !== true) throw new Error('Escolha se aceita receber novidades.')
 
   let optionId = ''
   let optionName = ''

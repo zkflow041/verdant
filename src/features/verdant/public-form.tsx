@@ -8,6 +8,7 @@ import {
   formatDate,
   isOpen,
   money,
+  requiredFieldsFor,
   type FormKey,
   type FormConfig,
   type Person,
@@ -106,13 +107,16 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     const name = String(values.get('name') ?? '').trim()
     const whatsapp = String(values.get('whatsapp') ?? '').replace(/\D/g, '')
     const email = String(values.get('email') ?? '').trim()
-    const consent = values.get('consent') === 'sim'
+    const consentAnswer = String(values.get('consent') ?? '')
+    const consent = consentAnswer === 'sim'
     const selectedEventId = String(values.get('eventId') ?? '')
     const currentEvent = eventById(data, selectedEventId)
     const currentConfig = currentEvent ? configFor(data, key, currentEvent.id) : undefined
-    if (name.length < 3) return setMessage('Informe seu nome completo.')
-    if (whatsapp.length < 10 || whatsapp.length > 13) return setMessage('Confira o WhatsApp com DDD.')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMessage('Informe um e-mail válido.')
+    const requiredFields = requiredFieldsFor(currentConfig)
+    if ((requiredFields.name || name) && name.length < 3) return setMessage('Informe seu nome completo.')
+    if ((requiredFields.whatsapp || whatsapp) && (whatsapp.length < 10 || whatsapp.length > 13)) return setMessage('Confira o WhatsApp com DDD.')
+    if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMessage('Informe um e-mail válido.')
+    if (requiredFields.consent && !consentAnswer) return setMessage('Escolha se aceita receber novidades.')
     if (!currentEvent || !isOpen(data, key, selectedEventId)) return setMessage('As inscrições desta data encerraram ou ainda não abriram. Atualize a página e escolha outra opção.')
 
     let optionId = ''
@@ -138,7 +142,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       if (guestNames.length > (currentConfig?.maxGuests ?? 0)) return setMessage(`Esta lista aceita até ${currentConfig?.maxGuests ?? 0} convidados nesta data.`)
     }
 
-    const registration: Omit<Registration, 'id' | 'createdAt' | 'status'> = {
+    const registration: Omit<Registration, 'id' | 'createdAt' | 'status'> & { consentAnswered: boolean } = {
       formKey: key,
       eventId: currentEvent.id,
       eventName: currentEvent.name,
@@ -147,6 +151,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       whatsapp,
       email,
       consent,
+      consentAnswered: !!consentAnswer,
       optionId,
       optionName,
       profileType,
@@ -190,15 +195,15 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
         ) : (
           <form className='verdant-public-form' onSubmit={onSubmit}>
             {!serverConnected && ready && <div role='alert' className='verdant-public-alert'>Formulário temporariamente indisponível. Tente novamente em alguns instantes.</div>}
-            <label className='verdant-field'>Nome completo<input name='name' autoComplete='name' maxLength={160} required placeholder='Seu nome completo' /></label>
-            <label className='verdant-field'>WhatsApp com DDD<input name='whatsapp' type='tel' autoComplete='tel' inputMode='tel' required placeholder='(41) 99999-9999' /></label>
-            <label className='verdant-field'>E-mail<input name='email' type='email' autoComplete='email' required placeholder='voce@exemplo.com' /></label>
+            <label className='verdant-field'>Nome completo<input name='name' autoComplete='name' maxLength={160} required={requiredFieldsFor(config).name} placeholder='Seu nome completo' /></label>
+            <label className='verdant-field'>WhatsApp com DDD<input name='whatsapp' type='tel' autoComplete='tel' inputMode='tel' required={requiredFieldsFor(config).whatsapp} placeholder='(41) 99999-9999' /></label>
+            <label className='verdant-field'>E-mail<input name='email' type='email' autoComplete='email' required={requiredFieldsFor(config).email} placeholder='voce@exemplo.com' /></label>
             <label className='verdant-field'>Selecione o evento<select name='eventId' required value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Escolha uma data aberta</option>{availableEvents.map((item) => <option key={item.id} value={item.id}>{formatDate(item.date, { weekday: 'long' })} · {item.name} · {compact(item.date)}</option>)}</select></label>
             {!availableEvents.length && <div className='verdant-public-alert'>Não há datas com inscrições abertas neste formulário agora. As demais listas e datas têm prazos independentes.</div>}
             {event && config && <div className='verdant-event-info' aria-live='polite'>
               <div><span>Data</span><b>{formatDate(event.date, { weekday: 'long', year: 'numeric' })}</b></div>
               <div><span>Valor</span><b>{key === 'VIP' || key === 'ANIVERSARIO' ? 'Entrada gratuita' : money(config.price)}{config.consumption ? ' em consumação' : ''}</b></div>
-              {key !== 'VIP' && <div><span>Horário de acesso</span><b>{config.start && config.end ? `${config.start} às ${config.end}` : 'Conforme condição do evento'}</b></div>}
+              <div><span>Entrada permitida</span><b>{config.start && config.end ? `${config.start} às ${config.end}` : 'Conforme condição do evento'}</b></div>
               <div><span>Inscrições abrem</span><b>{formatRegistrationOpen(config.openAt)}</b></div>
               <div><span>Inscrições encerram</span><b>{formatDeadline(event.date, config.cutoff)}</b></div>
               {key === 'VIP' && <div><span>Liberação</span><b>{config.openBarTime || 'Após o Open Bar'}</b></div>}
@@ -214,7 +219,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             {key === 'VIP' && event && <div className='verdant-public-alert'>Artistas Drag devem estar montadas e produzidas no momento da entrada. A inclusão será validada pela equipe responsável.</div>}
             {config?.extra && <div className='verdant-public-alert'>{config.extra}</div>}
             {config?.publicText && <div className='verdant-public-alert'>{config.publicText}</div>}
-            <div className='verdant-field'><span>Aceita receber novidades?</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required /> Sim</label><label><input type='radio' name='consent' value='nao' required /> Não</label></div></div>
+            <div className='verdant-field'><span>Aceita receber novidades?</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required={requiredFieldsFor(config).consent} /> Sim</label><label><input type='radio' name='consent' value='nao' required={requiredFieldsFor(config).consent} /> Não</label></div></div>
             {message && <div role='alert' className='verdant-public-alert'>{message}</div>}
             <Button type='submit' className='w-full verdant-public-primary' disabled={saving || !ready || !serverConnected || (!!event && !isOpen(data, key, event.id))}>{saving ? 'Enviando…' : 'Enviar inscrição'}</Button>
           </form>

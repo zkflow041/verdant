@@ -42,6 +42,7 @@ import {
   makeEvent,
   money,
   openingDateFor,
+  requiredFieldsFor,
   weekday,
   csvDownload,
   type EventDetails,
@@ -360,6 +361,7 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setDraft(config), [config])
   const [message, setMessage] = useState('')
+  const [fieldsDialogOpen, setFieldsDialogOpen] = useState(false)
   if (!event) return null
   const open = isOpen(data, config.key, event.id)
   const professionalKind = config.key === 'DJS' ? 'DJ' : config.key === 'INFLUENCIADORES' ? 'INFLUENCIADORES' : null
@@ -384,16 +386,38 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
         <label className='verdant-switch-line'><input type='checkbox' checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /><span>Incluir esta data como opção no formulário</span></label>
         {professionalKind && <div className={`verdant-inline-alert ${lackAssociations ? 'warning' : ''}`}>{lackAssociations ? `Nenhum ${professionalKind === 'DJ' ? 'DJ' : 'Influencer'} vinculado ainda. ` : `${linked} profissional(is) vinculado(s) nesta data. `}<Link to={`/verdant/${professionalKind === 'DJ' ? 'djs' : 'influencers'}`}>Gerenciar vínculos</Link></div>}
         <div className='verdant-config-fields'>
-          <label className='verdant-field'>Abertura das inscrições<input type='datetime-local' value={draft.openAt} onChange={(e) => setDraft({ ...draft, openAt: e.target.value })} required /></label>
+          <label className='verdant-field'>Abertura das inscrições · terça-feira às 20h<input type='datetime-local' value={draft.openAt} onChange={(e) => setDraft({ ...draft, openAt: e.target.value })} required /></label>
           {config.key !== 'VIP' && config.key !== 'ANIVERSARIO' && <label className='verdant-field'>Valor da lista / consumação<input type='number' min='0' step='0.01' value={draft.price} onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) })} /></label>}
-          {config.key !== 'VIP' && <><label className='verdant-field'>Início do acesso<input type='time' value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></label><label className='verdant-field'>Fim do acesso<input type='time' value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></label></>}
-          <label className='verdant-field'>Encerramento no dia do evento<input type='time' value={draft.cutoff} onChange={(e) => setDraft({ ...draft, cutoff: e.target.value })} required /></label>
+          <label className='verdant-field'>Entrada permitida a partir das<input type='time' value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></label>
+          <label className='verdant-field'>Validade do nome na lista até<input type='time' value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></label>
+          <label className='verdant-field'>Encerramento das inscrições no dia<input type='time' value={draft.cutoff} onChange={(e) => setDraft({ ...draft, cutoff: e.target.value })} required /></label>
           {['DJS', 'INFLUENCIADORES', 'LISTA_LOVERS'].includes(config.key) && <label className='verdant-switch-line'><input type='checkbox' checked={draft.consumption} onChange={(e) => setDraft({ ...draft, consumption: e.target.checked })} /><span>Valor revertido em consumação</span></label>}
           {config.key === 'VIP' && <label className='verdant-field'>Liberação / Open Bar<input value={draft.openBarTime} onChange={(e) => setDraft({ ...draft, openBarTime: e.target.value })} placeholder='Após o Open Bar' /></label>}
           <label className='verdant-field wide'>Texto complementar para esta data<textarea rows={2} value={draft.publicText} onChange={(e) => setDraft({ ...draft, publicText: e.target.value })} placeholder='Detalhes que devem aparecer para quem seleciona este evento' /></label>
           {config.key === 'ANIVERSARIO' && <><label className='verdant-field'>Máximo de convidados<input type='number' min='1' max='100' value={draft.maxGuests} onChange={(e) => setDraft({ ...draft, maxGuests: Number(e.target.value) })} required /></label><label className='verdant-field'>Regra do valor dos convidados<select value={draft.guestPriceMode} onChange={(e) => setDraft({ ...draft, guestPriceMode: e.target.value as FormConfig['guestPriceMode'] })}><option value='PORTARIA'>Convidado paga valor da portaria</option><option value='FIXO'>Valor fixo</option></select></label>{draft.guestPriceMode === 'FIXO' && <label className='verdant-field'>Valor por convidado<input type='number' min='0' step='0.01' value={draft.guestPrice} onChange={(e) => setDraft({ ...draft, guestPrice: Number(e.target.value) })} /></label>}<label className='verdant-field'>Condição do combo B-Day<input value={draft.birthdayRule ?? ''} onChange={(e) => setDraft({ ...draft, birthdayRule: e.target.value })} placeholder='Ex.: 10 convidados confirmados' /></label><label className='verdant-field'>Condições da pista SKY<input value={draft.skyConditions} onChange={(e) => setDraft({ ...draft, skyConditions: e.target.value })} /></label><label className='verdant-switch-line'><input type='checkbox' checked={draft.acceptsCake} onChange={(e) => setDraft({ ...draft, acceptsCake: e.target.checked })} /><span>Informar que pode levar bolo</span></label></>}
           <label className='verdant-field wide'>Condições adicionais desta data<textarea rows={2} value={draft.extra} onChange={(e) => setDraft({ ...draft, extra: e.target.value })} placeholder='Texto específico para este evento' /></label>
         </div>
+        <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 wide'>
+          <div><b className='text-sm'>Campos do formulário</b><p className='text-xs text-muted-foreground'>Escolha quais dados a pessoa precisa informar nesta lista.</p></div>
+          <Button type='button' size='sm' variant='outline' onClick={() => setFieldsDialogOpen(true)}><Settings2 size={14} /> Configurar obrigatoriedade</Button>
+        </div>
+        {fieldsDialogOpen && <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4' onMouseDown={(e) => { if (e.target === e.currentTarget) setFieldsDialogOpen(false) }}>
+          <section className='w-full max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border bg-background p-5 shadow-2xl' role='dialog' aria-modal='true' aria-labelledby={`required-fields-${config.id}`}>
+            <h3 id={`required-fields-${config.id}`} className='text-lg font-semibold'>Campos obrigatórios</h3>
+            <p className='mb-4 mt-1 text-sm text-muted-foreground'>Essas regras valem para esta lista e esta data.</p>
+            {([
+              ['name', 'Nome completo'],
+              ['whatsapp', 'WhatsApp com DDD'],
+              ['email', 'E-mail'],
+              ['consent', 'Resposta sobre receber novidades'],
+            ] as const).map(([field, label]) => <label key={field} className='verdant-switch-line flex w-full justify-between border-t py-3'>
+              <span>{label}</span>
+              <input type='checkbox' checked={requiredFieldsFor(draft)[field]} onChange={(e) => setDraft({ ...draft, requiredFields: { ...requiredFieldsFor(draft), [field]: e.target.checked } })} />
+            </label>)}
+            <p className='mb-4 text-xs text-muted-foreground'>Por padrão, a pessoa escolhe Sim ou Não. Marcar Não é permitido; o aceite para receber novidades continua voluntário.</p>
+            <div className='flex justify-end'><Button type='button' onClick={() => setFieldsDialogOpen(false)}>Concluir</Button></div>
+          </section>
+        </div>}
         <div className='verdant-config-footer'><small>{message || (open ? `Aberto agora · encerra ${compactDate(event.date)} às ${draft.cutoff}` : `Link fixo: /lista/${slugByForm[config.key]}`)}</small><Button size='sm' type='submit'>Salvar configuração</Button></div>
       </form>
     </details>
