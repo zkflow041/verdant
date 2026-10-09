@@ -12,6 +12,7 @@ const seedPath = path.join(root, 'src', 'features', 'verdant', 'seed.json')
 const dataPath = process.env.VERDANT_DATA_FILE || path.join(root, 'storage', 'verdant.json')
 const tasksPath = process.env.VERDANT_TASKS_FILE || path.join(root, 'storage', 'tasks.json')
 const preferencesPath = process.env.VERDANT_PREFERENCES_FILE || path.join(root, 'storage', 'preferences.json')
+const teamUsersPath = process.env.VERDANT_TEAM_USERS_FILE || path.join(root, 'storage', 'team-users.json')
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
@@ -29,6 +30,7 @@ const mime = {
 
 let currentState
 let writeQueue = Promise.resolve()
+let teamUserMutationQueue = Promise.resolve()
 
 async function readJsonFile(filePath, fallback) {
   try { return JSON.parse(await readFile(filePath, 'utf8')) }
@@ -89,7 +91,7 @@ function sessionUser(request) {
   return { email: session.email || session.username, username: session.username, role: 'admin', exp: session.expiresAt }
 }
 
-function configuredUsers() {
+function environmentUsers() {
   try {
     const users = JSON.parse(process.env.VERDANT_USERS_JSON || '[]')
     return Array.isArray(users) ? users.filter((user) => typeof user.passwordHash === 'string' && (typeof user.username === 'string' || typeof user.email === 'string')) : []
@@ -98,17 +100,30 @@ function configuredUsers() {
   }
 }
 
-function publicTeamUsers() {
-  return configuredUsers().filter((user) => user.active !== false).map((user) => ({
+async function configuredUsers() {
+  const storedUsers = await readJsonFile(teamUsersPath, [])
+  const allUsers = [...environmentUsers(), ...(Array.isArray(storedUsers) ? storedUsers : [])]
+  const seen = new Set()
+  return allUsers.filter((user) => {
+    if (typeof user.passwordHash !== 'string' || (typeof user.username !== 'string' && typeof user.email !== 'string')) return false
+    const identity = String(user.username || user.email).trim().toLowerCase()
+    if (!identity || seen.has(identity)) return false
+    seen.add(identity)
+    return true
+  })
+}
+
+function publicTeamUsers(users) {
+  return users.filter((user) => user.active !== false).map((user) => ({
     username: String(user.username || user.email?.split('@')[0] || ''),
     displayName: String(user.displayName || user.name || user.username || user.email?.split('@')[0] || ''),
     email: String(user.email || ''),
   })).filter((user) => user.username)
 }
 
-function validTask(value, existing = {}) {
+function validTask(value, existing = {}, users = []) {
   const assignee = String(value.assignee || '')
-  const assignedUser = publicTeamUsers().find((user) => user.username === assignee)
+  const assignedUser = publicTeamUsers(users).find((user) => user.username === assignee)
   const task = {
     id: String(existing.id || value.id || `task-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`),
     title: String(value.title || '').trim().slice(0, 180),
@@ -144,6 +159,18 @@ async function passwordMatches(password, storedHash) {
   } catch {
     return false
   }
+}
+
+async function passwordHash(password) {
+  const salt = randomBytes(16)
+  const derived = await scrypt(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+  return `scrypt$16384$8$1$${salt.toString('hex')}$${derived.toString('hex')}`
+}
+
+function queueTeamUserMutation(operation) {
+  const result = teamUserMutationQueue.then(operation)
+  teamUserMutationQueue = result.catch(() => {})
+  return result
 }
 
 function requestIp(request) {
@@ -321,7 +348,7 @@ const server = createServer(async (request, response) => {
       const payload = await bodyJson(request)
       const username = String(payload.username || payload.email || '').trim().toLowerCase()
       const password = String(payload.password || '')
-      const users = configuredUsers()
+      const users = await configuredUsers()
       if (!users.length) return sendJson(response, 503, { error: 'O acesso seguro ainda não foi configurado pelo administrador.' })
       const user = users.find((item) => {
         const configuredUsername = String(item.username || '').trim().toLowerCase()
@@ -354,7 +381,38 @@ const server = createServer(async (request, response) => {
     }
     if (url.pathname === '/api/team' && request.method === 'GET') {
       if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
-      return sendJson(response, 200, { users: publicTeamUsers() })
+      return sendJson(response, 200, { users: publicTeamUsers(await configuredUsers()) })
+    }
+    if (url.pathname === '/api/team' && request.method === 'POST') {
+      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request)
+      const displayName = String(value.displayName || '').trim()
+      const username = String(value.username || '').trim().toLowerCase()
+      const email = String(value.email || '').trim().toLowerCase()
+      const password = String(value.password || '')
+      if (displayName.length < 2 || displayName.length > 100) return sendJson(response, 400, { error: 'Informe um nome de exibição entre 2 e 100 caracteres.' })
+      if (!/^[a-z0-9._-]{3,32}$/.test(username)) return sendJson(response, 400, { error: 'O usuário deve ter de 3 a 32 caracteres: letras sem acento, números, ponto, hífen ou sublinhado.' })
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(response, 400, { error: 'Informe um e-mail válido. Qualquer domínio é aceito.' })
+      if (password.length < 12 || password.length > 128) return sendJson(response, 400, { error: 'A senha deve ter entre 12 e 128 caracteres.' })
+      const hash = await passwordHash(password)
+      const result = await queueTeamUserMutation(async () => {
+        const users = await configuredUsers()
+        if (users.some((user) => String(user.username || '').trim().toLowerCase() === username)) {
+          const error = new Error('Este nome de usuário já está cadastrado.')
+          error.status = 409
+          throw error
+        }
+        if (users.some((user) => String(user.email || '').trim().toLowerCase() === email)) {
+          const error = new Error('Este e-mail já está cadastrado.')
+          error.status = 409
+          throw error
+        }
+        const storedUsers = await readJsonFile(teamUsersPath, [])
+        const next = [...(Array.isArray(storedUsers) ? storedUsers : []), { username, displayName, email, passwordHash: hash, active: true, createdAt: new Date().toISOString() }]
+        await writeJsonFile(teamUsersPath, next)
+        return { username, displayName, email }
+      })
+      return sendJson(response, 201, { user: result })
     }
     if (url.pathname === '/api/tasks' && request.method === 'GET') {
       if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
@@ -364,7 +422,7 @@ const server = createServer(async (request, response) => {
       if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       const tasks = await readJsonFile(tasksPath, [])
-      const task = validTask(value)
+      const task = validTask(value, {}, await configuredUsers())
       tasks.unshift(task)
       await writeJsonFile(tasksPath, tasks)
       return sendJson(response, 201, task)
@@ -374,7 +432,8 @@ const server = createServer(async (request, response) => {
       const value = await bodyJson(request)
       if (!Array.isArray(value.tasks) || value.tasks.length < 1 || value.tasks.length > 500) return sendJson(response, 400, { error: 'O arquivo precisa conter de 1 a 500 tarefas.' })
       const current = await readJsonFile(tasksPath, [])
-      const imported = value.tasks.map((item) => validTask(item))
+      const users = await configuredUsers()
+      const imported = value.tasks.map((item) => validTask(item, {}, users))
       await writeJsonFile(tasksPath, [...imported, ...current])
       return sendJson(response, 201, { tasks: imported })
     }
@@ -385,7 +444,7 @@ const server = createServer(async (request, response) => {
       const tasks = await readJsonFile(tasksPath, [])
       const index = tasks.findIndex((item) => item.id === id)
       if (index < 0) return sendJson(response, 404, { error: 'Tarefa não encontrada.' })
-      tasks[index] = validTask(value, tasks[index])
+      tasks[index] = validTask(value, tasks[index], await configuredUsers())
       await writeJsonFile(tasksPath, tasks)
       return sendJson(response, 200, tasks[index])
     }
@@ -452,7 +511,7 @@ const server = createServer(async (request, response) => {
     if (request.method === 'GET') return serveStatic(request, response, url.pathname)
     return sendJson(response, 404, { error: 'Rota não encontrada.' })
   } catch (error) {
-    return sendJson(response, 400, { error: error instanceof Error ? error.message : 'Erro ao processar a solicitação.' })
+    return sendJson(response, Number(error?.status) || 400, { error: error instanceof Error ? error.message : 'Erro ao processar a solicitação.' })
   }
 })
 
