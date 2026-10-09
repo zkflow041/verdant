@@ -68,13 +68,13 @@ function sessionUser(request) {
     if (token) sessions.delete(token)
     return null
   }
-  return { email: session.email, role: 'admin', exp: session.expiresAt }
+  return { email: session.email || session.username, username: session.username, role: 'admin', exp: session.expiresAt }
 }
 
 function configuredUsers() {
   try {
     const users = JSON.parse(process.env.VERDANT_USERS_JSON || '[]')
-    return Array.isArray(users) ? users.filter((user) => typeof user.email === 'string' && typeof user.passwordHash === 'string') : []
+    return Array.isArray(users) ? users.filter((user) => typeof user.passwordHash === 'string' && (typeof user.username === 'string' || typeof user.email === 'string')) : []
   } catch {
     return []
   }
@@ -274,8 +274,9 @@ const server = createServer(async (request, response) => {
       if (!users.length) return sendJson(response, 503, { error: 'O acesso seguro ainda não foi configurado pelo administrador.' })
       const user = users.find((item) => {
         const configuredUsername = String(item.username || '').trim().toLowerCase()
-        const legacyUsername = item.email.split('@')[0].trim().toLowerCase()
-        return configuredUsername === username || legacyUsername === username || item.email.toLowerCase() === username
+        const legacyEmail = typeof item.email === 'string' ? item.email.trim().toLowerCase() : ''
+        const legacyUsername = legacyEmail.split('@')[0]
+        return configuredUsername === username || (legacyEmail && (legacyUsername === username || legacyEmail === username))
       })
       const matched = await passwordMatches(password, user?.passwordHash || `scrypt$16384$8$1$${'00'.repeat(16)}$${'ff'.repeat(64)}`)
       if (!user || !matched) {
@@ -285,9 +286,10 @@ const server = createServer(async (request, response) => {
       loginAttempts.delete(ip)
       const token = randomBytes(32).toString('base64url')
       const expiresAt = Date.now() + SESSION_TTL
-      sessions.set(token, { email: user.email, expiresAt })
+      const accountUsername = String(user.username || user.email.split('@')[0]).trim()
+      sessions.set(token, { username: accountUsername, email: user.email || '', expiresAt })
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL / 1000)}${secureCookie(request)}`)
-      return sendJson(response, 200, { user: { email: user.email, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
+      return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
     }
     if (request.method === 'GET' && url.pathname === '/api/auth/session') {
       const user = sessionUser(request)
