@@ -524,6 +524,7 @@ function EventFormConfigDraftCard({
     : []
   const linkedCount = availablePeople.filter((person) => selectedProfessionalIds.includes(person.id)).length
   const requiredFields = requiredFieldsFor(config)
+  const [professionalsDialogOpen, setProfessionalsDialogOpen] = useState(false)
 
   return (
     <section className='verdant-config-card verdant-create-config-card'>
@@ -534,8 +535,13 @@ function EventFormConfigDraftCard({
       <div className='verdant-config-form'>
         <label className='verdant-switch-line'><input type='checkbox' checked={config.enabled} onChange={(event) => onConfigChange({ ...config, enabled: event.target.checked })} /><span>{<LocalizedText text={"Incluir esta data como opção no formulário"} />}</span></label>
         {professionalKind && <div className='verdant-create-professionals'>
-          <div className='verdant-create-professionals-heading'><div><b><LocalizedText text={professionalKind === 'DJ' ? 'DJs desta data' : 'Influencers desta data'} /></b><small>{linkedCount} <LocalizedText text={"profissionais selecionados para esta data"} /> · <LocalizedText text={"A equipe decide quem participa de cada evento."} /></small></div></div>
-          {availablePeople.length ? <div className='verdant-create-professional-list'>
+          <div className='verdant-create-professionals-heading'><div><b><LocalizedText text={professionalKind === 'DJ' ? 'DJs desta data' : 'Influencers desta data'} /></b><small>{linkedCount} <LocalizedText text={"profissionais selecionados para esta data"} /> · <LocalizedText text={"A equipe decide quem participa de cada evento."} /></small></div><Button type='button' variant='outline' size='sm' disabled={!availablePeople.length} onClick={() => setProfessionalsDialogOpen(true)}><Headphones size={15} />{<LocalizedText text={professionalKind === 'DJ' ? 'Selecionar DJs' : 'Selecionar Influencers'} leadingSpace />}</Button></div>
+          {linkedCount > 0 && <div className='flex flex-wrap gap-2'>{availablePeople.filter((person) => selectedProfessionalIds.includes(person.id)).map((person) => <span className='verdant-status is-open' key={person.id}>{person.name}</span>)}</div>}
+          {!availablePeople.length && <p className='verdant-create-professionals-empty'><LocalizedText text={"Nenhum profissional ativo cadastrado para selecionar. Cadastre profissionais antes de ativar esta lista."} /></p>}
+          {professionalsDialogOpen && <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4' onMouseDown={(event) => { if (event.target === event.currentTarget) setProfessionalsDialogOpen(false) }}>
+            <section className='w-full max-h-[90vh] max-w-3xl overflow-y-auto rounded-xl border bg-background p-5 shadow-2xl' role='dialog' aria-modal='true' aria-labelledby={`professionals-${config.id}`}>
+              <div className='mb-4 flex items-start justify-between gap-4'><div><h3 id={`professionals-${config.id}`} className='text-lg font-semibold'><LocalizedText text={professionalKind === 'DJ' ? 'Selecionar DJs para esta data' : 'Selecionar Influencers para esta data'} /></h3><p className='mt-1 text-sm text-muted-foreground'>{linkedCount} <LocalizedText text={"profissionais selecionados para esta data"} />. <LocalizedText text={"A equipe decide quem participa de cada evento."} /></p></div><Button type='button' variant='outline' onClick={() => setProfessionalsDialogOpen(false)}><LocalizedText text={"Fechar"} /></Button></div>
+              <div className='grid gap-3'>
             {availablePeople.map((person) => {
               const checked = selectedProfessionalIds.includes(person.id)
               const details = professionalDetails[person.id] ?? { track: '', time: '', order: 1 }
@@ -548,7 +554,10 @@ function EventFormConfigDraftCard({
                 </div>}
               </div>
             })}
-          </div> : <p className='verdant-create-professionals-empty'><LocalizedText text={"Nenhum profissional ativo cadastrado para selecionar. Cadastre profissionais antes de ativar esta lista."} /></p>}
+              </div>
+              <div className='mt-5 flex justify-end'><Button type='button' onClick={() => setProfessionalsDialogOpen(false)}><LocalizedText text={"Concluir seleção"} /></Button></div>
+            </section>
+          </div>}
         </div>}
         <div className='verdant-config-fields'>
           <label className='verdant-field'>{<LocalizedText text={"Abertura das inscrições"} />}<input type='datetime-local' value={config.openAt} onChange={(event) => onConfigChange({ ...config, openAt: event.target.value })} required /></label>
