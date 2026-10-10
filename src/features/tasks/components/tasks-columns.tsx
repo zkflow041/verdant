@@ -55,7 +55,8 @@ export const tasksColumns: ColumnDef<Task>[] = [
     header: ({ column }) => (
       <TaskColumnHeader column={column} title='Tarefa' />
     ),
-    cell: ({ row }) => <div className='w-20'>{row.getValue('id')}</div>,
+    meta: { className: 'w-32 max-w-32', tdClassName: 'overflow-hidden' },
+    cell: ({ row }) => <div className='w-32 max-w-full truncate font-mono text-xs' title={row.original.id}>{row.original.id}</div>,
     enableSorting: false,
     enableHiding: false,
   },
@@ -65,16 +66,16 @@ export const tasksColumns: ColumnDef<Task>[] = [
       <TaskColumnHeader column={column} title='Título' />
     ),
     meta: {
-      className: 'ps-1 max-w-0 w-2/3',
-      tdClassName: 'ps-4',
+      className: 'w-[32%] max-w-0 ps-1',
+      tdClassName: 'min-w-0 overflow-hidden ps-4',
     },
     cell: ({ row }) => {
       const label = labels.find((label) => label.value === row.original.label)
 
       return (
-        <div className='flex space-x-2'>
-          {label && <Badge variant='outline'><LocalizedText text={label.label} /></Badge>}
-          <span className='truncate font-medium'>{row.getValue('title')}</span>
+        <div className='flex min-w-0 items-center gap-2'>
+          {label && <Badge className='shrink-0' variant='outline'><LocalizedText text={label.label} /></Badge>}
+          <span className='min-w-0 truncate font-medium' title={row.original.title}>{row.original.title}</span>
         </div>
       )
     },
@@ -150,4 +151,5 @@ export const tasksColumns: ColumnDef<Task>[] = [
     cell: ({ row }) => <DataTableRowActions row={row} />,
   },
 ]
+
 

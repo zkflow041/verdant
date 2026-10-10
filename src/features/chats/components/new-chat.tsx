@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
-import { showSubmittedData } from '@/lib/show-submitted-data'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,10 +25,13 @@ type NewChatProps = {
   users: User[]
   open: boolean
   onOpenChange: (open: boolean) => void
+  onCreate: (usernames: string[]) => Promise<boolean>
 }
-export function NewChat({ users, onOpenChange, open }: NewChatProps) {
+export function NewChat({ users, onOpenChange, onCreate, open }: NewChatProps) {
   const { translate } = useLanguage()
   const [selectedUsers, setSelectedUsers] = useState<User[]>([])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
   const handleSelectUser = (user: User) => {
     if (!selectedUsers.find((u) => u.id === user.id)) {
@@ -48,6 +50,21 @@ export function NewChat({ users, onOpenChange, open }: NewChatProps) {
     // Limpar filtros selecionados users when dialog closes
     if (!newOpen) {
       setSelectedUsers([])
+      setError('')
+    }
+  }
+
+  async function startConversation() {
+    if (!selectedUsers.length || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      const created = await onCreate(selectedUsers.map((user) => user.username))
+      if (created) handleOpenChange(false)
+    } catch (reason) {
+      setError(translate(reason instanceof Error ? reason.message : 'Não foi possível iniciar a conversa.'))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -64,6 +81,7 @@ export function NewChat({ users, onOpenChange, open }: NewChatProps) {
               <Badge key={user.id} variant='default'>
                 {user.fullName}
                 <button
+                  type='button'
                   className='ms-1 rounded-full ring-offset-background outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2'
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -115,14 +133,16 @@ export function NewChat({ users, onOpenChange, open }: NewChatProps) {
               </CommandGroup>
             </CommandList>
           </Command>
+          {error && <p role='alert' className='text-sm text-destructive'>{error}</p>}
           <Button
             variant={'default'}
-            onClick={() => showSubmittedData(selectedUsers)}
-            disabled={selectedUsers.length === 0}
-          >{<LocalizedText text="Conversar" leadingSpace trailingSpace />}</Button>
+            onClick={() => void startConversation()}
+            disabled={selectedUsers.length === 0 || saving}
+          >{saving ? translate('Iniciando…') : <LocalizedText text="Conversar" leadingSpace trailingSpace />}</Button>
         </div>
       </DialogContent>
     </Dialog>
   )
 }
+
 
