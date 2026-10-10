@@ -322,7 +322,6 @@ const english: Record<string, string> = {
   'O nome de usuário é muito longo.': 'Username is too long.',
   'Não foi possível entrar.': 'Unable to sign in.',
   'Falha ao entrar. Tente novamente.': 'Sign-in failed. Please try again.',
-  'O serviço de login não respondeu corretamente. Tente novamente em instantes. Se o erro persistir, fale com a equipe.': 'The sign-in service did not respond correctly. Please try again shortly. If the issue persists, contact the team.',
   'Nome de usuário': 'Username',
   'seu.usuario': 'your.username',
   'nome@exemplo.com': 'name@example.com',

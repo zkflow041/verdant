@@ -80,22 +80,7 @@ export function UserAuthForm({
           ? { username: data.email, password: data.password, rememberMe }
           : { email: data.email, password: data.password, rememberMe }),
       })
-      const invalidLoginResponseMessage = 'O serviço de login não respondeu corretamente. Tente novamente em instantes. Se o erro persistir, fale com a equipe.'
-      const contentType = response.headers.get('content-type') || ''
-      if (!/^application\/(?:[\w.-]+\+)?json\b/i.test(contentType)) {
-        throw new Error(invalidLoginResponseMessage)
-      }
-
-      let result: { error?: string; user?: { accountNo: string; email: string; role: string[]; exp: number } }
-      try {
-        const payload: unknown = await response.json()
-        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-          throw new Error('Invalid login response')
-        }
-        result = payload as typeof result
-      } catch {
-        throw new Error(invalidLoginResponseMessage)
-      }
+      const result = await response.json() as { error?: string; user?: { accountNo: string; email: string; role: string[]; exp: number } }
       if (!response.ok || !result.user) throw new Error(translate(result.error || 'Não foi possível entrar.'))
       if (appearance === 'verdant') {
         try {
