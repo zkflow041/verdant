@@ -23,6 +23,8 @@ const passwordSchema = z
   .min(1, 'Digite sua senha.')
   .min(12, 'A senha precisa ter pelo menos 12 caracteres.')
 
+const REMEMBERED_USERNAME_KEY = 'verdant-remembered-username'
+
 interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
   redirectTo?: string
   appearance?: 'default' | 'verdant'
@@ -35,7 +37,9 @@ export function UserAuthForm({
   ...props
 }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
-  const [rememberMe, setRememberMe] = useState(false)
+  const [rememberMe, setRememberMe] = useState(() =>
+    appearance === 'verdant' && typeof window !== 'undefined' && window.localStorage.getItem(REMEMBERED_USERNAME_KEY) !== null,
+  )
   const navigate = useNavigate()
   const { auth } = useAuthStore()
   const formSchema = z.object({
@@ -48,7 +52,9 @@ export function UserAuthForm({
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: '',
+      email: appearance === 'verdant' && rememberMe && typeof window !== 'undefined'
+        ? window.localStorage.getItem(REMEMBERED_USERNAME_KEY) ?? ''
+        : '',
       password: '',
     },
   })
@@ -67,6 +73,10 @@ export function UserAuthForm({
       })
       const result = await response.json() as { error?: string; user?: { accountNo: string; email: string; role: string[]; exp: number } }
       if (!response.ok || !result.user) throw new Error(result.error || 'Não foi possível entrar.')
+      if (appearance === 'verdant') {
+        if (rememberMe) window.localStorage.setItem(REMEMBERED_USERNAME_KEY, data.email)
+        else window.localStorage.removeItem(REMEMBERED_USERNAME_KEY)
+      }
       auth.setUser(result.user)
       const targetPath = redirectTo?.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/'
       await navigate({ to: targetPath, replace: true })
@@ -122,7 +132,7 @@ export function UserAuthForm({
         {appearance === 'verdant' && (
           <label className='flex cursor-pointer items-center gap-2 text-sm text-muted-foreground'>
             <input type='checkbox' checked={rememberMe} onChange={(event) => setRememberMe(event.currentTarget.checked)} />
-            Manter conectado neste dispositivo por até 30 dias
+            Salvar usuário e senha
           </label>
         )}
         <Button className={cn('mt-2', appearance === 'verdant' && 'verdant-login-button')} disabled={isLoading}>
