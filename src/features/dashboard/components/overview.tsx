@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import type { Registration, VerdantEvent, FormKey } from '@/features/verdant/data'
 
 type Period = 'day' | 'week' | 'month'
-type ChartMode = 'registrations' | 'agenda' | 'lists'
+type ChartMode = 'registrations' | 'agenda' | 'lists' | 'list-totals'
 type Bucket = { name: string; total: number } & Partial<Record<FormKey, number>>
 
 const formSeries: { key: FormKey; label: string; color: string }[] = [
@@ -102,15 +102,20 @@ export function Overview({ registrations, events = [] }: { registrations: Regist
   const [period, setPeriod] = useState<Period>('month')
   const [mode, setMode] = useState<ChartMode>('registrations')
   const [anchor, setAnchor] = useState(() => new Date())
-  const buckets = useMemo(() => buildBuckets(registrations, events, anchor, period, mode), [registrations, events, anchor, period, mode])
+  const buckets = useMemo(() => buildBuckets(registrations, events, anchor, period, mode === 'list-totals' ? 'lists' : mode), [registrations, events, anchor, period, mode])
   const total = buckets.reduce((sum, bucket) => sum + bucket.total, 0)
-  const modeLabels: Record<ChartMode, string> = { registrations: 'Inscrições', agenda: 'Agenda', lists: 'Inscrições por lista' }
+  const listTotals = useMemo(() => formSeries.map(({ key, label, color }) => ({
+    key, label, color,
+    total: buckets.reduce((sum, bucket) => sum + (bucket[key] ?? 0), 0),
+  })), [buckets])
+  const maxListTotal = Math.max(1, ...listTotals.map((item) => item.total))
+  const modeLabels: Record<ChartMode, string> = { registrations: 'Inscrições', agenda: 'Agenda', lists: 'Inscrições por lista', 'list-totals': 'Totais por lista' }
 
   return (
     <div className='space-y-2'>
       <div className='flex flex-wrap items-center justify-between gap-2 px-2'>
         <div className='inline-flex flex-wrap items-center gap-1' aria-label='Tipo de gráfico'>
-          {(['registrations', 'agenda', 'lists'] as const).map((value) => (
+          {(['registrations', 'agenda', 'lists', 'list-totals'] as const).map((value) => (
             <Button key={value} size='sm' variant={mode === value ? 'secondary' : 'ghost'} aria-pressed={mode === value} onClick={() => setMode(value)}>
               {modeLabels[value]}
             </Button>
@@ -122,6 +127,7 @@ export function Overview({ registrations, events = [] }: { registrations: Regist
               {{ day: 'Dia', week: 'Semana', month: 'Mês' }[value]}
             </Button>
           ))}
+          {period === 'week' && <Button size='sm' variant='outline' disabled={dateKey(periodStart(anchor, 'week')) === dateKey(periodStart(new Date(), 'week'))} onClick={() => setAnchor(new Date())}>Esta semana</Button>}
         </div>
       </div>
       <div className='flex items-center justify-center gap-1'>
@@ -130,8 +136,24 @@ export function Overview({ registrations, events = [] }: { registrations: Regist
         <Button size='icon' variant='ghost' aria-label='Próximo período' onClick={() => setAnchor((date) => moveDate(date, period, 1))}><ChevronRight /></Button>
       </div>
       <p className='px-2 text-xs text-muted-foreground'>{mode === 'agenda' ? `${total} eventos ativos neste período` : `${total} inscrições recebidas neste período`}</p>
-      <ResponsiveContainer width='100%' height={310}>
-        <BarChart data={buckets} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+      {mode === 'list-totals' ? (
+        <div className='space-y-3 py-2' role='list' aria-label='Inscrições por lista no período'>
+          {listTotals.map(({ key, label, color, total: listTotal }) => (
+            <div key={key} role='listitem' className='grid grid-cols-[minmax(78px,1fr)_minmax(60px,2fr)_2rem] items-center gap-3'>
+              <span className='flex min-w-0 items-center gap-2 text-sm'>
+                <span className='h-2.5 w-2.5 shrink-0 rounded-full' style={{ backgroundColor: color }} />
+                <span className='truncate'>{label}</span>
+              </span>
+              <div className='h-2 overflow-hidden rounded-full bg-muted'>
+                <div className='h-full rounded-full transition-[width]' style={{ width: (listTotal ? Math.max(6, (listTotal / maxListTotal) * 100) : 0) + '%', backgroundColor: color }} />
+              </div>
+              <span className='text-right text-sm tabular-nums'>{listTotal}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ResponsiveContainer width='100%' height={310}>
+          <BarChart data={buckets} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray='3 3' className='stroke-border' />
           <XAxis dataKey='name' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
           <YAxis allowDecimals={false} direction='ltr' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
@@ -140,8 +162,9 @@ export function Overview({ registrations, events = [] }: { registrations: Regist
             <Legend verticalAlign='top' height={32} formatter={(value) => formSeries.find((series) => series.key === value)?.label ?? value} />
             {formSeries.map(({ key, label, color }) => <Bar key={key} dataKey={key} name={label} stackId='lists' fill={color} />)}
           </> : <Bar dataKey='total' fill={mode === 'agenda' ? '#58a27a' : '#775ac9'} radius={[4, 4, 0, 0]} />}
-        </BarChart>
-      </ResponsiveContainer>
+          </BarChart>
+        </ResponsiveContainer>
+      )}
     </div>
   )
 }
