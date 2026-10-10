@@ -568,7 +568,7 @@ function CustomerImportPanel() {
       {error && <p role='alert' className='rounded-md bg-destructive/10 p-3 text-sm text-destructive'>{error}</p>}
       <div className='flex flex-wrap items-center justify-between gap-3 border-t pt-4'><div><b>{total.toLocaleString('pt-BR')}</b> clientes históricos na base<p className='text-xs text-muted-foreground'>Registros importados ficam separados das inscrições recentes, mas disponíveis nesta aba para busca e conferência.</p></div><label className='verdant-search-field max-w-full'><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder='Buscar na base por nome, CPF ou telefone' /></label></div>
       <div className='verdant-table-wrap'><table className='verdant-table'><thead><tr><th>Nome</th><th>CPF</th><th>WhatsApp</th><th>E-mail</th><th>Presenças</th><th>Última visita</th><th>Saldo / consumo</th><th>Origem</th></tr></thead><tbody>{customers.map((customer) => <tr key={customer.id}><td>{customer.name}{customer.qualityFlags?.length > 0 && <small>{customer.qualityFlags.join(' · ')}</small>}</td><td>{customer.cpf || '—'}{customer.cpf && !customer.cpfValid && <small>Revisar</small>}</td><td>{customer.phone || '—'}</td><td>{customer.email || '—'}</td><td>{customer.presenceCount}</td><td>{customer.lastVisitAt || '—'}</td><td>{money(customer.availableBalance)} / {money(customer.consumption)}</td><td>{customer.sourceSystem}</td></tr>)}</tbody></table></div>
-      <div className='flex items-center justify-between text-sm text-muted-foreground'><span>{loading ? 'Carregando…' : `${customers.length ? offset + 1 : 0}–${Math.min(offset + customers.length, total)} de ${total}`}</span><div className='flex gap-2'><Button variant='outline' size='sm' disabled={loading || offset === 0} onClick={() => void loadCustomers(Math.max(0, offset - 50))}>Anterior</Button><Button variant='outline' size='sm' disabled={loading || offset + 50 >= total} onClick={() => void loadCustomers(offset + 50)}>Próxima</Button></div></div>
+      <div className='flex items-center justify-between text-sm text-muted-foreground'><span>{loading ? 'Carregando…' : `${customers.length ? offset + 1 : 0}–${Math.min(offset + customers.length, total)} de ${total}`}</span><div className='flex gap-2'><Button variant='outline' size='sm' disabled={loading || offset === 0} onClick={() => void loadCustomers(Math.max(0, offset - 50), query)}>Anterior</Button><Button variant='outline' size='sm' disabled={loading || offset + 50 >= total} onClick={() => void loadCustomers(offset + 50, query)}>Próxima</Button></div></div>
     </CardContent>
   </Card>
 }
@@ -828,3 +828,4 @@ function SettingsPage({ data }: { data: VerdantState }) {
     </>
   )
 }
+

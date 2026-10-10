@@ -77,6 +77,7 @@ export type Registration = {
 
 export type VerdantState = {
   version: number
+  revision: number
   updatedAt: string
   events: VerdantEvent[]
   forms: FormConfig[]
@@ -235,3 +236,4 @@ export function csvDownload(name: string, rows: (string | number)[][]) {
   link.click()
   URL.revokeObjectURL(link.href)
 }
+
