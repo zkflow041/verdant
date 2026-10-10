@@ -810,18 +810,32 @@ const server = createServer(async (request, response) => {
       const user = sessionUser(request)
       if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const preferences = await readJsonFile(preferencesPath, {})
-      return sendJson(response, 200, preferences[user.username] || { navigation: [] })
+      return sendJson(response, 200, preferences[user.username] || { navigation: [], dashboardWidgets: [] })
     }
     if (url.pathname === '/api/preferences' && request.method === 'PUT') {
       const user = sessionUser(request)
       if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
-      const allowed = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
-      if (!Array.isArray(value.navigation) || value.navigation.length > allowed.size || value.navigation.some((item) => !allowed.has(item))) {
+      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
+      const allowedDashboardWidgets = new Set(['registration-count', 'active-events', 'enabled-forms', 'professionals', 'period-chart', 'recent-registrations', 'list-operation'])
+      const hasNavigation = Array.isArray(value?.navigation)
+      const hasDashboardWidgets = Array.isArray(value?.dashboardWidgets)
+      if (!hasNavigation && !hasDashboardWidgets) {
+        return sendJson(response, 400, { error: 'Preferências de exibição inválidas.' })
+      }
+      if (hasNavigation && (value.navigation.length === 0 || value.navigation.length > allowedNavigation.size || value.navigation.some((item) => !allowedNavigation.has(item)))) {
         return sendJson(response, 400, { error: 'Preferências de navegação inválidas.' })
       }
+      if (hasDashboardWidgets && (value.dashboardWidgets.length === 0 || value.dashboardWidgets.length > allowedDashboardWidgets.size || value.dashboardWidgets.some((item) => !allowedDashboardWidgets.has(item)))) {
+        return sendJson(response, 400, { error: 'Módulos do Resumo inválidos.' })
+      }
       const preferences = await readJsonFile(preferencesPath, {})
-      preferences[user.username] = { navigation: [...new Set(value.navigation)] }
+      const previous = preferences[user.username] || {}
+      preferences[user.username] = {
+        ...previous,
+        ...(hasNavigation ? { navigation: [...new Set(value.navigation)] } : {}),
+        ...(hasDashboardWidgets ? { dashboardWidgets: [...new Set(value.dashboardWidgets)] } : {}),
+      }
       await writeJsonFile(preferencesPath, preferences)
       return sendJson(response, 200, preferences[user.username])
     }
