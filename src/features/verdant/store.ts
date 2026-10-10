@@ -23,7 +23,7 @@ type VerdantStore = {
   ready: boolean
   serverConnected: boolean
   initialize: () => Promise<void>
-  update: (mutate: Mutator) => void
+  update: (mutate: Mutator) => Promise<boolean>
 }
 
 let initialization: Promise<void> | null = null
@@ -56,14 +56,14 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
 
   update: (mutate) => {
     if (!get().serverConnected) {
-      toast.error('Servidor não conectado. Esta alteração não foi salva.')
-      return
+      toast.error('Servidor não conectado. Esta alteração não foi salva.', { duration: 10000 })
+      return Promise.resolve(false)
     }
     pendingMutations += 1
     const operation = mutationQueue.catch(() => {}).then(async () => {
       if (!get().serverConnected) {
-        toast.error('Servidor não conectado. Esta alteração não foi salva.')
-        return
+        toast.error('Servidor não conectado. Esta alteração não foi salva.', { duration: 10000 })
+        return false
       }
       const previous = get().data
       const next = mutate(previous)
@@ -80,21 +80,25 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
         const result = await response.json() as VerdantState & { error?: string; state?: VerdantState }
         if (response.status === 409) {
           if (result.state && Number.isSafeInteger(result.state.revision)) set({ data: result.state, serverConnected: true })
-          toast.error(result.error || 'Outra pessoa alterou os dados. Reaplique sua alteração.')
-          return
+          toast.error(result.error || 'Outra pessoa alterou os dados. Reaplique sua alteração.', { duration: 10000 })
+          return false
         }
         if (!response.ok || !Number.isSafeInteger(result.revision)) throw new Error(result.error || 'Falha ao salvar')
         set({ data: result, serverConnected: true })
+        return true
       } catch {
         set({ data: previous, serverConnected: false })
-        toast.error('Falha ao sincronizar com o servidor. A alteração foi desfeita.')
+        toast.error('Falha ao sincronizar com o servidor. A alteração foi desfeita.', { duration: 10000 })
+        return false
       }
     }).catch(() => {
-      toast.error('Não foi possível preparar esta alteração.')
+      toast.error('Não foi possível preparar esta alteração.', { duration: 10000 })
+      return false
     }).finally(() => {
       pendingMutations = Math.max(0, pendingMutations - 1)
     })
-    mutationQueue = operation
+    mutationQueue = operation.then(() => undefined)
+    return operation
   },
 }))
 

@@ -67,6 +67,7 @@ export type Registration = {
   whatsapp: string
   email: string
   consent: boolean
+  consentAnswered?: boolean
   optionId: string
   optionName: string
   profileType: string
@@ -86,27 +87,45 @@ export type VerdantState = {
   registrations: Registration[]
 }
 
+const brazilianAreaCodes = new Set([
+  '11', '12', '13', '14', '15', '16', '17', '18', '19',
+  '21', '22', '24', '27', '28',
+  '31', '32', '33', '34', '35', '37', '38',
+  '41', '42', '43', '44', '45', '46', '47', '48', '49',
+  '51', '53', '54', '55', '61', '62', '63', '64', '65', '66', '67', '68', '69',
+  '71', '73', '74', '75', '77', '79',
+  '81', '82', '83', '84', '85', '86', '87', '88', '89',
+  '91', '92', '93', '94', '95', '96', '97', '98', '99',
+])
+
+export function normalizeBrazilWhatsapp(value: string) {
+  let digits = value.replace(/\D/g, '')
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2)
+  const areaCode = digits.slice(0, 2)
+  return (digits.length === 10 || digits.length === 11) && brazilianAreaCodes.has(areaCode) ? digits : ''
+}
+
 export const FORM_DEFS: { key: FormKey; title: string; description: string; icon: string }[] = [
   {
     key: 'DJS',
     icon: '/images/form-icons/djs.webp',
     title: 'Lista DJs Verdant',
     description:
-      'As inscrições abrem na terça-feira, às 20h. Selecione o evento disponível na agenda para consultar a data, o horário e o valor da lista. Depois de escolher a data, selecione o DJ associado especificamente àquele evento. Cada evento encerra as inscrições às 19h da própria data.',
+      'Selecione uma data disponível para consultar os horários, o prazo e o valor configurados para aquele evento. Depois escolha um DJ vinculado especificamente à data selecionada.',
   },
   {
     key: 'INFLUENCIADORES',
     icon: '/images/form-icons/influencers.webp',
     title: 'Lista Influencers Verdant',
     description:
-      'As inscrições abrem na terça-feira, às 20h. Selecione o evento disponível na agenda para consultar a data, o horário e o valor da lista. Depois de escolher a data, selecione um Influencer associado àquele evento. Cada evento encerra as inscrições às 19h da própria data.',
+      'Selecione uma data disponível para consultar os horários, o prazo e o valor configurados para aquele evento. Depois escolha um Influencer vinculado especificamente à data selecionada.',
   },
   {
     key: 'LISTA_LOVERS',
     icon: '/images/form-icons/lovers.webp',
     title: 'Lista Canal Lover Verdant',
     description:
-      'Não perca a chance de garantir sua presença em uma noite incrível com a gente! Selecione o evento disponível na agenda. A opção mostra a data, o valor e o horário da lista. É permitido um nome por resposta. As inscrições encerram às 19h do dia do evento. Não esqueça seu RG e chegue dentro do horário da lista.',
+      'Não perca a chance de garantir sua presença em uma noite incrível com a gente! Selecione uma data disponível para consultar o valor, o horário e o prazo da lista. É permitido um nome por resposta. Não esqueça seu RG e chegue dentro do horário informado.',
   },
   {
     key: 'VIP',
@@ -120,7 +139,7 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
     icon: '/images/form-icons/aniversario.webp',
     title: 'Lista de Aniversário Verdant',
     description:
-      'Celebre seu aniversário em grande estilo na Verdant! O aniversariante tem entrada VIP gratuita. A disponibilidade da área VIP na pista SKY depende de ela estar aberta e da capacidade do local. O benefício não é válido em festas especiais. Você pode trazer um bolo e entregá-lo a um segurança para guardar na geladeira. Envie a lista até 15h do dia do evento. Confira os nomes antes de enviar: a lista não pode ser alterada depois do envio.',
+      'Celebre seu aniversário em grande estilo na Verdant! O aniversariante tem entrada VIP gratuita. A disponibilidade da área VIP na pista SKY depende de ela estar aberta e da capacidade do local. O benefício não é válido em festas especiais. Você pode trazer um bolo e entregá-lo a um segurança para guardar na geladeira. Confira o prazo exibido para a data e revise os nomes antes de enviar: a lista não pode ser alterada depois do envio.',
   },
 ]
 

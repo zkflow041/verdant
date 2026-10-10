@@ -756,6 +756,20 @@ function dateTime(value) {
   return Date.parse(text.length === 16 ? `${text}:00-03:00` : text)
 }
 
+const BRAZILIAN_AREA_CODES = new Set([
+  '11', '12', '13', '14', '15', '16', '17', '18', '19', '21', '22', '24', '27', '28',
+  '31', '32', '33', '34', '35', '37', '38', '41', '42', '43', '44', '45', '46', '47', '48', '49',
+  '51', '53', '54', '55', '61', '62', '63', '64', '65', '66', '67', '68', '69', '71', '73', '74', '75', '77', '79',
+  '81', '82', '83', '84', '85', '86', '87', '88', '89', '91', '92', '93', '94', '95', '96', '97', '98', '99',
+])
+
+function normalizeBrazilWhatsapp(value) {
+  let digits = String(value || '').replace(/\D/g, '')
+  if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) digits = digits.slice(2)
+  const areaCode = digits.slice(0, 2)
+  return (digits.length === 10 || digits.length === 11) && BRAZILIAN_AREA_CODES.has(areaCode) ? digits : ''
+}
+
 function weekStart(date) {
   const [year, month, day] = String(date).slice(0, 10).split('-').map(Number)
   const value = new Date(Date.UTC(year, month - 1, day, 12))
@@ -771,13 +785,24 @@ function validateSubmission(state, value) {
   const closes = dateTime(`${event.date}T${config.cutoff || (key === 'ANIVERSARIO' ? '15:00' : '19:00')}`)
   if (Date.now() < dateTime(config.openAt) || Date.now() >= closes) throw requestError('As inscrições desta data encerraram ou ainda não abriram.')
   const name = String(value.name || '').trim()
-  const phone = String(value.whatsapp || '').replace(/\D/g, '')
+  const phoneInput = String(value.whatsapp || '').trim()
+  const phone = phoneInput ? normalizeBrazilWhatsapp(phoneInput) : ''
   const email = String(value.email || '').trim()
   const requiredFields = { name: true, whatsapp: true, email: true, consent: true, ...(config.requiredFields || {}) }
   if ((requiredFields.name || name) && name.length < 3) throw requestError('Informe seu nome completo.')
-  if ((requiredFields.whatsapp || phone) && (phone.length < 10 || phone.length > 13)) throw requestError('Informe um WhatsApp válido com DDD.')
+  if ((requiredFields.whatsapp || phoneInput) && !phone) throw requestError('Informe um WhatsApp brasileiro válido com DDD.')
   if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw requestError('Informe um e-mail válido.')
   if (requiredFields.consent && value.consentAnswered !== true) throw requestError('Escolha se aceita receber novidades.')
+  const consentAnswered = value.consentAnswered === true
+
+  const normalizedName = name.trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
+  const duplicate = phone && normalizedName && state.registrations.some((item) =>
+    item.formKey === key
+    && item.eventId === event.id
+    && String(item.name || '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ') === normalizedName
+    && normalizeBrazilWhatsapp(item.whatsapp) === phone,
+  )
+  if (duplicate) throw requestError('Já recebemos uma inscrição com este nome e WhatsApp para esta lista e data.', 409)
 
   let optionId = ''
   let optionName = ''
@@ -787,7 +812,9 @@ function validateSubmission(state, value) {
   if (key === 'DJS' || key === 'INFLUENCIADORES') {
     optionId = String(value.optionId || '')
     const kind = key === 'DJS' ? 'DJ' : 'INFLUENCIADORES'
-    const person = state.people.find((item) => item.id === optionId && item.kind === kind && item.active && item.eventIds.includes(event.id))
+    const linkedPeople = state.people.filter((item) => item.kind === kind && item.active && item.eventIds.includes(event.id))
+      .sort((a, b) => (a.eventDetails?.[event.id]?.order ?? 999) - (b.eventDetails?.[event.id]?.order ?? 999))
+    const person = linkedPeople.find((item) => item.id === optionId)
     if (!person) throw requestError('Selecione um profissional ativo vinculado a esta data.')
     optionName = person.name
   }
@@ -812,7 +839,8 @@ function validateSubmission(state, value) {
     name,
     whatsapp: phone,
     email,
-    consent: value.consent === true,
+    consent: consentAnswered && value.consent === true,
+    consentAnswered,
     optionId,
     optionName,
     profileType,

@@ -114,6 +114,84 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     assert.equal(stale.status, 409)
     assert.equal((await stale.json()).state.revision, saved.revision)
 
+    const addUtcDays = (date, days) => {
+      const next = new Date(`${date}T12:00:00Z`)
+      next.setUTCDate(next.getUTCDate() + days)
+      return next.toISOString().slice(0, 10)
+    }
+    const today = new Date().toISOString().slice(0, 10)
+    const daysUntilSaturday = (6 - new Date(`${today}T12:00:00Z`).getUTCDay() + 7) % 7 || 7
+    const saturday = addUtcDays(today, daysUntilSaturday)
+    const friday = addUtcDays(saturday, 6)
+    const saturdayEvent = { id: 'qa-saturday', name: 'QA Saturday', date: saturday, eventTime: '22:00', entryValue: 100, active: true }
+    const fridayEvent = { id: 'qa-friday', name: 'QA Friday', date: friday, eventTime: '22:00', entryValue: 100, active: true }
+    const formKeys = ['DJS', 'INFLUENCIADORES', 'LISTA_LOVERS', 'VIP', 'ANIVERSARIO']
+    const openAt = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const formConfig = (key, eventId, consent = true) => ({
+      id: `qa-${key}-${eventId}`, key, eventId, enabled: true, openAt,
+      requiredFields: { name: true, whatsapp: true, email: true, consent },
+      price: 70, start: '22:00', end: '01:00', cutoff: '23:59', consumption: true,
+      extra: '', publicText: '', maxGuests: 4, guestPriceMode: 'FIXO', guestPrice: 50,
+      openBarTime: '', acceptsCake: true, skyConditions: '', birthdayRule: '',
+    })
+    const qaPeople = Array.from({ length: 5 }, (_, index) => ({
+      id: `qa-dj-${index + 1}`, kind: 'DJ', name: `QA DJ ${index + 1}`, phone: '', email: '', instagram: '', notes: '', active: true,
+      eventIds: ['qa-saturday'], eventDetails: { 'qa-saturday': { track: '', time: '', order: index + 1 } },
+    }))
+    qaPeople.push({ id: 'qa-dj-friday', kind: 'DJ', name: 'QA DJ Friday', phone: '', email: '', instagram: '', notes: '', active: true, eventIds: ['qa-friday'], eventDetails: { 'qa-friday': { track: '', time: '', order: 1 } } })
+    qaPeople.push({ id: 'qa-influencer', kind: 'INFLUENCIADORES', name: 'QA Influencer', phone: '', email: '', instagram: '', notes: '', active: true, eventIds: ['qa-saturday'], eventDetails: { 'qa-saturday': { track: '', time: '', order: 1 } } })
+    const qaState = {
+      ...saved,
+      events: [saturdayEvent, fridayEvent],
+      forms: [...formKeys.map((key) => formConfig(key, 'qa-saturday', key !== 'LISTA_LOVERS')), formConfig('DJS', 'qa-friday')],
+      people: qaPeople,
+      registrations: [],
+    }
+    const configureQa = await fetch(`${baseUrl}/api/state`, {
+      method: 'PUT',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(qaState),
+    })
+    assert.equal(configureQa.status, 200)
+
+    for (const slug of ['djs', 'influencers', 'lover', 'vip', 'aniversario']) {
+      const formResponse = await fetch(`${baseUrl}/api/public/forms/${slug}`)
+      assert.equal(formResponse.status, 200)
+      assert.ok((await formResponse.json()).events.some((event) => event.id === 'qa-saturday'))
+    }
+    const publicDjs = await (await fetch(`${baseUrl}/api/public/forms/djs`)).json()
+    assert.deepEqual(publicDjs.people.find((person) => person.id === 'qa-dj-friday').eventIds, ['qa-friday'])
+
+    const postRegistration = (body) => fetch(`${baseUrl}/api/registrations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const baseRegistration = (formKey, suffix, whatsapp) => ({
+      formKey, eventId: 'qa-saturday', name: `QA ${suffix}`, whatsapp: `+55 (41) ${whatsapp}`,
+      email: `${suffix.toLowerCase()}@example.com`, consent: true, consentAnswered: true,
+      optionId: '', profileType: '', birthdayDate: '', guestNames: '',
+    })
+    const submissions = [
+      { ...baseRegistration('DJS', 'DJ', '98765-0001'), optionId: 'qa-dj-1' },
+      { ...baseRegistration('INFLUENCIADORES', 'Influencer', '98765-0002'), optionId: 'qa-influencer' },
+      { ...baseRegistration('LISTA_LOVERS', 'Lover', '98765-0003'), consent: false, consentAnswered: false },
+      { ...baseRegistration('VIP', 'VIP', '98765-0004'), profileType: 'Pessoa trans' },
+      { ...baseRegistration('ANIVERSARIO', 'Birthday', '98765-0005'), birthdayDate: saturday, guestNames: 'Convidado QA 1\nConvidado QA 2' },
+    ]
+    for (const submission of submissions) assert.equal((await postRegistration(submission)).status, 201)
+    assert.equal((await postRegistration(submissions[0])).status, 409)
+    assert.equal((await postRegistration({ ...submissions[0], name: 'QA Outra pessoa', email: 'outra@example.com' })).status, 201)
+    assert.equal((await postRegistration({ ...submissions[0], name: 'QA Invalid phone', whatsapp: '119999999' })).status, 400)
+    assert.equal((await postRegistration({ ...submissions[4], name: 'QA Invalid guest', guestNames: `${'A'.repeat(121)}` })).status, 400)
+    assert.equal((await postRegistration({ ...submissions[0], name: 'QA Fifth DJ', whatsapp: '+55 (41) 98765-0006', optionId: 'qa-dj-5' })).status, 201)
+
+    const qaSavedState = await (await fetch(`${baseUrl}/api/state`, { headers: { Cookie: cookie } })).json()
+    assert.equal(qaSavedState.registrations.length, 7)
+    assert.equal(qaSavedState.registrations.find((registration) => registration.formKey === 'LISTA_LOVERS').consentAnswered, false)
+    assert.equal(qaSavedState.registrations.find((registration) => registration.name === 'QA DJ').whatsapp, '41987650001')
+    assert.equal(qaSavedState.registrations.find((registration) => registration.name === 'QA Fifth DJ').optionName, 'QA DJ 5')
+
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const failedLogin = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
