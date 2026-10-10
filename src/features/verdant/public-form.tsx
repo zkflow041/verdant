@@ -103,7 +103,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   const linkedOptions = key && event ? data.people.filter((person) => {
     const typeOk = key === 'DJS' ? person.kind === 'DJ' : person.kind === 'INFLUENCIADORES'
     return typeOk && person.active && person.eventIds.includes(event.id)
-  }).sort((a, b) => (a.eventDetails[event.id]?.order ?? 999) - (b.eventDetails[event.id]?.order ?? 999)) : []
+  }).sort((a, b) => a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR', { sensitivity: 'base' })) : []
   const options = linkedOptions
 
   async function onSubmit(eventSubmit: FormEvent<HTMLFormElement>) {
@@ -280,4 +280,5 @@ function PublicShell({ children, listIcon }: { children: React.ReactNode; listIc
 
   return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} fetchPriority='high' decoding='async' alt='' />}<img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} alt='Verdant' /><small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
 }
+
 

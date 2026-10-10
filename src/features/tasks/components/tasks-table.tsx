@@ -130,8 +130,8 @@ export function TasksTable({ data }: DataTableProps) {
           },
         ]}
       />
-      <div className='overflow-hidden rounded-md border'>
-        <Table className='min-w-xl'>
+      <div className='overflow-x-auto rounded-md border'>
+        <Table className='min-w-[900px] table-fixed'>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -196,4 +196,5 @@ export function TasksTable({ data }: DataTableProps) {
     </div>
   )
 }
+
 

@@ -1,18 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Fragment } from 'react/jsx-runtime'
 import { format } from 'date-fns'
 import { enUS, ptBR } from 'date-fns/locale'
 import {
   ArrowLeft,
-  MoreVertical,
   Edit,
-  Paperclip,
-  Phone,
-  ImagePlus,
   Plus,
   Search as SearchIcon,
   Send,
-  Video,
   MessagesSquare,
 } from 'lucide-react'
 import { cn, getDisplayNameInitials } from '@/lib/utils'
@@ -29,27 +24,58 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { NewChat } from './components/new-chat'
 import { type ChatUser, type Convo } from './data/chat-types'
-import { conversations } from './data/convo'
+
+type TeamMember = { username: string; displayName: string; email: string; active: boolean }
+type TeamConversation = ChatUser & { participantUsernames: string[]; updatedAt: string; messages: (Convo & { id: string; senderName: string })[] }
 
 export function Chats() {
   const { language, translate } = useLanguage()
   const dateLocale = language === 'en' ? enUS : ptBR
   const [search, setSearch] = useState('')
+  const [teamUsers, setTeamUsers] = useState<Omit<ChatUser, 'messages'>[]>([])
+  const [conversations, setConversations] = useState<TeamConversation[]>([])
+  const [currentUsername, setCurrentUsername] = useState('')
+  const [chatLoading, setChatLoading] = useState(true)
+  const [chatError, setChatError] = useState('')
   const [selectedUser, setSelectedUser] = useState<ChatUser | null>(null)
   const [mobileSelectedUser, setMobileSelectedUser] = useState<ChatUser | null>(
     null
   )
   const [createConversationDialogOpened, setCreateConversationDialog] =
     useState(false)
+  const [messageDraft, setMessageDraft] = useState('')
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      try {
+        const response = await fetch('/api/chats', { credentials: 'same-origin', cache: 'no-store' })
+        const result = await response.json() as { currentUsername?: string; users?: TeamMember[]; conversations?: TeamConversation[]; error?: string }
+        if (!response.ok) throw new Error(translate(result.error || 'Não foi possível carregar a equipe.'))
+        if (!alive) return
+        setCurrentUsername(result.currentUsername || '')
+        setTeamUsers((result.users || []).map((user) => ({ id: user.username, profile: '', username: user.username, fullName: user.displayName, title: user.email || translate('Equipe') })))
+        setConversations(result.conversations || [])
+      } catch (reason) {
+        if (alive) setChatError(translate(reason instanceof Error ? reason.message : 'Não foi possível carregar as mensagens.'))
+      } finally {
+        if (alive) setChatLoading(false)
+      }
+    }
+    void load()
+    return () => { alive = false }
+  }, [translate])
 
   // Filtered data based on the search query
   const filteredChatList = conversations.filter(({ fullName }) =>
     fullName.toLowerCase().includes(search.trim().toLowerCase())
   )
+  const filteredTeamUsers = teamUsers.filter(({ fullName, username }) => `${fullName} ${username}`.toLowerCase().includes(search.trim().toLowerCase()))
 
   const currentMessage = selectedUser?.messages.reduce(
     (acc: Record<string, Convo[]>, obj) => {
-      const key = format(obj.timestamp, 'd MMM, yyyy', { locale: dateLocale })
+      const key = format(new Date(obj.timestamp), 'd MMM, yyyy', { locale: dateLocale })
 
       // Criar an array for the category if it doesn't exist
       if (!acc[key]) {
@@ -64,7 +90,52 @@ export function Chats() {
     {}
   )
 
-  const users = conversations.map(({ messages, ...user }) => user)
+  async function createConversation(usernames: string[]) {
+    setChatError('')
+    try {
+      const response = await fetch('/api/chats', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usernames }),
+      })
+      const result = await response.json() as { conversation?: TeamConversation; error?: string }
+      if (!response.ok || !result.conversation) throw new Error(translate(result.error || 'Não foi possível iniciar a conversa.'))
+      const conversation = result.conversation
+      setConversations((current) => [conversation, ...current.filter((item) => item.id !== conversation.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+      setSelectedUser(conversation)
+      setMobileSelectedUser(conversation)
+      setMessageDraft('')
+      setCreateConversationDialog(false)
+      return true
+    } catch (reason) {
+      setChatError(translate(reason instanceof Error ? reason.message : 'Não foi possível iniciar a conversa.'))
+      return false
+    }
+  }
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const message = messageDraft.trim()
+    if (!selectedUser || !message || sending) return
+    setSending(true)
+    setChatError('')
+    try {
+      const response = await fetch(`/api/chats/${encodeURIComponent(selectedUser.id)}/messages`, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      })
+      const result = await response.json() as { conversation?: TeamConversation; error?: string }
+      if (!response.ok || !result.conversation) throw new Error(translate(result.error || 'Não foi possível enviar a mensagem.'))
+      const conversation = result.conversation
+      setConversations((current) => [conversation, ...current.filter((item) => item.id !== conversation.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
+      setSelectedUser(conversation)
+      setMobileSelectedUser(conversation)
+      setMessageDraft('')
+    } catch (reason) {
+      setChatError(translate(reason instanceof Error ? reason.message : 'Não foi possível enviar a mensagem.'))
+    } finally {
+      setSending(false)
+    }
+  }
 
   return (
     <>
@@ -116,13 +187,15 @@ export function Chats() {
             </div>
 
             <ScrollArea className='-mx-3 h-full overflow-scroll p-3'>
+              {chatLoading && <p className='px-2 py-3 text-sm text-muted-foreground'>{<LocalizedText text='Carregando equipe…' />}</p>}
+              {chatError && <p role='alert' className='px-2 py-2 text-sm text-destructive'>{chatError}</p>}
+              {!chatLoading && !filteredChatList.length && <p className='px-2 py-3 text-xs text-muted-foreground'>{search ? translate('Nenhuma conversa encontrada.') : translate('Nenhuma conversa iniciada ainda.')}</p>}
               {filteredChatList.map((chatUsr) => {
                 const { id, profile, username, messages, fullName } = chatUsr
-                const lastConvo = messages[0]
-                const lastMsg =
-                  lastConvo.sender === 'Você'
-                    ? `${translate('Você')}: ${lastConvo.message}`
-                    : lastConvo.message
+                const lastConvo = messages[messages.length - 1]
+                const lastMsg = !lastConvo ? translate('Iniciar conversa') : lastConvo.sender === currentUsername
+                  ? `${translate('Você')}: ${lastConvo.message}`
+                  : lastConvo.message
                 return (
                   <Fragment key={id}>
                     <button
@@ -158,6 +231,13 @@ export function Chats() {
                   </Fragment>
                 )
               })}
+              <div className='px-2 pt-4 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>{<LocalizedText text='Equipe' />}</div>
+              {!chatLoading && !filteredTeamUsers.length && <p className='px-2 py-2 text-xs text-muted-foreground'>{<LocalizedText text='Nenhum outro membro ativo.' />}</p>}
+              {filteredTeamUsers.map((member) => <button key={member.id} type='button' className='group flex w-full items-center gap-2 rounded-md px-2 py-2 text-start text-sm hover:bg-accent hover:text-accent-foreground' onClick={() => void createConversation([member.username])}>
+                <Avatar><AvatarFallback>{getDisplayNameInitials(member.fullName)}</AvatarFallback></Avatar>
+                <span className='min-w-0'><b className='block truncate font-medium'>{member.fullName}</b><small className='block truncate text-muted-foreground group-hover:text-accent-foreground/90'>{member.username}</small></span>
+                <Plus size={15} className='ms-auto shrink-0 text-muted-foreground' />
+              </button>)}
             </ScrollArea>
           </div>
 
@@ -204,27 +284,6 @@ export function Chats() {
 
                 {/* Right */}
                 <div className='-me-1 flex items-center gap-1 lg:gap-2'>
-                  <Button
-                    size='icon'
-                    variant='ghost'
-                    className='hidden size-8 rounded-full sm:inline-flex lg:size-10'
-                  >
-                    <Video size={22} className='stroke-muted-foreground' />
-                  </Button>
-                  <Button
-                    size='icon'
-                    variant='ghost'
-                    className='hidden size-8 rounded-full sm:inline-flex lg:size-10'
-                  >
-                    <Phone size={22} className='stroke-muted-foreground' />
-                  </Button>
-                  <Button
-                    size='icon'
-                    variant='ghost'
-                    className='h-10 rounded-md sm:h-8 sm:w-4 lg:h-10 lg:w-6'
-                  >
-                    <MoreVertical className='stroke-muted-foreground sm:size-5' />
-                  </Button>
                 </div>
               </div>
 
@@ -232,7 +291,8 @@ export function Chats() {
               <div className='flex flex-1 flex-col gap-2 rounded-md px-4 pt-0 pb-4'>
                 <div className='flex size-full flex-1'>
                   <div className='chat-text-container relative -me-4 flex flex-1 flex-col overflow-y-hidden'>
-                    <div className='chat-flex flex h-40 w-full grow flex-col-reverse justify-start gap-4 overflow-y-auto py-2 pe-4 pb-4'>
+                    <div className='chat-flex flex h-40 w-full grow flex-col justify-start gap-4 overflow-y-auto py-2 pe-4 pb-4'>
+                      {!selectedUser.messages.length && <p className='m-auto max-w-sm text-center text-sm text-muted-foreground'>{<LocalizedText text='Conversa iniciada. Envie a primeira mensagem para a equipe.' />}</p>}
                       {currentMessage &&
                         Object.keys(currentMessage).map((key) => (
                           <Fragment key={key}>
@@ -241,20 +301,21 @@ export function Chats() {
                                 key={`${msg.sender}-${msg.timestamp}-${index}`}
                                 className={cn(
                                   'chat-box max-w-72 px-3 py-2 wrap-break-word shadow-lg',
-                                  msg.sender === 'Você'
+                                  msg.sender === currentUsername
                                     ? 'self-end rounded-[16px_16px_0_16px] bg-primary/90 text-primary-foreground/75'
                                     : 'self-start rounded-[16px_16px_16px_0] bg-muted'
                                 )}
                               >
+                                {msg.sender !== currentUsername && <span className='mb-1 block text-xs font-semibold'>{msg.senderName}</span>}
                                 {msg.message}{' '}
                                 <span
                                   className={cn(
                                     'mt-1 block text-xs font-light text-foreground/75 italic',
-                                    msg.sender === 'Você' &&
+                                    msg.sender === currentUsername &&
                                       'text-end text-primary-foreground/85'
                                   )}
                                 >
-                                  {format(msg.timestamp, language === 'en' ? 'h:mm a' : 'HH:mm', { locale: dateLocale })}
+                                  {format(new Date(msg.timestamp), language === 'en' ? 'h:mm a' : 'HH:mm', { locale: dateLocale })}
                                 </span>
                               </div>
                             ))}
@@ -264,57 +325,32 @@ export function Chats() {
                     </div>
                   </div>
                 </div>
-                <form className='flex w-full flex-none gap-2'>
+                {chatError && <p role='alert' className='text-sm text-destructive'>{chatError}</p>}
+                <form className='flex w-full flex-none gap-2' onSubmit={sendMessage}>
                   <div className='flex flex-1 items-center gap-2 rounded-md border border-input bg-card px-2 py-1 focus-within:ring-1 focus-within:ring-ring focus-within:outline-hidden lg:gap-4'>
-                    <div className='space-x-1'>
-                      <Button
-                        size='icon'
-                        type='button'
-                        variant='ghost'
-                        className='h-8 rounded-md'
-                      >
-                        <Plus size={20} className='stroke-muted-foreground' />
-                      </Button>
-                      <Button
-                        size='icon'
-                        type='button'
-                        variant='ghost'
-                        className='hidden h-8 rounded-md lg:inline-flex'
-                      >
-                        <ImagePlus
-                          size={20}
-                          className='stroke-muted-foreground'
-                        />
-                      </Button>
-                      <Button
-                        size='icon'
-                        type='button'
-                        variant='ghost'
-                        className='hidden h-8 rounded-md lg:inline-flex'
-                      >
-                        <Paperclip
-                          size={20}
-                          className='stroke-muted-foreground'
-                        />
-                      </Button>
-                    </div>
                     <label className='flex-1'>
                       <span className='sr-only'>{<LocalizedText text="Campo de mensagem" />}</span>
                       <input
                         type='text'
+                        value={messageDraft}
+                        onChange={(event) => setMessageDraft(event.target.value)}
+                        maxLength={2000}
                         placeholder='Digite sua mensagem...'
                         className='h-8 w-full bg-inherit focus-visible:outline-hidden'
                       />
                     </label>
                     <Button
+                      type='submit'
                       variant='ghost'
                       size='icon'
+                      disabled={sending || !messageDraft.trim()}
+                      aria-label={translate('Enviar mensagem')}
                       className='hidden sm:inline-flex'
                     >
                       <Send size={20} />
                     </Button>
                   </div>
-                  <Button className='h-full sm:hidden'>
+                  <Button type='submit' className='h-full sm:hidden' disabled={sending || !messageDraft.trim()}>
                     <Send size={18} /> <LocalizedText text='Enviar' />
                   </Button>
                 </form>
@@ -332,15 +368,16 @@ export function Chats() {
                 </div>
                 <div className='space-y-2 text-center'>
                     <h1 className='text-xl font-semibold'>{<LocalizedText text="Mensagens da equipe" />}</h1>
-                  <p className='text-sm text-muted-foreground'>{<LocalizedText text="Nenhuma conversa registrada ainda." leadingSpace trailingSpace />}</p>
+                  <p className='text-sm text-muted-foreground'>{<LocalizedText text="Escolha um membro da equipe ao lado ou inicie uma conversa em grupo." leadingSpace trailingSpace />}</p>
                 </div>
-                <Button onClick={() => setCreateConversationDialog(true)}>{<LocalizedText text="Enviar mensagem" leadingSpace trailingSpace />}</Button>
+                <Button onClick={() => setCreateConversationDialog(true)}>{<LocalizedText text="Nova mensagem" leadingSpace trailingSpace />}</Button>
               </div>
             </div>
           )}
         </section>
         <NewChat
-          users={users}
+          users={teamUsers}
+          onCreate={createConversation}
           onOpenChange={setCreateConversationDialog}
           open={createConversationDialogOpened}
         />
@@ -348,4 +385,5 @@ export function Chats() {
     </>
   )
 }
+
 

@@ -69,6 +69,7 @@ test('DB_PORT alone keeps the server in JSON storage mode', { timeout: 15000 }, 
     VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'),
     VERDANT_PREFERENCES_FILE: path.join(directory, 'preferences.json'),
     VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
+    VERDANT_CHATS_FILE: path.join(directory, 'chats.json'),
     VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
   }
   for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
@@ -92,6 +93,10 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
   const salt = randomBytes(16)
   const derived = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
   const passwordHash = `scrypt$16384$8$1$${salt.toString('hex')}$${derived.toString('hex')}`
+  const managedPassword = 'managed-user-password-2026'
+  const managedSalt = randomBytes(16)
+  const managedDerived = scryptSync(managedPassword, managedSalt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+  const managedPasswordHash = `scrypt$16384$8$1$${managedSalt.toString('hex')}$${managedDerived.toString('hex')}`
   const statePath = path.join(directory, 'verdant.json')
   const sessionsPath = path.join(directory, 'sessions.json')
   const env = {
@@ -99,12 +104,16 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     NODE_ENV: 'test',
     PORT: String(port),
     TRUST_PROXY_HOPS: '0',
-    VERDANT_USERS_JSON: JSON.stringify([{ username: 'test-user', email: 'test@example.com', passwordHash }]),
+    VERDANT_USERS_JSON: JSON.stringify([
+      { username: 'test-user', email: 'test@example.com', passwordHash },
+      { email: 'managed@example.com', displayName: 'Managed member', passwordHash: managedPasswordHash },
+    ]),
     VERDANT_DATA_FILE: statePath,
     VERDANT_SESSIONS_FILE: sessionsPath,
     VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'),
     VERDANT_PREFERENCES_FILE: path.join(directory, 'preferences.json'),
     VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
+    VERDANT_CHATS_FILE: path.join(directory, 'chats.json'),
     VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
   }
   for (const key of ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
@@ -122,6 +131,74 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     const cookie = login.headers.get('set-cookie')?.split(';', 1)[0]
     assert.ok(cookie)
     assert.ok((await login.json()).user.exp > Date.now() + 29 * 24 * 60 * 60 * 1000)
+
+    const teamResponse = await fetch(`${baseUrl}/api/team`, { headers: { Cookie: cookie } })
+    assert.equal(teamResponse.status, 200)
+    assert.equal((await teamResponse.json()).users[0].username, 'test-user')
+
+    const createTeammate = await fetch(`${baseUrl}/api/team`, {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'QA Teammate', username: 'qa-teammate', email: 'qa-teammate@example.com', password: 'qa-teammate-password-2026' }),
+    })
+    assert.equal(createTeammate.status, 201)
+    const teammateCreated = (await createTeammate.json()).user
+    assert.equal(teammateCreated.active, true)
+
+    const chatRoster = await fetch(`${baseUrl}/api/chats`, { headers: { Cookie: cookie } })
+    assert.equal(chatRoster.status, 200)
+    assert.ok((await chatRoster.json()).users.some((user) => user.username === 'qa-teammate'))
+    const createChat = await fetch(`${baseUrl}/api/chats`, {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ usernames: ['qa-teammate'] }),
+    })
+    assert.equal(createChat.status, 201)
+    const chat = (await createChat.json()).conversation
+    const sendChatMessage = await fetch(`${baseUrl}/api/chats/${encodeURIComponent(chat.id)}/messages`, {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Mensagem de teste da equipe.' }),
+    })
+    assert.equal(sendChatMessage.status, 201)
+    assert.equal((await sendChatMessage.json()).conversation.messages[0].message, 'Mensagem de teste da equipe.')
+
+    const editTeammate = await fetch(`${baseUrl}/api/team/qa-teammate`, {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'QA Teammate atualizado', email: 'qa-updated@example.com', active: true, password: 'qa-teammate-new-password-2026' }),
+    })
+    assert.equal(editTeammate.status, 200)
+    assert.equal((await editTeammate.json()).user.displayName, 'QA Teammate atualizado')
+
+    const editManagedUser = await fetch(`${baseUrl}/api/team/managed`, {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Managed member updated', email: 'managed-updated@example.com', active: true }),
+    })
+    assert.equal(editManagedUser.status, 200)
+    const updateManagedUserAgain = await fetch(`${baseUrl}/api/team/managed`, {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Managed member final', email: 'managed-final@example.com', active: true }),
+    })
+    assert.equal(updateManagedUserAgain.status, 200)
+    const managedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'managed', password: managedPassword }),
+    })
+    assert.equal(managedLogin.status, 200)
+    const managedCookie = managedLogin.headers.get('set-cookie')?.split(';', 1)[0]
+    assert.ok(managedCookie)
+    assert.equal((await fetch(`${baseUrl}/api/team`, { headers: { Cookie: managedCookie } })).status, 200)
+
+    const importCustomers = await fetch(`${baseUrl}/api/customers/import`, {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sourceSystem: 'qa-import', customers: [
+        { sourceId: 'qa-customer-a', name: 'QA Customer Alpha', cpf: '', phone: '41987654321', email: 'alpha@example.com', presenceCount: 4, lastVisitAt: '2026-09-10T12:00:00Z', availableBalance: 25, consumption: 125 },
+        { sourceId: 'qa-customer-b', name: 'QA Customer Beta', cpf: '', phone: '41987654322', email: 'beta@example.com', presenceCount: 2, lastVisitAt: '2026-08-10T12:00:00Z', availableBalance: 10, consumption: 50 },
+      ] }),
+    })
+    assert.equal(importCustomers.status, 200)
+    const filterByColumn = await fetch(`${baseUrl}/api/customers?filters=${encodeURIComponent(JSON.stringify({ name: 'alpha', balance: '125' }))}`, { headers: { Cookie: cookie } })
+    assert.equal(filterByColumn.status, 200)
+    const filteredCustomers = await filterByColumn.json()
+    assert.equal(filteredCustomers.total, 1)
+    assert.equal(filteredCustomers.customers[0].name, 'QA Customer Alpha')
 
     const initialResponse = await fetch(`${baseUrl}/api/state`, { headers: { Cookie: cookie } })
     assert.equal(initialResponse.status, 200)
@@ -245,6 +322,8 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     child = await startServer(env, port)
     const restoredSession = await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: cookie } })
     assert.equal(restoredSession.status, 200)
+    const restoredTeam = await fetch(`${baseUrl}/api/team`, { headers: { Cookie: cookie } })
+    assert.equal((await restoredTeam.json()).users.find((user) => user.username === 'managed').email, 'managed-final@example.com')
     const logout = await fetch(`${baseUrl}/api/auth/logout`, { method: 'POST', headers: { Cookie: cookie } })
     assert.equal(logout.status, 200)
     assert.equal((await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: cookie } })).status, 401)
@@ -263,3 +342,4 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     await rm(directory, { recursive: true, force: true })
   }
 })
+

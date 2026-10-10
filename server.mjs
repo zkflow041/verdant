@@ -17,6 +17,7 @@ const dataPath = process.env.VERDANT_DATA_FILE || path.join(root, 'storage', 've
 const tasksPath = process.env.VERDANT_TASKS_FILE || path.join(root, 'storage', 'tasks.json')
 const preferencesPath = process.env.VERDANT_PREFERENCES_FILE || path.join(root, 'storage', 'preferences.json')
 const teamUsersPath = process.env.VERDANT_TEAM_USERS_FILE || path.join(root, 'storage', 'team-users.json')
+const chatsPath = process.env.VERDANT_CHATS_FILE || path.join(root, 'storage', 'chats.json')
 const customersPath = process.env.VERDANT_CUSTOMERS_FILE || path.join(root, 'storage', 'customers.json')
 const sessionsPath = process.env.VERDANT_SESSIONS_FILE || path.join(root, 'storage', 'sessions.json')
 const port = Number(process.env.PORT || 3000)
@@ -41,6 +42,7 @@ let writeQueue = Promise.resolve()
 let stateMutationQueue = Promise.resolve()
 let sessionMutationQueue = Promise.resolve()
 let teamUserMutationQueue = Promise.resolve()
+let chatMutationQueue = Promise.resolve()
 let mysqlPool = null
 
 function jsonStoreKey(filePath) {
@@ -49,6 +51,7 @@ function jsonStoreKey(filePath) {
   if (resolved === path.resolve(tasksPath)) return 'tasks'
   if (resolved === path.resolve(preferencesPath)) return 'preferences'
   if (resolved === path.resolve(teamUsersPath)) return 'team_users'
+  if (resolved === path.resolve(chatsPath)) return 'team_chats'
   if (resolved === path.resolve(customersPath)) return 'customers_legacy'
   return ''
 }
@@ -200,6 +203,7 @@ async function initializeMySql() {
     ['tasks', tasksPath, []],
     ['preferences', preferencesPath, {}],
     ['team_users', teamUsersPath, []],
+    ['team_chats', chatsPath, []],
   ]
   for (const [key, filePath, fallback] of stores) {
     const [existing] = await mysqlPool.execute('SELECT store_key FROM verdant_app_data WHERE store_key = ?', [key])
@@ -299,17 +303,49 @@ async function importCustomersToMySql(sourceSystem, rows) {
   return { created, updated, total: Number(total) }
 }
 
-async function queryCustomers(query, offset, limit) {
+async function queryCustomers(query, offset, limit, inputFilters = {}) {
+  const filters = inputFilters && typeof inputFilters === 'object'
+    ? Object.fromEntries(Object.entries(inputFilters).filter(([key, value]) => customerFilterFields.has(key) && typeof value === 'string' && value.trim()).map(([key, value]) => [key, value.trim().toLowerCase().slice(0, 100)]))
+    : {}
   if (!mysqlPool) {
     const records = await readJsonFile(customersPath, [])
-    const filtered = query ? records.filter((customer) => `${customer.name} ${customer.cpf} ${customer.phone} ${customer.email} ${customer.sourceEventId}`.toLowerCase().includes(query.toLowerCase())) : records
+    const filtered = records.filter((customer) => {
+      if (query && !`${customer.name} ${customer.cpf} ${customer.phone} ${customer.email} ${customer.sourceEventId} ${customer.sourceSystem}`.toLowerCase().includes(query.toLowerCase())) return false
+      return Object.entries(filters).every(([key, value]) => customerFilterValue(customer, key).toLowerCase().includes(value))
+    })
     return { total: filtered.length, customers: filtered.slice(offset, offset + limit) }
   }
-  const where = query ? 'WHERE CONCAT_WS(\' \', name, cpf_key, phone, email, source_event_id) LIKE ?' : ''
-  const values = query ? [`%${query}%`] : []
+  const clauses = []
+  const values = []
+  if (query) {
+    clauses.push('CONCAT_WS(\' \', name, cpf_key, phone, email, source_event_id) LIKE ?')
+    values.push(`%${query}%`)
+  }
+  for (const [key, value] of Object.entries(filters)) {
+    clauses.push(`LOWER(${customerFilterSql[key]}) LIKE ?`)
+    values.push(`%${value}%`)
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
   const [[{ total }]] = await mysqlPool.execute(`SELECT COUNT(*) AS total FROM verdant_customers ${where}`, values)
   const [rows] = await mysqlPool.execute(`SELECT payload FROM verdant_customers ${where} ORDER BY updated_at DESC LIMIT ? OFFSET ?`, [...values, limit, offset])
   return { total: Number(total), customers: rows.map((row) => JSON.parse(row.payload)) }
+}
+
+const customerFilterSql = {
+  name: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.name'))",
+  cpf: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.cpf'))",
+  phone: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.phone'))",
+  email: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.email'))",
+  presenceCount: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.presenceCount'))",
+  lastVisitAt: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.lastVisitAt'))",
+  balance: "CONCAT_WS(' ', JSON_UNQUOTE(JSON_EXTRACT(payload, '$.availableBalance')), JSON_UNQUOTE(JSON_EXTRACT(payload, '$.consumption')))",
+  sourceSystem: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.sourceSystem'))",
+}
+const customerFilterFields = new Set(Object.keys(customerFilterSql))
+
+function customerFilterValue(customer, key) {
+  if (key === 'balance') return `${customer.availableBalance ?? ''} ${customer.consumption ?? ''}`
+  return String(customer[key] ?? '')
 }
 
 async function readState() {
@@ -580,6 +616,11 @@ async function sessionUser(request) {
   const token = cookieValue(request, SESSION_COOKIE)
   const session = await findSession(token)
   if (!session) return null
+  const account = (await configuredUsers()).find((user) => String(user.username || user.loginUsername || user.email?.split('@')[0] || '').toLowerCase() === String(session.username).toLowerCase())
+  if (!account || account.active === false) {
+    await removeSession(token)
+    return null
+  }
   return { email: session.email || session.username, username: session.username, role: 'admin', exp: session.expiresAt }
 }
 
@@ -594,7 +635,24 @@ function environmentUsers() {
 
 async function configuredUsers() {
   const storedUsers = await readJsonFile(teamUsersPath, [])
-  const allUsers = [...environmentUsers(), ...(Array.isArray(storedUsers) ? storedUsers : [])]
+  const stored = Array.isArray(storedUsers) ? storedUsers : []
+  const identityOf = (user) => String(user.environmentIdentity || user.username || user.email || '').trim().toLowerCase()
+  const overrides = new Map(stored.map((user) => [identityOf(user), user]))
+  const environment = environmentUsers()
+  const environmentIdentities = new Set(environment.map(identityOf))
+  const mergedEnvironment = environment.map((user) => {
+    const override = overrides.get(identityOf(user))
+    return override ? {
+      ...user,
+      environmentIdentity: identityOf(user),
+      loginUsername: user.username || user.email?.split('@')[0] || '',
+      displayName: typeof override.displayName === 'string' ? override.displayName : user.displayName,
+      email: typeof override.email === 'string' ? override.email : user.email,
+      active: typeof override.active === 'boolean' ? override.active : user.active,
+      managedByEnvironment: true,
+    } : { ...user, environmentIdentity: identityOf(user), loginUsername: user.username || user.email?.split('@')[0] || '', managedByEnvironment: true }
+  })
+  const allUsers = [...mergedEnvironment, ...stored.filter((user) => !environmentIdentities.has(identityOf(user)))]
   const seen = new Set()
   return allUsers.filter((user) => {
     if (typeof user.passwordHash !== 'string' || (typeof user.username !== 'string' && typeof user.email !== 'string')) return false
@@ -605,12 +663,34 @@ async function configuredUsers() {
   })
 }
 
-function publicTeamUsers(users) {
-  return users.filter((user) => user.active !== false).map((user) => ({
-    username: String(user.username || user.email?.split('@')[0] || ''),
+function publicTeamUsers(users, includeInactive = false) {
+  return users.filter((user) => includeInactive || user.active !== false).map((user) => ({
+    username: String(user.username || user.loginUsername || user.email?.split('@')[0] || ''),
     displayName: String(user.displayName || user.name || user.username || user.email?.split('@')[0] || ''),
     email: String(user.email || ''),
+    active: user.active !== false,
+    managedByEnvironment: user.managedByEnvironment === true,
   })).filter((user) => user.username)
+}
+
+function publicConversation(conversation, users, currentUsername) {
+  const team = new Map(publicTeamUsers(users, true).map((user) => [user.username.toLowerCase(), user]))
+  const otherUsernames = (conversation.participants || []).filter((username) => username.toLowerCase() !== currentUsername.toLowerCase())
+  const names = otherUsernames.map((username) => team.get(username.toLowerCase())?.displayName || username)
+  const fullName = names.join(', ') || 'Equipe'
+  return {
+    id: conversation.id,
+    profile: '',
+    username: otherUsernames.join(', '),
+    fullName,
+    title: otherUsernames.length > 1 ? `${otherUsernames.length + 1} pessoas` : 'Equipe',
+    participantUsernames: conversation.participants || [],
+    messages: (conversation.messages || []).map((message) => ({
+      ...message,
+      senderName: team.get(String(message.sender).toLowerCase())?.displayName || message.sender,
+    })),
+    updatedAt: conversation.updatedAt || conversation.createdAt || '',
+  }
 }
 
 function validTask(value, existing = {}, users = []) {
@@ -662,6 +742,12 @@ async function passwordHash(password) {
 function queueTeamUserMutation(operation) {
   const result = teamUserMutationQueue.then(operation)
   teamUserMutationQueue = result.catch(() => {})
+  return result
+}
+
+function queueChatMutation(operation) {
+  const result = chatMutationQueue.then(operation, operation)
+  chatMutationQueue = result.catch(() => {})
   return result
 }
 
@@ -729,7 +815,7 @@ function publicFormData(state, slug) {
   const eventIds = new Set(configs.map((form) => form.eventId))
   const events = state.events.filter((event) => event.active && eventIds.has(event.id))
   const kind = key === 'DJS' ? 'DJ' : key === 'INFLUENCIADORES' ? 'INFLUENCIADORES' : ''
-  const people = kind ? state.people.filter((person) => person.active && person.kind === kind && person.eventIds.some((id) => eventIds.has(id))).map(({ id, kind: personKind, name, eventIds: linkedEvents, eventDetails }) => ({
+  const people = kind ? state.people.filter((person) => person.active && person.kind === kind && person.eventIds.some((id) => eventIds.has(id))).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })).map(({ id, kind: personKind, name, eventIds: linkedEvents, eventDetails }) => ({
     id, kind: personKind, name,
     eventIds: linkedEvents.filter((id) => eventIds.has(id)),
     eventDetails: Object.fromEntries(Object.entries(eventDetails || {}).filter(([id]) => eventIds.has(id))),
@@ -901,7 +987,8 @@ const server = createServer(async (request, response) => {
       const users = await configuredUsers()
       if (!users.length) return sendJson(response, 503, { error: 'O acesso seguro ainda não foi configurado pelo administrador.' })
       const user = users.find((item) => {
-        const configuredUsername = String(item.username || '').trim().toLowerCase()
+        if (item.active === false) return false
+        const configuredUsername = String(item.username || item.loginUsername || '').trim().toLowerCase()
         const legacyEmail = typeof item.email === 'string' ? item.email.trim().toLowerCase() : ''
         const legacyUsername = legacyEmail.split('@')[0]
         return configuredUsername === username || (legacyEmail && (legacyUsername === username || legacyEmail === username))
@@ -916,7 +1003,7 @@ const server = createServer(async (request, response) => {
       const sessionTtl = rememberMe ? REMEMBERED_SESSION_TTL : SESSION_TTL
       const token = randomBytes(32).toString('base64url')
       const expiresAt = Date.now() + sessionTtl
-      const accountUsername = String(user.username || user.email.split('@')[0]).trim()
+      const accountUsername = String(user.username || user.loginUsername || user.email.split('@')[0]).trim()
       await storeSession(token, { username: accountUsername, email: user.email || '', expiresAt })
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(sessionTtl / 1000)}${secureCookie(request)}`)
       return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
@@ -933,7 +1020,7 @@ const server = createServer(async (request, response) => {
     }
     if (url.pathname === '/api/team' && request.method === 'GET') {
       if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
-      return sendJson(response, 200, { users: publicTeamUsers(await configuredUsers()) })
+      return sendJson(response, 200, { users: publicTeamUsers(await configuredUsers(), true) })
     }
     if (url.pathname === '/api/team' && request.method === 'POST') {
       if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
@@ -949,7 +1036,7 @@ const server = createServer(async (request, response) => {
       const hash = await passwordHash(password)
       const result = await queueTeamUserMutation(async () => {
         const users = await configuredUsers()
-        if (users.some((user) => String(user.username || '').trim().toLowerCase() === username)) {
+        if (users.some((user) => String(user.username || user.loginUsername || user.email?.split('@')[0] || '').trim().toLowerCase() === username)) {
           const error = new Error('Este nome de usuário já está cadastrado.')
           error.status = 409
           throw error
@@ -962,9 +1049,115 @@ const server = createServer(async (request, response) => {
         const storedUsers = await readJsonFile(teamUsersPath, [])
         const next = [...(Array.isArray(storedUsers) ? storedUsers : []), { username, displayName, email, passwordHash: hash, active: true, createdAt: new Date().toISOString() }]
         await writeJsonFile(teamUsersPath, next)
-        return { username, displayName, email }
+        return { username, displayName, email, active: true, managedByEnvironment: false }
       })
       return sendJson(response, 201, { user: result })
+    }
+    if (url.pathname.startsWith('/api/team/') && request.method === 'PUT') {
+      const session = await sessionUser(request)
+      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const targetUsername = decodeURIComponent(url.pathname.slice('/api/team/'.length)).trim().toLowerCase()
+      const value = await bodyJson(request)
+      const displayName = String(value.displayName || '').trim()
+      const email = String(value.email || '').trim().toLowerCase()
+      const active = value.active
+      const password = String(value.password || '')
+      if (displayName.length < 2 || displayName.length > 100) return sendJson(response, 400, { error: 'Informe um nome de exibição entre 2 e 100 caracteres.' })
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(response, 400, { error: 'Informe um e-mail válido.' })
+      if (typeof active !== 'boolean') return sendJson(response, 400, { error: 'Informe se o acesso ficará ativo.' })
+      if (password && (password.length < 12 || password.length > 128)) return sendJson(response, 400, { error: 'A nova senha deve ter entre 12 e 128 caracteres.' })
+      if (!active && session.username.toLowerCase() === targetUsername) return sendJson(response, 400, { error: 'Você não pode desativar o próprio acesso durante esta sessão.' })
+      const result = await queueTeamUserMutation(async () => {
+        const users = await configuredUsers()
+        const current = users.find((user) => String(user.username || user.loginUsername || user.email?.split('@')[0] || '').trim().toLowerCase() === targetUsername)
+        if (!current) {
+          const error = new Error('Este usuário não foi encontrado.')
+          error.status = 404
+          throw error
+        }
+        if (current.managedByEnvironment && password) {
+          const error = new Error('A senha desta conta é gerenciada pelas configurações do servidor.')
+          error.status = 409
+          throw error
+        }
+        if (users.some((user) => String(user.username || user.loginUsername || user.email?.split('@')[0] || '').trim().toLowerCase() !== targetUsername && String(user.email || '').trim().toLowerCase() === email)) {
+          const error = new Error('Este e-mail já está vinculado a outra conta.')
+          error.status = 409
+          throw error
+        }
+        const storedUsers = await readJsonFile(teamUsersPath, [])
+        const next = Array.isArray(storedUsers) ? [...storedUsers] : []
+        const currentIdentity = String(current.environmentIdentity || current.username || current.email || targetUsername).trim().toLowerCase()
+        const storedIndex = next.findIndex((user) => String(user.environmentIdentity || user.username || user.email || '').trim().toLowerCase() === currentIdentity)
+        const record = { ...(storedIndex >= 0 ? next[storedIndex] : {}), username: current.username || current.email || targetUsername, environmentIdentity: current.environmentIdentity, displayName, email, active }
+        if (current.managedByEnvironment) delete record.passwordHash
+        else record.passwordHash = password ? await passwordHash(password) : current.passwordHash
+        record.updatedAt = new Date().toISOString()
+        if (storedIndex >= 0) next[storedIndex] = record
+        else next.push(record)
+        await writeJsonFile(teamUsersPath, next)
+        return { username: targetUsername, displayName, email, active, managedByEnvironment: current.managedByEnvironment === true }
+      })
+      return sendJson(response, 200, { user: result })
+    }
+    if (url.pathname === '/api/chats' && request.method === 'GET') {
+      const session = await sessionUser(request)
+      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const users = await configuredUsers()
+      const conversations = await readJsonFile(chatsPath, [])
+      const visible = (Array.isArray(conversations) ? conversations : [])
+        .filter((conversation) => Array.isArray(conversation.participants) && conversation.participants.includes(session.username))
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+        .map((conversation) => publicConversation(conversation, users, session.username))
+      return sendJson(response, 200, { currentUsername: session.username, users: publicTeamUsers(users).filter((user) => user.username.toLowerCase() !== session.username.toLowerCase()), conversations: visible })
+    }
+    if (url.pathname === '/api/chats' && request.method === 'POST') {
+      const session = await sessionUser(request)
+      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request)
+      if (!Array.isArray(value.usernames) || value.usernames.length < 1 || value.usernames.length > 19) return sendJson(response, 400, { error: 'Selecione de 1 a 19 pessoas para iniciar uma conversa.' })
+      const users = await configuredUsers()
+      const activeUsers = publicTeamUsers(users)
+      const byUsername = new Map(activeUsers.map((user) => [user.username.toLowerCase(), user.username]))
+      const recipients = [...new Set(value.usernames.map((item) => String(item).trim().toLowerCase()))]
+      if (recipients.some((username) => !username || username === session.username.toLowerCase() || !byUsername.has(username))) return sendJson(response, 400, { error: 'A conversa inclui uma conta inativa ou inválida.' })
+      const participants = [...new Set([session.username, ...recipients.map((username) => byUsername.get(username))])].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }))
+      const conversation = await queueChatMutation(async () => {
+        const current = await readJsonFile(chatsPath, [])
+        const conversations = Array.isArray(current) ? current : []
+        const participantSet = new Set(participants.map((username) => username.toLowerCase()))
+        const existing = conversations.find((item) => Array.isArray(item.participants) && item.participants.length === participants.length && item.participants.every((username) => participantSet.has(String(username).toLowerCase())))
+        if (existing) return existing
+        const created = { id: `chat-${Date.now().toString(36)}-${randomBytes(5).toString('hex')}`, participants, messages: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+        await writeJsonFile(chatsPath, [...conversations, created])
+        return created
+      })
+      return sendJson(response, 201, { conversation: publicConversation(conversation, users, session.username) })
+    }
+    const chatMessageMatch = url.pathname.match(/^\/api\/chats\/([^/]+)\/messages$/)
+    if (chatMessageMatch && request.method === 'POST') {
+      const session = await sessionUser(request)
+      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request)
+      const messageText = String(value.message || '').trim()
+      if (!messageText || messageText.length > 2000) return sendJson(response, 400, { error: 'Escreva uma mensagem de até 2.000 caracteres.' })
+      const users = await configuredUsers()
+      const conversation = await queueChatMutation(async () => {
+        const current = await readJsonFile(chatsPath, [])
+        const conversations = Array.isArray(current) ? [...current] : []
+        const index = conversations.findIndex((item) => item.id === decodeURIComponent(chatMessageMatch[1]) && item.participants?.includes(session.username))
+        if (index < 0) {
+          const error = new Error('Conversa não encontrada.')
+          error.status = 404
+          throw error
+        }
+        const previous = conversations[index]
+        const message = { id: `message-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`, sender: session.username, message: messageText, timestamp: new Date().toISOString() }
+        conversations[index] = { ...previous, messages: [...(previous.messages || []), message], updatedAt: message.timestamp }
+        await writeJsonFile(chatsPath, conversations)
+        return conversations[index]
+      })
+      return sendJson(response, 201, { conversation: publicConversation(conversation, users, session.username) })
     }
     if (url.pathname === '/api/tasks' && request.method === 'GET') {
       if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
@@ -1054,7 +1247,16 @@ const server = createServer(async (request, response) => {
       const query = String(url.searchParams.get('q') || '').trim().toLowerCase()
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
-      return sendJson(response, 200, await queryCustomers(query, offset, limit))
+      let filters = {}
+      const rawFilters = url.searchParams.get('filters')
+      if (rawFilters) {
+        try {
+          filters = JSON.parse(rawFilters)
+        } catch {
+          return sendJson(response, 400, { error: 'Os filtros por coluna são inválidos.' })
+        }
+      }
+      return sendJson(response, 200, await queryCustomers(query, offset, limit, filters))
     }
     if (request.method === 'POST' && url.pathname === '/api/customers/import') {
       if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
@@ -1128,4 +1330,5 @@ await initializeMySql()
 server.listen(port, '0.0.0.0', () => {
   console.log(`Central Verdant disponível na porta ${port} (${mysqlPool ? 'MySQL' : 'JSON'})`)
 })
+
 
