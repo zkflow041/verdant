@@ -267,6 +267,8 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     }
     const publicDjs = await (await fetch(`${baseUrl}/api/public/forms/djs`)).json()
     assert.deepEqual(publicDjs.people.find((person) => person.id === 'qa-dj-friday').eventIds, ['qa-friday'])
+    const publicDjsForSaturday = publicDjs.people.filter((person) => person.eventIds.includes('qa-saturday')).map((person) => person.name)
+    assert.deepEqual(publicDjsForSaturday, [...publicDjsForSaturday].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })))
 
     const postRegistration = (body) => fetch(`${baseUrl}/api/registrations`, {
       method: 'POST',
