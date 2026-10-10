@@ -748,7 +748,7 @@ function CustomerImportPanel() {
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
 
-  const loadCustomers = useCallback(async (nextOffset = 0, search = '', filters: Record<CustomerColumnFilterKey, string>) => {
+  const loadCustomers = useCallback(async (nextOffset: number, search: string, filters: Record<CustomerColumnFilterKey, string>) => {
     setLoading(true)
     try {
       const params = new URLSearchParams({ q: search, offset: String(nextOffset), limit: '50' })
