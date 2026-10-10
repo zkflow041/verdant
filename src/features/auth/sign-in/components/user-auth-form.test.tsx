@@ -64,9 +64,24 @@ describe('UserAuthForm', () => {
     expect(fetch).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({
       method: 'POST',
       credentials: 'same-origin',
-      body: JSON.stringify({ username: 'bruno', password: 'UmaSenhaForte2026!' }),
+      body: JSON.stringify({ username: 'bruno', password: 'UmaSenhaForte2026!', rememberMe: false }),
     }))
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/', replace: true }))
+  })
+
+  it('remembers the username and requests a persistent session when selected', async () => {
+    await screen.rerender(<UserAuthForm appearance='verdant' />)
+    const usernameInput = screen.getByRole('textbox', { name: /nome de usuário/i })
+    await userEvent.fill(usernameInput, 'bruno')
+    await userEvent.fill(passwordInput, 'UmaSenhaForte2026!')
+    await userEvent.click(screen.getByRole('checkbox', { name: /salvar usuário e senha/i }))
+    await userEvent.click(signInButton)
+
+    await vi.waitFor(() => expect(setUserMock).toHaveBeenCalledWith(user))
+    expect(localStorage.getItem('verdant-remembered-username')).toBe('bruno')
+    expect(fetch).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({
+      body: JSON.stringify({ username: 'bruno', password: 'UmaSenhaForte2026!', rememberMe: true }),
+    }))
   })
 
   it('shows the server rejection without saving a client-side token', async () => {
