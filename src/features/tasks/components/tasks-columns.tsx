@@ -56,7 +56,7 @@ export const tasksColumns: ColumnDef<Task>[] = [
       <TaskColumnHeader column={column} title='Tarefa' />
     ),
     meta: { className: 'w-32 max-w-32', tdClassName: 'overflow-hidden' },
-    cell: ({ row }) => <div className='w-32 max-w-full truncate font-mono text-xs' title={String(row.getValue('id'))}>{row.getValue('id')}</div>,
+    cell: ({ row }) => <div className='w-32 max-w-full truncate font-mono text-xs' title={row.original.id}>{row.original.id}</div>,
     enableSorting: false,
     enableHiding: false,
   },
@@ -75,7 +75,7 @@ export const tasksColumns: ColumnDef<Task>[] = [
       return (
         <div className='flex min-w-0 items-center gap-2'>
           {label && <Badge className='shrink-0' variant='outline'><LocalizedText text={label.label} /></Badge>}
-          <span className='min-w-0 truncate font-medium' title={String(row.getValue('title'))}>{row.getValue('title')}</span>
+          <span className='min-w-0 truncate font-medium' title={row.original.title}>{row.original.title}</span>
         </div>
       )
     },

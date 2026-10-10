@@ -37,8 +37,8 @@ export function Chats() {
   const [currentUsername, setCurrentUsername] = useState('')
   const [chatLoading, setChatLoading] = useState(true)
   const [chatError, setChatError] = useState('')
-  const [selectedUser, setSelectedUser] = useState<ChatUser | null>(null)
-  const [mobileSelectedUser, setMobileSelectedUser] = useState<ChatUser | null>(
+  const [selectedUser, setSelectedUser] = useState<TeamConversation | null>(null)
+  const [mobileSelectedUser, setMobileSelectedUser] = useState<TeamConversation | null>(
     null
   )
   const [createConversationDialogOpened, setCreateConversationDialog] =
@@ -78,7 +78,7 @@ export function Chats() {
   const filteredTeamUsers = teamUsers.filter(({ fullName, username }) => `${fullName} ${username}`.toLowerCase().includes(search.trim().toLowerCase()))
 
   const currentMessage = selectedUser?.messages.reduce(
-    (acc: Record<string, Convo[]>, obj) => {
+    (acc: Record<string, TeamConversation['messages']>, obj) => {
       const key = format(new Date(obj.timestamp), 'd MMM, yyyy', { locale: dateLocale })
 
       // Criar an array for the category if it doesn't exist
