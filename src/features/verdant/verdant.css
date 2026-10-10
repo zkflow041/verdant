@@ -45,6 +45,14 @@
 .verdant-editor-summary div { display: grid; gap: 2px; flex: 1; }
 .verdant-editor-summary b { font-size: 19px; }
 .verdant-editor-summary span { color: var(--muted-foreground); font-size: 11px; }
+.verdant-event-list-selection { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.verdant-event-list-selection legend { padding: 0 5px; color: var(--foreground); font-size: 12px; font-weight: 650; }
+.verdant-event-list-selection>p { margin: 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
+.verdant-event-list-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.verdant-event-list-option { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--foreground); font-size: 12px; font-weight: 500; cursor: pointer; }
+.verdant-event-list-option input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: #347352; }
+.verdant-event-list-option span { min-width: 0; }
+@media (max-width: 640px) { .verdant-event-list-options { grid-template-columns: 1fr; } }
 .verdant-section-block { margin-top: 28px; }
 .verdant-subheading,.verdant-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
 .verdant-subheading h2,.verdant-list-heading h2 { margin: 0 0 3px; font-size: 17px; font-weight: 680; }

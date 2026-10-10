@@ -5,7 +5,7 @@ export function SettingsDisplay() {
   return (
     <ContentSection
       title='Exibição'
-      desc='Ative ou desative os itens que deseja exibir no painel.'
+      desc='Escolha quais áreas aparecem no menu e quais módulos são exibidos no Resumo.'
     >
       <DisplayForm />
     </ContentSection>
