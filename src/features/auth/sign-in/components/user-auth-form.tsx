@@ -35,6 +35,7 @@ export function UserAuthForm({
   ...props
 }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
   const navigate = useNavigate()
   const { auth } = useAuthStore()
   const formSchema = z.object({
@@ -61,7 +62,7 @@ export function UserAuthForm({
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify(appearance === 'verdant'
-          ? { username: data.email, password: data.password }
+          ? { username: data.email, password: data.password, rememberMe }
           : data),
       })
       const result = await response.json() as { error?: string; user?: { accountNo: string; email: string; role: string[]; exp: number } }
@@ -112,12 +113,18 @@ export function UserAuthForm({
                 </>
               )}
               <FormControl>
-                <PasswordInput placeholder='********' {...field} />
+                <PasswordInput placeholder='********' autoComplete='current-password' {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
+        {appearance === 'verdant' && (
+          <label className='flex cursor-pointer items-center gap-2 text-sm text-muted-foreground'>
+            <input type='checkbox' checked={rememberMe} onChange={(event) => setRememberMe(event.currentTarget.checked)} />
+            Manter conectado neste dispositivo por até 30 dias
+          </label>
+        )}
         <Button className={cn('mt-2', appearance === 'verdant' && 'verdant-login-button')} disabled={isLoading}>
           {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
           Entrar

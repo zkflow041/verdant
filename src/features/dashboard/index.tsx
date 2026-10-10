@@ -18,18 +18,26 @@ import { Analytics } from './components/analytics'
 import { Overview } from './components/overview'
 import { RecentSales } from './components/recent-sales'
 import { DashboardVerdantShortcut, VerdantReports } from '@/features/verdant'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { CalendarClock } from 'lucide-react'
 import { useVerdantStore } from '@/features/verdant/store'
 
 export function Dashboard() {
   const data = useVerdantStore((state) => state.data)
   const initialize = useVerdantStore((state) => state.initialize)
+  const [clock, setClock] = useState(() => Date.now())
   useEffect(() => { void initialize() }, [initialize])
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const activeEvents = data.events.filter((event) => event.active).length
-  const enabledForms = data.forms.filter((form) => form.enabled).length
-  const activeProfessionals = data.people.filter((person) => person.active).length
-  const activeDjs = data.people.filter((person) => person.active && person.kind === 'DJ').length
-  const activeInfluencers = data.people.filter((person) => person.active && person.kind === 'INFLUENCIADORES').length
+  const eventsToClose = data.events.filter((event) => event.active && data.forms.some((form) => {
+    if (!form.enabled || form.eventId !== event.id) return false
+    const cutoff = form.cutoff || (form.key === 'ANIVERSARIO' ? '15:00' : '19:00')
+    const closeAt = Date.parse(event.date + 'T' + cutoff + ':00-03:00')
+    return Number.isFinite(closeAt) && closeAt > clock
+  })).length
   return (
     <>
       <Header>
@@ -58,7 +66,7 @@ export function Dashboard() {
             </TabsList>
           </div>
           <TabsContent value='overview' className='space-y-4'>
-            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-3'>
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
                   <CardTitle className='text-sm font-medium'>Inscrições recebidas</CardTitle>
@@ -87,34 +95,20 @@ export function Dashboard() {
               </Card>
               <Card>
                 <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Opções de lista habilitadas</CardTitle>
-                  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeLinecap='round' strokeLinejoin='round' strokeWidth='2' className='h-4 w-4 text-muted-foreground'>
-                    <rect width='20' height='14' x='2' y='5' rx='2' />
-                    <path d='M2 10h20' />
-                  </svg>
+                  <CardTitle className='text-sm font-medium'>Eventos para encerrar</CardTitle>
+                  <CalendarClock className='h-4 w-4 text-muted-foreground' aria-hidden='true' />
                 </CardHeader>
                 <CardContent>
-                  <div className='text-2xl font-bold'>{enabledForms}</div>
-                  <p className='text-xs text-muted-foreground'>Combinações de formulário e evento</p>
+                  <div className='text-2xl font-bold'>{eventsToClose}</div>
+                  <p className='text-xs text-muted-foreground'>Com listas habilitadas antes do prazo final</p>
                 </CardContent>
               </Card>
-              <Card>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>Profissionais cadastrados</CardTitle>
-                  <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeLinecap='round' strokeLinejoin='round' strokeWidth='2' className='h-4 w-4 text-muted-foreground'>
-                    <path d='M22 12h-4l-3 9L9 3l-3 9H2' />
-                  </svg>
-                </CardHeader>
-                <CardContent>
-                  <div className='text-2xl font-bold'>{activeProfessionals}</div>
-                  <p className='text-xs text-muted-foreground'>{activeDjs} DJs · {activeInfluencers} Influencers ativos</p>
-                </CardContent>
-              </Card>
+
             </div>
             <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
               <Card className='col-span-1 lg:col-span-4'>
-                <CardHeader><CardTitle>Agenda e inscrições por período</CardTitle><CardDescription>Alterne entre eventos agendados, inscrições totais e inscrições separadas por lista.</CardDescription></CardHeader>
-                <CardContent className='ps-2'><Overview registrations={data.registrations} events={data.events} /></CardContent>
+                <CardHeader><CardTitle>Inscrições por lista</CardTitle><CardDescription>Resumo horizontal da semana, com as cores de cada formulário.</CardDescription></CardHeader>
+                <CardContent className='ps-2'><Overview registrations={data.registrations} /></CardContent>
               </Card>
               <Card className='col-span-1 lg:col-span-3'>
                 <CardHeader>

@@ -533,12 +533,29 @@ function CustomerImportPanel() {
     } finally { setImporting(false) }
   }
 
+function downloadCustomerImportTemplate() {
+  const headers = [
+    'customer_key', 'source_systems', 'source_identifiers', 'name', 'name_variants',
+    'cpf', 'email', 'email_alternates', 'phone', 'phone_alternates', 'gender',
+    'birthday', 'app_active', 'presence_count', 'first_entry_at', 'last_visit_at',
+    'available_balance', 'consumption', 'source_event_id', 'first_interaction_at',
+    'first_use', 'registration_lists', 'registration_count', 'match_basis', 'quality_flags',
+  ]
+  const csv = String.fromCharCode(0xFEFF) + headers.join(',') + '\r\n'
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'verdant-modelo-importacao-clientes.csv'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
   const flagged = preview?.filter((customer) => customer.qualityFlags.length).length ?? 0
   return <Card className='mb-5'>
     <CardHeader><div className='flex items-start justify-between gap-3'><div><CardTitle>Base histórica de clientes</CardTitle><CardDescription>Importe o Excel ou CSV de origem. O sistema seleciona os campos úteis para identificação e conferência, sem levar as colunas operacionais que não serão usadas.</CardDescription></div><div className='verdant-export-icon'><FileSpreadsheet size={18} /></div></div></CardHeader>
     <CardContent className='space-y-4'>
       <div className='rounded-lg border bg-muted/30 p-3 text-sm'><b>Campos importados:</b> identificador de origem, nome, CPF, WhatsApp, e-mail, aniversário, presenças, primeira entrada, última visita, saldo, consumo, ID do evento e data da primeira interação. <span className='text-muted-foreground'>Gênero, aplicativo ativo e primeira utilização ficam de fora. Consentimento de marketing não existe no arquivo e não será presumido.</span></div>
-      <div className='flex flex-wrap items-center gap-3'><label className='verdant-search-field max-w-full cursor-pointer'><Upload size={16} /><span>Selecionar arquivo .xlsx ou .csv</span><input className='sr-only' type='file' accept='.xlsx,.csv' disabled={loading || importing} onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} /></label><span className='text-sm text-muted-foreground'>{fileName || 'A importação mostra uma prévia antes de gravar.'}</span>{loading && <span className='text-sm'>Lendo arquivo…</span>}</div>
+      <div className='flex flex-wrap items-center gap-3'><label className='verdant-search-field max-w-full cursor-pointer'><Upload size={16} /><span>Selecionar arquivo .xlsx ou .csv</span><input className='sr-only' type='file' accept='.xlsx,.csv' disabled={loading || importing} onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} /></label><Button type='button' variant='outline' size='sm' onClick={downloadCustomerImportTemplate}><ArrowDownToLine size={15} />Baixar modelo CSV</Button><span className='text-sm text-muted-foreground'>{fileName || 'A importação mostra uma prévia antes de gravar.'}</span>{loading && <span className='text-sm'>Lendo arquivo…</span>}</div><p className='text-xs text-muted-foreground'>No modelo, <b>customer_key</b> (identificador) e <b>name</b> (nome) são obrigatórios.</p>
       {preview && <div className='space-y-3 rounded-lg border p-4'>
         <div><b>Prévia antes de importar</b><p className='text-sm text-muted-foreground'>{preview.length.toLocaleString('pt-BR')} linhas prontas · {flagged.toLocaleString('pt-BR')} com campos para revisão · {skipped.toLocaleString('pt-BR')} sem identificador/nome ignoradas · {duplicateRows.toLocaleString('pt-BR')} repetidas por identificador ou CPF válido serão atualizadas, sem criar nova ficha · {possibleDuplicateRows.toLocaleString('pt-BR')} possíveis duplicidades por contato ficam marcadas para conferência.</p><p className='mt-1 text-sm text-muted-foreground'>Correspondência automática somente por identificador de origem ou CPF válido. Nome, e-mail e telefone repetidos não são unificados automaticamente.</p></div>
         {flagged > 0 && <div className='flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100'><AlertTriangle size={17} className='mt-0.5 shrink-0' /><span>Registros com CPF, data, e-mail ou telefone fora do padrão serão importados marcados para revisão; não serão apagados silenciosamente nem usados como chave para mesclar.</span></div>}

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -21,6 +21,7 @@ const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
 const SESSION_TTL = 12 * 60 * 60 * 1000
+const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const sessions = new Map()
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
@@ -68,7 +69,7 @@ async function readJsonFile(filePath, fallback) {
 function writeJsonFile(filePath, value) {
   const storeKey = jsonStoreKey(filePath)
   const json = JSON.stringify(value)
-  writeQueue = writeQueue.then(async () => {
+  const operation = writeQueue.catch(() => {}).then(async () => {
     if (mysqlPool && storeKey && storeKey !== 'customers_legacy') {
       await mysqlPool.execute(
         'INSERT INTO verdant_app_data (store_key, payload) VALUES (?, ?) ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = CURRENT_TIMESTAMP',
@@ -94,7 +95,8 @@ function writeJsonFile(filePath, value) {
     await writeFile(temporary, JSON.stringify(value, null, 2), 'utf8')
     await rename(temporary, filePath)
   })
-  return writeQueue
+  writeQueue = operation
+  return operation
 }
 
 async function initializeMySql() {
@@ -154,6 +156,17 @@ async function initializeMySql() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
 
+  await mysqlPool.query(`
+    CREATE TABLE IF NOT EXISTS verdant_sessions (
+      token_hash CHAR(64) NOT NULL PRIMARY KEY,
+      username VARCHAR(80) NOT NULL,
+      email VARCHAR(254) NOT NULL DEFAULT '',
+      expires_at BIGINT NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_verdant_session_expiry (expires_at),
+      INDEX idx_verdant_session_user (username)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
   const stores = [
     ['verdant_state', dataPath, JSON.parse(await readFile(seedPath, 'utf8'))],
     ['tasks', tasksPath, []],
@@ -417,11 +430,24 @@ function cookieValue(request, name) {
   return (request.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix))?.slice(prefix.length) || ''
 }
 
-function sessionUser(request) {
+async function sessionUser(request) {
   const token = cookieValue(request, SESSION_COOKIE)
-  const session = token ? sessions.get(token) : null
+  if (!token) return null
+  let session = sessions.get(token) || null
+  if (!session && mysqlPool) {
+    const tokenHash = createHash('sha256').update(token).digest('hex')
+    const [rows] = await mysqlPool.execute(
+      'SELECT username, email, expires_at FROM verdant_sessions WHERE token_hash = ? LIMIT 1',
+      [tokenHash],
+    )
+    if (rows.length) session = { username: rows[0].username, email: rows[0].email || '', expiresAt: Number(rows[0].expires_at), persistent: true }
+  }
   if (!session || session.expiresAt <= Date.now()) {
-    if (token) sessions.delete(token)
+    sessions.delete(token)
+    if (mysqlPool) {
+      const tokenHash = createHash('sha256').update(token).digest('hex')
+      await mysqlPool.execute('DELETE FROM verdant_sessions WHERE token_hash = ? OR expires_at <= ?', [tokenHash, Date.now()])
+    }
     return null
   }
   return { email: session.email || session.username, username: session.username, role: 'admin', exp: session.expiresAt }
@@ -713,28 +739,45 @@ const server = createServer(async (request, response) => {
       }
       loginAttempts.delete(ip)
       const token = randomBytes(32).toString('base64url')
-      const expiresAt = Date.now() + SESSION_TTL
+      const rememberMe = payload.rememberMe === true
+      const ttl = rememberMe ? REMEMBERED_SESSION_TTL : SESSION_TTL
+      const expiresAt = Date.now() + ttl
       const accountUsername = String(user.username || user.email.split('@')[0]).trim()
-      sessions.set(token, { username: accountUsername, email: user.email || '', expiresAt })
-      response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL / 1000)}${secureCookie(request)}`)
+      if (rememberMe && mysqlPool) {
+        const tokenHash = createHash('sha256').update(token).digest('hex')
+        await mysqlPool.execute('DELETE FROM verdant_sessions WHERE expires_at <= ?', [Date.now()])
+        await mysqlPool.execute(
+          'INSERT INTO verdant_sessions (token_hash, username, email, expires_at) VALUES (?, ?, ?, ?)',
+          [tokenHash, accountUsername, user.email || '', expiresAt],
+        )
+      } else {
+        sessions.set(token, { username: accountUsername, email: user.email || '', expiresAt })
+      }
+      response.setHeader('Set-Cookie', SESSION_COOKIE + '=' + token + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + Math.floor(ttl / 1000) + secureCookie(request))
       return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
     }
     if (request.method === 'GET' && url.pathname === '/api/auth/session') {
-      const user = sessionUser(request)
+      const user = await sessionUser(request)
       return user ? sendJson(response, 200, { user: { ...user, accountNo: 'verdant-team', role: ['admin'] } }) : sendJson(response, 401, { authenticated: false })
     }
     if (request.method === 'POST' && url.pathname === '/api/auth/logout') {
       const token = cookieValue(request, SESSION_COOKIE)
-      if (token) sessions.delete(token)
+      if (token) {
+        sessions.delete(token)
+        if (mysqlPool) {
+          const tokenHash = createHash('sha256').update(token).digest('hex')
+          await mysqlPool.execute('DELETE FROM verdant_sessions WHERE token_hash = ?', [tokenHash])
+        }
+      }
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie(request)}`)
       return sendJson(response, 200, { ok: true })
     }
     if (url.pathname === '/api/team' && request.method === 'GET') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       return sendJson(response, 200, { users: publicTeamUsers(await configuredUsers()) })
     }
     if (url.pathname === '/api/team' && request.method === 'POST') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       const displayName = String(value.displayName || '').trim()
       const username = String(value.username || '').trim().toLowerCase()
@@ -765,11 +808,11 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, { user: result })
     }
     if (url.pathname === '/api/tasks' && request.method === 'GET') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       return sendJson(response, 200, { tasks: await readJsonFile(tasksPath, []) })
     }
     if (url.pathname === '/api/tasks' && request.method === 'POST') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       const tasks = await readJsonFile(tasksPath, [])
       const task = validTask(value, {}, await configuredUsers())
@@ -778,7 +821,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, task)
     }
     if (url.pathname === '/api/tasks/import' && request.method === 'POST') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       if (!Array.isArray(value.tasks) || value.tasks.length < 1 || value.tasks.length > 500) return sendJson(response, 400, { error: 'O arquivo precisa conter de 1 a 500 tarefas.' })
       const current = await readJsonFile(tasksPath, [])
@@ -788,7 +831,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, { tasks: imported })
     }
     if (url.pathname.startsWith('/api/tasks/') && request.method === 'PUT') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
       const value = await bodyJson(request)
       const tasks = await readJsonFile(tasksPath, [])
@@ -799,7 +842,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, tasks[index])
     }
     if (url.pathname.startsWith('/api/tasks/') && request.method === 'DELETE') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
       const tasks = await readJsonFile(tasksPath, [])
       if (!tasks.some((item) => item.id === id)) return sendJson(response, 404, { error: 'Tarefa não encontrada.' })
@@ -807,13 +850,13 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true })
     }
     if (url.pathname === '/api/preferences' && request.method === 'GET') {
-      const user = sessionUser(request)
+      const user = await sessionUser(request)
       if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const preferences = await readJsonFile(preferencesPath, {})
       return sendJson(response, 200, preferences[user.username] || { navigation: [] })
     }
     if (url.pathname === '/api/preferences' && request.method === 'PUT') {
-      const user = sessionUser(request)
+      const user = await sessionUser(request)
       if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       const allowed = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
@@ -834,14 +877,14 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true, storage: mysqlPool ? 'mysql' : 'json', updatedAt: (await readState()).updatedAt || '' })
     }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const query = String(url.searchParams.get('q') || '').trim().toLowerCase()
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
       return sendJson(response, 200, await queryCustomers(query, offset, limit))
     }
     if (request.method === 'POST' && url.pathname === '/api/customers/import') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       if (!Array.isArray(value.customers) || value.customers.length < 1 || value.customers.length > 500) {
         return sendJson(response, 400, { error: 'Cada envio deve conter de 1 a 500 clientes.' })
@@ -850,11 +893,11 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, result)
     }
     if (request.method === 'GET' && url.pathname === '/api/state') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       return sendJson(response, 200, await readState())
     }
     if (request.method === 'PUT' && url.pathname === '/api/state') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!await sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const next = await bodyJson(request)
       if (!Array.isArray(next.events) || !Array.isArray(next.forms) || !Array.isArray(next.people) || !Array.isArray(next.registrations)) {
         return sendJson(response, 400, { error: 'Estrutura de dados inválida.' })
