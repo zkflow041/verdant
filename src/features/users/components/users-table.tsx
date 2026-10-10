@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { useEffect, useState } from 'react'
 import {
   type SortingState,
@@ -34,6 +35,7 @@ type DataTableProps = {
 }
 
 export function UsersTable({ data, search, navigate }: DataTableProps) {
+  const { translate } = useLanguage()
   // Local UI-only states
   const [rowSelection, setRowSelection] = useState({})
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
@@ -101,23 +103,23 @@ export function UsersTable({ data, search, navigate }: DataTableProps) {
     >
       <DataTableToolbar
         table={table}
-        searchPlaceholder='Filtrar usuários...'
+        searchPlaceholder={translate('Filtrar usuários...')}
         searchKey='username'
         filters={[
           {
             columnId: 'status',
-            title: 'Status',
+            title: translate('Status'),
             options: [
-              { label: 'Ativo', value: 'active' },
-              { label: 'Inativo', value: 'inactive' },
-              { label: 'Convite pendente', value: 'invited' },
-              { label: 'Suspenso', value: 'suspended' },
+              { label: translate('Ativo'), value: 'active' },
+              { label: translate('Inativo'), value: 'inactive' },
+              { label: translate('Convite pendente'), value: 'invited' },
+              { label: translate('Suspenso'), value: 'suspended' },
             ],
           },
           {
             columnId: 'role',
-            title: 'Permissão',
-            options: roles.map((role) => ({ ...role })),
+            title: translate('Permissão'),
+            options: roles.map((role) => ({ ...role, label: translate(role.label) })),
           },
         ]}
       />
@@ -179,9 +181,7 @@ export function UsersTable({ data, search, navigate }: DataTableProps) {
                 <TableCell
                   colSpan={columns.length}
                   className='h-24 text-center'
-                >
-                  Nenhum resultado.
-                </TableCell>
+                >{<LocalizedText text="Nenhum resultado." leadingSpace trailingSpace />}</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -192,3 +192,4 @@ export function UsersTable({ data, search, navigate }: DataTableProps) {
     </div>
   )
 }
+

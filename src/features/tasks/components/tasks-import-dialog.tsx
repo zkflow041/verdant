@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -8,7 +9,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input'
 import { useTasks } from './tasks-provider'
 
-const formSchema = z.object({ file: z.instanceof(FileList).refine((files) => files.length > 0, 'Selecione um arquivo CSV.').refine((files) => files[0]?.name.toLowerCase().endsWith('.csv'), 'Envie um arquivo com extensão .csv.') })
+const createImportSchema = (translate: (text: string) => string) => z.object({ file: z.instanceof(FileList).refine((files) => files.length > 0, translate('Selecione um arquivo CSV.')).refine((files) => files[0]?.name.toLowerCase().endsWith('.csv'), translate('Envie um arquivo com extensão .csv.')) })
 type Props = { open: boolean; onOpenChange: (open: boolean) => void }
 type TaskInput = { title: string; description: string; assignee: string; dueDate: string; status: string; label: string; priority: string }
 
@@ -61,7 +62,9 @@ function tasksFromCsv(source: string): TaskInput[] {
 }
 
 export function TasksImportDialog({ open, onOpenChange }: Props) {
+  const { translate } = useLanguage()
   const { importTasks } = useTasks()
+  const formSchema = createImportSchema(translate)
   const form = useForm<z.infer<typeof formSchema>>({ resolver: zodResolver(formSchema), defaultValues: { file: undefined } })
   const fileRef = form.register('file')
   async function onSubmit() {
@@ -75,13 +78,14 @@ export function TasksImportDialog({ open, onOpenChange }: Props) {
       form.reset()
       onOpenChange(false)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Não foi possível importar o CSV.')
+      toast.error(translate(error instanceof Error ? error.message : 'Não foi possível importar o CSV.'))
     }
   }
   return <Dialog open={open} onOpenChange={(value) => { onOpenChange(value); if (!value) form.reset() }}>
-    <DialogContent className='gap-2 sm:max-w-lg'><DialogHeader className='text-start'><DialogTitle>Importar tarefas</DialogTitle><DialogDescription>CSV com colunas: Título, Descrição, Responsável (nome de usuário), Prazo (AAAA-MM-DD), Status, Categoria e Prioridade.</DialogDescription></DialogHeader>
-      <Form {...form}><form id='task-import-form' onSubmit={form.handleSubmit(onSubmit)}><FormField control={form.control} name='file' render={() => <FormItem className='my-2'><FormLabel>Arquivo CSV</FormLabel><FormControl><Input type='file' accept='.csv,text/csv' {...fileRef} /></FormControl><FormMessage /></FormItem>} /></form></Form>
-      <DialogFooter className='gap-2'><DialogClose asChild><Button variant='outline'>Cancelar</Button></DialogClose><Button type='submit' form='task-import-form'>Importar</Button></DialogFooter>
+    <DialogContent className='gap-2 sm:max-w-lg'><DialogHeader className='text-start'><DialogTitle>{<LocalizedText text="Importar tarefas" />}</DialogTitle><DialogDescription>{<LocalizedText text="CSV com colunas: Título, Descrição, Responsável (nome de usuário), Prazo (AAAA-MM-DD), Status, Categoria e Prioridade." />}</DialogDescription></DialogHeader>
+      <Form {...form}><form id='task-import-form' onSubmit={form.handleSubmit(onSubmit)}><FormField control={form.control} name='file' render={() => <FormItem className='my-2'><FormLabel>{<LocalizedText text="Arquivo CSV" />}</FormLabel><FormControl><Input type='file' accept='.csv,text/csv' {...fileRef} /></FormControl><FormMessage /></FormItem>} /></form></Form>
+      <DialogFooter className='gap-2'><DialogClose asChild><Button variant='outline'>{<LocalizedText text="Cancelar" />}</Button></DialogClose><Button type='submit' form='task-import-form'>{<LocalizedText text="Importar" />}</Button></DialogFooter>
     </DialogContent>
   </Dialog>
 }
+

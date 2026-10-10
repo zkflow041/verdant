@@ -1,4 +1,5 @@
 import seed from './seed.json'
+import { getCurrentLanguage } from '@/context/language-provider'
 
 export type FormKey =
   | 'DJS'
@@ -149,9 +150,9 @@ export function localDateTime(value: string) {
 }
 
 export function formatDate(value: string, options?: Intl.DateTimeFormatOptions) {
-  if (!value) return 'Data não definida'
+  if (!value) return getCurrentLanguage() === 'en' ? 'Date not set' : 'Data não definida'
   const [year, month, day] = value.slice(0, 10).split('-').map(Number)
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(getCurrentLanguage(), {
     day: '2-digit',
     month: 'long',
     ...(options ?? {}),
@@ -161,14 +162,14 @@ export function formatDate(value: string, options?: Intl.DateTimeFormatOptions) 
 export function weekday(value: string) {
   if (!value) return ''
   const [year, month, day] = value.slice(0, 10).split('-').map(Number)
-  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(
+  return new Intl.DateTimeFormat(getCurrentLanguage(), { weekday: 'long' }).format(
     new Date(Date.UTC(year, month - 1, day, 12))
   )
 }
 
 export function money(value: number | string) {
-  if (value === '' || value == null) return 'A informar'
-  return new Intl.NumberFormat('pt-BR', {
+  if (value === '' || value == null) return getCurrentLanguage() === 'en' ? 'To be announced' : 'A informar'
+  return new Intl.NumberFormat(getCurrentLanguage(), {
     style: 'currency',
     currency: 'BRL',
   }).format(Number(value) || 0)

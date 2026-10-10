@@ -1,3 +1,4 @@
+import { LocalizedText } from '@/context/language-provider'
 import { Link } from '@tanstack/react-router'
 import { Logo } from '@/assets/logo'
 import { cn } from '@/lib/utils'
@@ -16,7 +17,7 @@ export function SignIn2() {
         </div>
         <div className='mx-auto flex w-full max-w-sm flex-col justify-center space-y-2'>
           <div className='flex flex-col space-y-2 text-start'>
-            <h2 className='text-lg font-semibold tracking-tight'>Entrar</h2>
+            <h2 className='text-lg font-semibold tracking-tight'>{<LocalizedText text="Entrar" />}</h2>
             <p className='text-sm text-muted-foreground'>
               Informe seu e-mail e senha para acessar{' '}
               <br className='max-sm:hidden' /> sua conta. Ainda não tem uma
@@ -24,9 +25,7 @@ export function SignIn2() {
               <Link
                 to='/sign-up'
                 className='text-nowrap underline underline-offset-4 hover:text-primary'
-              >
-                Criar conta
-              </Link>
+              >{<LocalizedText text="Criar conta" leadingSpace trailingSpace />}</Link>
             </p>
           </div>
           <UserAuthForm />
@@ -35,16 +34,12 @@ export function SignIn2() {
             <a
               href='/terms'
               className='underline underline-offset-4 hover:text-primary'
-            >
-              Termos de serviço
-            </a>{' '}
+            >{<LocalizedText text="Termos de serviço" leadingSpace trailingSpace />}</a>{' '}
             e{' '}
             <a
               href='/privacy'
               className='underline underline-offset-4 hover:text-primary'
-            >
-              Política de privacidade
-            </a>
+            >{<LocalizedText text="Política de privacidade" leadingSpace trailingSpace />}</a>
             .
           </p>
         </div>
@@ -74,3 +69,4 @@ export function SignIn2() {
     </div>
   )
 }
+

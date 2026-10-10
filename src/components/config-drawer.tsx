@@ -26,8 +26,10 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { useSidebar } from './ui/sidebar'
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 
 export function ConfigDrawer() {
+  const { translate } = useLanguage()
   const { setOpen } = useSidebar()
   const { resetDir } = useDirection()
   const { resetTheme } = useTheme()
@@ -46,7 +48,7 @@ export function ConfigDrawer() {
         <Button
           size='icon'
           variant='ghost'
-          aria-label='Abrir configurações de aparência'
+          aria-label={translate('Abrir configurações de aparência')}
           className='rounded-full'
         >
           <Settings aria-hidden='true' />
@@ -54,10 +56,8 @@ export function ConfigDrawer() {
       </SheetTrigger>
       <SheetContent className='flex flex-col'>
         <SheetHeader className='pb-0 text-start'>
-          <SheetTitle>Configurações de aparência</SheetTitle>
-          <SheetDescription>
-            Ajuste a aparência e o layout do painel.
-          </SheetDescription>
+          <SheetTitle>{<LocalizedText text={"Configurações de aparência"} />}</SheetTitle>
+          <SheetDescription>{<LocalizedText text={"Ajuste a aparência e o layout do painel."} />}</SheetDescription>
         </SheetHeader>
         <div className='space-y-6 overflow-y-auto px-4'>
           <ThemeConfig />
@@ -69,10 +69,8 @@ export function ConfigDrawer() {
           <Button
             variant='destructive'
             onClick={handleReset}
-            aria-label='Restaurar todas as configurações padrão'
-          >
-            Restaurar
-          </Button>
+            aria-label={translate('Restaurar todas as configurações padrão')}
+          >{<LocalizedText text={"Restaurar"} />}</Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>
@@ -93,6 +91,7 @@ function SectionTitle({
   resetAriaLabel?: string
   className?: string
 }) {
+  const { translate } = useLanguage()
   return (
     <div
       className={cn(
@@ -100,7 +99,7 @@ function SectionTitle({
         className
       )}
     >
-      {title}
+      <LocalizedText text={title} />
       {showReset && onReset && (
         <Button
           type='button'
@@ -108,7 +107,7 @@ function SectionTitle({
           variant='secondary'
           className='size-4 rounded-full'
           onClick={onReset}
-          aria-label={resetAriaLabel}
+          aria-label={resetAriaLabel ? translate(resetAriaLabel) : undefined}
         >
           <RotateCcw className='size-3' />
         </Button>
@@ -128,11 +127,12 @@ function RadioGroupItem({
   }
   isTheme?: boolean
 }) {
+  const { language, translate } = useLanguage()
   return (
     <Item
       value={item.value}
       className={cn('group outline-none', 'transition duration-200 ease-in')}
-      aria-label={`Selecionar ${item.label.toLowerCase()}`}
+      aria-label={language === 'en' ? `Select ${translate(item.label).toLowerCase()}` : `Selecionar ${item.label.toLowerCase()}`}
       aria-describedby={`${item.value}-description`}
     >
       <div
@@ -143,7 +143,7 @@ function RadioGroupItem({
         )}
         role='img'
         aria-hidden='false'
-        aria-label={`Prévia da opção ${item.label}`}
+        aria-label={language === 'en' ? `Preview of ${translate(item.label)}` : `Prévia da opção ${item.label}`}
       >
         <CircleCheck
           className={cn(
@@ -166,13 +166,14 @@ function RadioGroupItem({
         id={`${item.value}-description`}
         aria-live='polite'
       >
-        {item.label}
+        <LocalizedText text={item.label} />
       </div>
     </Item>
   )
 }
 
 function ThemeConfig() {
+  const { translate } = useLanguage()
   const { defaultTheme, theme, setTheme } = useTheme()
   return (
     <div>
@@ -186,7 +187,7 @@ function ThemeConfig() {
         value={theme}
         onValueChange={setTheme}
         className='grid w-full max-w-md grid-cols-3 gap-4'
-        aria-label='Selecionar tema'
+        aria-label={translate('Selecionar tema')}
         aria-describedby='theme-description'
       >
         {[
@@ -209,14 +210,13 @@ function ThemeConfig() {
           <RadioGroupItem key={item.value} item={item} isTheme />
         ))}
       </Radio>
-      <div id='theme-description' className='sr-only'>
-        Escolha entre o tema do sistema, claro ou escuro.
-      </div>
+      <div id='theme-description' className='sr-only'>{<LocalizedText text={"Escolha entre o tema do sistema, claro ou escuro."} />}</div>
     </div>
   )
 }
 
 function SidebarConfig() {
+  const { translate } = useLanguage()
   const { defaultVariant, variant, setVariant } = useLayout()
   return (
     <div className='max-md:hidden'>
@@ -230,7 +230,7 @@ function SidebarConfig() {
         value={variant}
         onValueChange={setVariant}
         className='grid w-full max-w-md grid-cols-3 gap-4'
-        aria-label='Selecionar estilo do menu lateral'
+        aria-label={translate('Selecionar estilo do menu lateral')}
         aria-describedby='sidebar-description'
       >
         {[
@@ -253,14 +253,13 @@ function SidebarConfig() {
           <RadioGroupItem key={item.value} item={item} />
         ))}
       </Radio>
-      <div id='sidebar-description' className='sr-only'>
-        Escolha entre o menu interno, flutuante ou lateral padrão.
-      </div>
+      <div id='sidebar-description' className='sr-only'>{<LocalizedText text={"Escolha entre o menu interno, flutuante ou lateral padrão."} />}</div>
     </div>
   )
 }
 
 function LayoutConfig() {
+  const { translate } = useLanguage()
   const { open, setOpen } = useSidebar()
   const { defaultCollapsible, collapsible, setCollapsible } = useLayout()
 
@@ -288,7 +287,7 @@ function LayoutConfig() {
           setCollapsible(v as Collapsible)
         }}
         className='grid w-full max-w-md grid-cols-3 gap-4'
-        aria-label='Selecionar estilo de layout'
+        aria-label={translate('Selecionar estilo de layout')}
         aria-describedby='layout-description'
       >
         {[
@@ -311,14 +310,13 @@ function LayoutConfig() {
           <RadioGroupItem key={item.value} item={item} />
         ))}
       </Radio>
-      <div id='layout-description' className='sr-only'>
-        Escolha entre o menu expandido, compacto com ícones ou tela cheia.
-      </div>
+      <div id='layout-description' className='sr-only'>{<LocalizedText text={"Escolha entre o menu expandido, compacto com ícones ou tela cheia."} />}</div>
     </div>
   )
 }
 
 function DirConfig() {
+  const { translate } = useLanguage()
   const { defaultDir, dir, setDir } = useDirection()
   return (
     <div>
@@ -332,7 +330,7 @@ function DirConfig() {
         value={dir}
         onValueChange={setDir}
         className='grid w-full max-w-md grid-cols-3 gap-4'
-        aria-label='Selecionar direção do site'
+        aria-label={translate('Selecionar direção do site')}
         aria-describedby='direction-description'
       >
         {[
@@ -354,9 +352,8 @@ function DirConfig() {
           <RadioGroupItem key={item.value} item={item} />
         ))}
       </Radio>
-      <div id='direction-description' className='sr-only'>
-        Escolha a direção de leitura do site.
-      </div>
+      <div id='direction-description' className='sr-only'>{<LocalizedText text={"Escolha a direção de leitura do site."} />}</div>
     </div>
   )
 }
+

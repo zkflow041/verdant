@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { z } from 'zod'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -24,28 +25,28 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 
-const profileFormSchema = z.object({
+const createProfileFormSchema = (translate: (text: string) => string) => z.object({
   username: z
-    .string('Digite seu nome de usuário.')
-    .min(2, 'O nome de usuário deve ter pelo menos 2 caracteres.')
-    .max(30, 'O nome de usuário deve ter no máximo 30 caracteres.'),
+    .string(translate('Digite seu nome de usuário.'))
+    .min(2, translate('O nome de usuário deve ter pelo menos 2 caracteres.'))
+    .max(30, translate('O nome de usuário deve ter no máximo 30 caracteres.')),
   email: z.email({
     error: (iss) =>
       iss.input === undefined
-        ? 'Selecione um e-mail para exibir.'
+        ? translate('Selecione um e-mail para exibir.')
         : undefined,
   }),
-  bio: z.string().max(160, 'A bio deve ter no máximo 160 caracteres.'),
+  bio: z.string().max(160, translate('A bio deve ter no máximo 160 caracteres.')),
   urls: z
     .array(
       z.object({
-        value: z.url('Digite um endereço válido.'),
+        value: z.url(translate('Digite um endereço válido.')),
       })
     )
     .optional(),
 })
 
-type ProfileFormValues = z.infer<typeof profileFormSchema>
+type ProfileFormValues = z.infer<ReturnType<typeof createProfileFormSchema>>
 
 // This can come from your database or API.
 const defaultValues: Partial<ProfileFormValues> = {
@@ -53,6 +54,8 @@ const defaultValues: Partial<ProfileFormValues> = {
 }
 
 export function ProfileForm() {
+  const { translate } = useLanguage()
+  const profileFormSchema = createProfileFormSchema(translate)
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues,
@@ -75,13 +78,11 @@ export function ProfileForm() {
           name='username'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Usuário</FormLabel>
+              <FormLabel>{<LocalizedText text="Usuário" />}</FormLabel>
               <FormControl>
-                <Input placeholder='Ex.: Equipe Verdant' {...field} />
+                <Input placeholder={translate('Ex.: Equipe Verdant')} {...field} />
               </FormControl>
-              <FormDescription>
-                Este é o nome público exibido no perfil. Você pode alterá-lo uma vez a cada 30 dias.
-              </FormDescription>
+              <FormDescription>{<LocalizedText text="Este é o nome público exibido no perfil. Você pode alterá-lo uma vez a cada 30 dias." leadingSpace trailingSpace />}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -91,11 +92,11 @@ export function ProfileForm() {
           name='email'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>E-mail</FormLabel>
+              <FormLabel>{<LocalizedText text="E-mail" />}</FormLabel>
               <Select onValueChange={field.onChange} defaultValue={field.value}>
                 <FormControl>
                   <SelectTrigger>
-                    <SelectValue placeholder='Selecione um e-mail verificado para exibir' />
+                    <SelectValue placeholder={translate('Selecione um e-mail verificado para exibir')} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
@@ -106,7 +107,7 @@ export function ProfileForm() {
               </Select>
               <FormDescription>
                 Você pode gerenciar os e-mails verificados nas{' '}
-                <Link to='/'>configurações de e-mail</Link>.
+                <Link to='/'>{<LocalizedText text="configurações de e-mail" />}</Link>.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -117,16 +118,16 @@ export function ProfileForm() {
           name='bio'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Biografia</FormLabel>
+              <FormLabel>{<LocalizedText text="Biografia" />}</FormLabel>
               <FormControl>
                 <Textarea
-                  placeholder='Conte um pouco sobre você'
+                  placeholder={translate('Conte um pouco sobre você')}
                   className='resize-none'
                   {...field}
                 />
               </FormControl>
               <FormDescription>
-                Use <span>@menção</span> para criar links para pessoas e organizações.
+                <LocalizedText text='Use @menção para criar links para pessoas e organizações.' />
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -140,12 +141,8 @@ export function ProfileForm() {
               name={`urls.${index}.value`}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className={cn(index !== 0 && 'sr-only')}>
-                    Links
-                  </FormLabel>
-                  <FormDescription className={cn(index !== 0 && 'sr-only')}>
-                    Adicione links do seu site, blog ou redes sociais.
-                  </FormDescription>
+                  <FormLabel className={cn(index !== 0 && 'sr-only')}>{<LocalizedText text="Links" leadingSpace trailingSpace />}</FormLabel>
+                  <FormDescription className={cn(index !== 0 && 'sr-only')}>{<LocalizedText text="Adicione links do seu site, blog ou redes sociais." leadingSpace trailingSpace />}</FormDescription>
                   <FormControl className={cn(index !== 0 && 'mt-1.5')}>
                     <Input {...field} />
                   </FormControl>
@@ -160,12 +157,11 @@ export function ProfileForm() {
             size='sm'
             className='mt-2'
             onClick={() => append({ value: '' })}
-          >
-            Adicionar link
-          </Button>
+          >{<LocalizedText text="Adicionar link" leadingSpace trailingSpace />}</Button>
         </div>
-        <Button type='submit'>Salvar perfil</Button>
+        <Button type='submit'>{<LocalizedText text="Salvar perfil" />}</Button>
       </form>
     </Form>
   )
 }
+

@@ -24,20 +24,21 @@ import {
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
 import { SelectDropdown } from '@/components/select-dropdown'
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { roles } from '../data/data'
 import { type User } from '../data/schema'
 
-const formSchema = z
+const createFormSchema = (translate: (text: string) => string) => z
   .object({
-    firstName: z.string().min(1, 'Informe o nome.'),
-    lastName: z.string().min(1, 'Informe o sobrenome.'),
-    username: z.string().min(1, 'Informe o nome de usuário.'),
-    phoneNumber: z.string().min(1, 'Informe o telefone.'),
+    firstName: z.string().min(1, translate('Informe o nome.')),
+    lastName: z.string().min(1, translate('Informe o sobrenome.')),
+    username: z.string().min(1, translate('Informe o nome de usuário.')),
+    phoneNumber: z.string().min(1, translate('Informe o telefone.')),
     email: z.email({
-      error: (iss) => (iss.input === '' ? 'Informe o e-mail.' : undefined),
+      error: (iss) => (iss.input === '' ? translate('Informe o e-mail.') : undefined),
     }),
     password: z.string().transform((pwd) => pwd.trim()),
-    role: z.string().min(1, 'Selecione uma permissão.'),
+    role: z.string().min(1, translate('Selecione uma permissão.')),
     confirmPassword: z.string().transform((pwd) => pwd.trim()),
     isEdit: z.boolean(),
   })
@@ -47,7 +48,7 @@ const formSchema = z
       return data.password.length > 0
     },
     {
-      message: 'Informe uma senha.',
+      message: translate('Informe uma senha.'),
       path: ['password'],
     }
   )
@@ -57,7 +58,7 @@ const formSchema = z
       return password.length >= 8
     },
     {
-      message: 'A senha deve ter pelo menos 8 caracteres.',
+      message: translate('A senha deve ter pelo menos 8 caracteres.'),
       path: ['password'],
     }
   )
@@ -67,7 +68,7 @@ const formSchema = z
       return /[a-z]/.test(password)
     },
     {
-      message: 'A senha deve conter pelo menos uma letra minúscula.',
+      message: translate('A senha deve conter pelo menos uma letra minúscula.'),
       path: ['password'],
     }
   )
@@ -77,7 +78,7 @@ const formSchema = z
       return /\d/.test(password)
     },
     {
-      message: 'A senha deve conter pelo menos um número.',
+      message: translate('A senha deve conter pelo menos um número.'),
       path: ['password'],
     }
   )
@@ -87,11 +88,11 @@ const formSchema = z
       return password === confirmPassword
     },
     {
-      message: "As senhas não coincidem.",
+      message: translate('As senhas não coincidem.'),
       path: ['confirmPassword'],
     }
   )
-type UserForm = z.infer<typeof formSchema>
+type UserForm = z.infer<ReturnType<typeof createFormSchema>>
 
 type UserActionDialogProps = {
   currentRow?: User
@@ -104,7 +105,9 @@ export function UsersActionDialog({
   open,
   onOpenChange,
 }: UserActionDialogProps) {
+  const { translate } = useLanguage()
   const isEdit = !!currentRow
+  const formSchema = createFormSchema(translate)
   const form = useForm<UserForm>({
     resolver: zodResolver(formSchema),
     defaultValues: isEdit
@@ -145,10 +148,9 @@ export function UsersActionDialog({
     >
       <DialogContent className='sm:max-w-lg'>
         <DialogHeader className='text-start'>
-          <DialogTitle>{isEdit ? 'Editar pessoa' : 'Adicionar pessoa à equipe'}</DialogTitle>
+          <DialogTitle>{translate(isEdit ? 'Editar pessoa' : 'Adicionar pessoa à equipe')}</DialogTitle>
           <DialogDescription>
-            {isEdit ? 'Atualize os dados desta pessoa. ' : 'Cadastre uma nova pessoa. '}
-            {' '}Salve para concluir.
+            {translate(isEdit ? 'Atualize os dados desta pessoa.' : 'Cadastre uma nova pessoa.')} {translate('Salve para concluir.')}
           </DialogDescription>
         </DialogHeader>
         <div className='h-105 w-[calc(100%+0.75rem)] overflow-y-auto py-1 pe-3'>
@@ -163,12 +165,10 @@ export function UsersActionDialog({
                 name='firstName'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>
-                      Nome
-                    </FormLabel>
+                    <FormLabel className='col-span-2 text-end'>{<LocalizedText text="Nome" leadingSpace trailingSpace />}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder='Ex.: Ana'
+                        placeholder={translate('Ex.: Ana')}
                         className='col-span-4'
                         autoComplete='off'
                         {...field}
@@ -183,12 +183,10 @@ export function UsersActionDialog({
                 name='lastName'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>
-                      Sobrenome
-                    </FormLabel>
+                    <FormLabel className='col-span-2 text-end'>{<LocalizedText text="Sobrenome" leadingSpace trailingSpace />}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder='Ex.: Souza'
+                        placeholder={translate('Ex.: Souza')}
                         className='col-span-4'
                         autoComplete='off'
                         {...field}
@@ -203,9 +201,7 @@ export function UsersActionDialog({
                 name='username'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>
-                      Usuário
-                    </FormLabel>
+                    <FormLabel className='col-span-2 text-end'>{<LocalizedText text="Usuário" leadingSpace trailingSpace />}</FormLabel>
                     <FormControl>
                       <Input
                         placeholder='ana.souza'
@@ -222,10 +218,10 @@ export function UsersActionDialog({
                 name='email'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>E-mail</FormLabel>
+                    <FormLabel className='col-span-2 text-end'>{<LocalizedText text="E-mail" />}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder='nome.sobrenome@exemplo.com'
+                        placeholder={translate('nome.sobrenome@exemplo.com')}
                         className='col-span-4'
                         {...field}
                       />
@@ -239,12 +235,10 @@ export function UsersActionDialog({
                 name='phoneNumber'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>
-                      Telefone
-                    </FormLabel>
+                    <FormLabel className='col-span-2 text-end'>{<LocalizedText text="Telefone" leadingSpace trailingSpace />}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder='(41) 99999-9999'
+                        placeholder={translate('(41) 99999-9999')}
                         className='col-span-4'
                         {...field}
                       />
@@ -258,14 +252,14 @@ export function UsersActionDialog({
                 name='role'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>Permissão</FormLabel>
+                    <FormLabel className='col-span-2 text-end'><LocalizedText text='Permissão' /></FormLabel>
                     <SelectDropdown
                       defaultValue={field.value}
                       onValueChange={field.onChange}
-                      placeholder='Selecione uma permissão'
+                      placeholder={translate('Selecione uma permissão')}
                       className='col-span-4'
                       items={roles.map(({ label, value }) => ({
-                        label,
+                        label: translate(label),
                         value,
                       }))}
                     />
@@ -278,12 +272,10 @@ export function UsersActionDialog({
                 name='password'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>
-                      Senha
-                    </FormLabel>
+                    <FormLabel className='col-span-2 text-end'>{<LocalizedText text="Senha" leadingSpace trailingSpace />}</FormLabel>
                     <FormControl>
                       <PasswordInput
-                        placeholder='Digite uma senha segura'
+                        placeholder={translate('Digite uma senha segura')}
                         className='col-span-4'
                         {...field}
                       />
@@ -297,13 +289,11 @@ export function UsersActionDialog({
                 name='confirmPassword'
                 render={({ field }) => (
                   <FormItem className='grid grid-cols-6 items-center space-y-0 gap-x-4 gap-y-1'>
-                    <FormLabel className='col-span-2 text-end'>
-                      Confirmar senha
-                    </FormLabel>
+                    <FormLabel className='col-span-2 text-end'>{<LocalizedText text="Confirmar senha" leadingSpace trailingSpace />}</FormLabel>
                     <FormControl>
                       <PasswordInput
                         disabled={!isPasswordTouched}
-                        placeholder='Digite a senha novamente'
+                        placeholder={translate('Digite a senha novamente')}
                         className='col-span-4'
                         {...field}
                       />
@@ -316,11 +306,10 @@ export function UsersActionDialog({
           </Form>
         </div>
         <DialogFooter>
-          <Button type='submit' form='user-form'>
-            Salvar alterações
-          </Button>
+          <Button type='submit' form='user-form'>{<LocalizedText text="Salvar alterações" leadingSpace trailingSpace />}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
+

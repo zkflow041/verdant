@@ -16,12 +16,13 @@ import {
 } from '@/components/ui/form'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 
-const notificationsFormSchema = z.object({
+const createNotificationsFormSchema = (translate: (text: string) => string) => z.object({
   type: z.enum(['all', 'mentions', 'none'], {
     error: (iss) =>
       iss.input === undefined
-        ? 'Selecione um tipo de notificação.'
+        ? translate('Selecione um tipo de notificação.')
         : undefined,
   }),
   mobile: z.boolean().default(false).optional(),
@@ -31,7 +32,7 @@ const notificationsFormSchema = z.object({
   security_emails: z.boolean(),
 })
 
-type NotificationsFormValues = z.infer<typeof notificationsFormSchema>
+type NotificationsFormValues = z.infer<ReturnType<typeof createNotificationsFormSchema>>
 
 // This can come from your database or API.
 const defaultValues: Partial<NotificationsFormValues> = {
@@ -42,6 +43,8 @@ const defaultValues: Partial<NotificationsFormValues> = {
 }
 
 export function NotificationsForm() {
+  const { translate } = useLanguage()
+  const notificationsFormSchema = createNotificationsFormSchema(translate)
   const form = useForm<NotificationsFormValues>({
     resolver: zodResolver(notificationsFormSchema),
     defaultValues,
@@ -58,7 +61,7 @@ export function NotificationsForm() {
           name='type'
           render={({ field }) => (
             <FormItem className='relative space-y-3'>
-              <FormLabel>Quero receber notificações sobre...</FormLabel>
+              <FormLabel>{<LocalizedText text="Quero receber notificações sobre..." />}</FormLabel>
               <FormControl>
                 <RadioGroup
                   onValueChange={field.onChange}
@@ -69,23 +72,19 @@ export function NotificationsForm() {
                     <FormControl>
                       <RadioGroupItem value='all' />
                     </FormControl>
-                    <FormLabel className='font-normal'>
-                      Todas as novas mensagens
-                    </FormLabel>
+                    <FormLabel className='font-normal'>{<LocalizedText text="Todas as novas mensagens" leadingSpace trailingSpace />}</FormLabel>
                   </FormItem>
                   <FormItem className='flex items-center'>
                     <FormControl>
                       <RadioGroupItem value='mentions' />
                     </FormControl>
-                    <FormLabel className='font-normal'>
-                      Mensagens diretas e menções
-                    </FormLabel>
+                    <FormLabel className='font-normal'>{<LocalizedText text="Mensagens diretas e menções" leadingSpace trailingSpace />}</FormLabel>
                   </FormItem>
                   <FormItem className='flex items-center'>
                     <FormControl>
                       <RadioGroupItem value='none' />
                     </FormControl>
-                    <FormLabel className='font-normal'>Nenhuma</FormLabel>
+                    <FormLabel className='font-normal'>{<LocalizedText text="Nenhuma" />}</FormLabel>
                   </FormItem>
                 </RadioGroup>
               </FormControl>
@@ -94,7 +93,7 @@ export function NotificationsForm() {
           )}
         />
         <div className='relative'>
-          <h3 className='mb-4 text-lg font-medium'>Notificações por e-mail</h3>
+          <h3 className='mb-4 text-lg font-medium'>{<LocalizedText text="Notificações por e-mail" />}</h3>
           <div className='space-y-4'>
             <FormField
               control={form.control}
@@ -102,12 +101,8 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>
-                      E-mails de comunicação
-                    </FormLabel>
-                    <FormDescription>
-                      Receba avisos sobre a atividade da sua conta.
-                    </FormDescription>
+                    <FormLabel className='text-base'>{<LocalizedText text="E-mails de comunicação" leadingSpace trailingSpace />}</FormLabel>
+                    <FormDescription>{<LocalizedText text="Receba avisos sobre a atividade da sua conta." leadingSpace trailingSpace />}</FormDescription>
                   </div>
                   <FormControl>
                     <Switch
@@ -124,12 +119,8 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>
-                      E-mails de novidades
-                    </FormLabel>
-                    <FormDescription>
-                      Receba novidades sobre produtos, recursos e atualizações.
-                    </FormDescription>
+                    <FormLabel className='text-base'>{<LocalizedText text="E-mails de novidades" leadingSpace trailingSpace />}</FormLabel>
+                    <FormDescription>{<LocalizedText text="Receba novidades sobre produtos, recursos e atualizações." leadingSpace trailingSpace />}</FormDescription>
                   </div>
                   <FormControl>
                     <Switch
@@ -146,10 +137,8 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>E-mails sociais</FormLabel>
-                    <FormDescription>
-                      Receba avisos de interações e conexões.
-                    </FormDescription>
+                    <FormLabel className='text-base'>{<LocalizedText text="E-mails sociais" />}</FormLabel>
+                    <FormDescription>{<LocalizedText text="Receba avisos de interações e conexões." leadingSpace trailingSpace />}</FormDescription>
                   </div>
                   <FormControl>
                     <Switch
@@ -166,10 +155,8 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>E-mails de segurança</FormLabel>
-                    <FormDescription>
-                      Receba avisos sobre a atividade e a segurança da sua conta.
-                    </FormDescription>
+                    <FormLabel className='text-base'>{<LocalizedText text="E-mails de segurança" />}</FormLabel>
+                    <FormDescription>{<LocalizedText text="Receba avisos sobre a atividade e a segurança da sua conta." leadingSpace trailingSpace />}</FormDescription>
                   </div>
                   <FormControl>
                     <Switch
@@ -196,25 +183,22 @@ export function NotificationsForm() {
                 />
               </FormControl>
               <div className='space-y-1 leading-none'>
-                <FormLabel>
-                  Usar configurações diferentes nos meus dispositivos móveis
-                </FormLabel>
+                <FormLabel>{<LocalizedText text="Usar configurações diferentes nos meus dispositivos móveis" leadingSpace trailingSpace />}</FormLabel>
                 <FormDescription>
                   Você pode gerenciar as notificações móveis na página de{' '}
                   <Link
                     to='/settings'
                     className='underline decoration-dashed underline-offset-4 hover:decoration-solid'
-                  >
-                    configurações para celular
-                  </Link>{' '}
+                  >{<LocalizedText text="configurações para celular" leadingSpace trailingSpace />}</Link>{' '}
                   .
                 </FormDescription>
               </div>
             </FormItem>
           )}
         />
-        <Button type='submit'>Salvar notificações</Button>
+        <Button type='submit'>{<LocalizedText text="Salvar notificações" />}</Button>
       </form>
     </Form>
   )
 }
+

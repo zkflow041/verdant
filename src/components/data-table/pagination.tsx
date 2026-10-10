@@ -7,6 +7,7 @@ import {
 import { type Table } from '@tanstack/react-table'
 import { cn, getPageNumbers } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { useLanguage } from '@/context/language-provider'
 import {
   Select,
   SelectContent,
@@ -24,6 +25,7 @@ export function DataTablePagination<TData>({
   table,
   className,
 }: DataTablePaginationProps<TData>) {
+  const { language, translate } = useLanguage()
   const currentPage = table.getState().pagination.pageIndex + 1
   const totalPages = table.getPageCount()
   const pageNumbers = getPageNumbers(currentPage, totalPages)
@@ -39,7 +41,7 @@ export function DataTablePagination<TData>({
     >
       <div className='flex w-full items-center justify-between'>
         <div className='flex w-25 items-center justify-center text-sm font-medium @2xl/content:hidden'>
-          Página {currentPage} de {totalPages}
+          {language === 'en' ? `Page ${currentPage} of ${totalPages}` : `Página ${currentPage} de ${totalPages}`}
         </div>
         <div className='flex items-center gap-2 @max-2xl/content:flex-row-reverse'>
           <Select
@@ -59,13 +61,13 @@ export function DataTablePagination<TData>({
               ))}
             </SelectContent>
           </Select>
-          <p className='hidden text-sm font-medium sm:block'>Linhas por página</p>
+          <p className='hidden text-sm font-medium sm:block'>{translate('Linhas por página')}</p>
         </div>
       </div>
 
       <div className='flex items-center sm:space-x-6 lg:space-x-8'>
         <div className='flex w-25 items-center justify-center text-sm font-medium @max-3xl/content:hidden'>
-          Página {currentPage} de {totalPages}
+          {language === 'en' ? `Page ${currentPage} of ${totalPages}` : `Página ${currentPage} de ${totalPages}`}
         </div>
         <div className='flex items-center space-x-2'>
           <Button
@@ -74,7 +76,7 @@ export function DataTablePagination<TData>({
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className='sr-only'>Ir para a primeira página</span>
+            <span className='sr-only'>{translate('Ir para a primeira página')}</span>
             <DoubleArrowLeftIcon className='h-4 w-4' />
           </Button>
           <Button
@@ -83,7 +85,7 @@ export function DataTablePagination<TData>({
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className='sr-only'>Ir para a página anterior</span>
+            <span className='sr-only'>{translate('Ir para a página anterior')}</span>
             <ChevronLeftIcon className='h-4 w-4' />
           </Button>
 
@@ -98,7 +100,7 @@ export function DataTablePagination<TData>({
                   className='h-8 min-w-8 px-2'
                   onClick={() => table.setPageIndex((pageNumber as number) - 1)}
                 >
-                  <span className='sr-only'>Ir para a página {pageNumber}</span>
+                  <span className='sr-only'>{language === 'en' ? `Go to page ${pageNumber}` : `Ir para a página ${pageNumber}`}</span>
                   {pageNumber}
                 </Button>
               )}
@@ -111,7 +113,7 @@ export function DataTablePagination<TData>({
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            <span className='sr-only'>Ir para a próxima página</span>
+            <span className='sr-only'>{translate('Ir para a próxima página')}</span>
             <ChevronRightIcon className='h-4 w-4' />
           </Button>
           <Button
@@ -120,7 +122,7 @@ export function DataTablePagination<TData>({
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >
-            <span className='sr-only'>Ir para a última página</span>
+            <span className='sr-only'>{translate('Ir para a última página')}</span>
             <DoubleArrowRightIcon className='h-4 w-4' />
           </Button>
         </div>
@@ -128,3 +130,4 @@ export function DataTablePagination<TData>({
     </div>
   )
 }
+

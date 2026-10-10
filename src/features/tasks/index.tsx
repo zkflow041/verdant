@@ -1,3 +1,4 @@
+import { LocalizedText } from '@/context/language-provider'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
@@ -30,14 +31,15 @@ function TasksContent() {
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
         <div className='flex flex-wrap items-end justify-between gap-2'>
           <div>
-            <h2 className='text-2xl font-bold tracking-tight'>Tarefas</h2>
-            <p className='text-muted-foreground'>Atribua responsáveis e prazos para acompanhar o trabalho da equipe.</p>
+            <h2 className='text-2xl font-bold tracking-tight'>{<LocalizedText text="Tarefas" />}</h2>
+            <p className='text-muted-foreground'>{<LocalizedText text="Atribua responsáveis e prazos para acompanhar o trabalho da equipe." />}</p>
           </div>
           <TasksPrimaryButtons />
         </div>
-        {loading ? <p className='py-12 text-center text-sm text-muted-foreground'>Carregando tarefas salvas no servidor…</p> : <TasksTable data={tasks} />}
+        {loading ? <p className='py-12 text-center text-sm text-muted-foreground'>{<LocalizedText text="Carregando tarefas salvas no servidor…" />}</p> : <TasksTable data={tasks} />}
       </Main>
       <TasksDialogs />
     </>
   )
 }
+

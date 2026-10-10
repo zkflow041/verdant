@@ -1,3 +1,4 @@
+import { LocalizedText } from '@/context/language-provider'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { ChevronDownIcon } from '@radix-ui/react-icons'
@@ -56,7 +57,7 @@ export function AppearanceForm() {
           name='font'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Fonte</FormLabel>
+              <FormLabel>{<LocalizedText text="Fonte" />}</FormLabel>
               <div className='relative w-max'>
                 <FormControl>
                   <select
@@ -76,9 +77,7 @@ export function AppearanceForm() {
                 </FormControl>
                 <ChevronDownIcon className='absolute inset-e-3 top-2.5 h-4 w-4 opacity-50' />
               </div>
-              <FormDescription className='font-manrope'>
-                Escolha a fonte usada no painel.
-              </FormDescription>
+              <FormDescription className='font-manrope'>{<LocalizedText text="Escolha a fonte usada no painel." leadingSpace trailingSpace />}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -88,10 +87,8 @@ export function AppearanceForm() {
           name='theme'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Tema</FormLabel>
-              <FormDescription>
-                Escolha o tema do painel.
-              </FormDescription>
+              <FormLabel>{<LocalizedText text="Tema" />}</FormLabel>
+              <FormDescription>{<LocalizedText text="Escolha o tema do painel." leadingSpace trailingSpace />}</FormDescription>
               <FormMessage />
               <RadioGroup
                 onValueChange={field.onChange}
@@ -119,9 +116,7 @@ export function AppearanceForm() {
                         </div>
                       </div>
                     </div>
-                    <span className='block w-full p-2 text-center font-normal'>
-                      Claro
-                    </span>
+                    <span className='block w-full p-2 text-center font-normal'>{<LocalizedText text="Claro" leadingSpace trailingSpace />}</span>
                   </FormLabel>
                 </FormItem>
                 <FormItem>
@@ -145,9 +140,7 @@ export function AppearanceForm() {
                         </div>
                       </div>
                     </div>
-                    <span className='block w-full p-2 text-center font-normal'>
-                      Escuro
-                    </span>
+                    <span className='block w-full p-2 text-center font-normal'>{<LocalizedText text="Escuro" leadingSpace trailingSpace />}</span>
                   </FormLabel>
                 </FormItem>
               </RadioGroup>
@@ -155,8 +148,9 @@ export function AppearanceForm() {
           )}
         />
 
-        <Button type='submit'>Salvar preferências</Button>
+        <Button type='submit'>{<LocalizedText text="Salvar preferências" />}</Button>
       </form>
     </Form>
   )
 }
+

@@ -13,9 +13,11 @@ import { NavGroup } from './nav-group'
 import { type NavGroup as NavGroupType, type NavItem } from './types'
 import { ScopeConnectAttribution } from './scope-connect-attribution'
 import { TeamSwitcher } from './team-switcher'
+import { useLanguage } from '@/context/language-provider'
 
 export function AppSidebar() {
   const { collapsible, variant } = useLayout()
+  const { translate } = useLanguage()
   const [navigation, setNavigation] = useState<string[] | null>(null)
   useEffect(() => {
     let alive = true
@@ -27,8 +29,15 @@ export function AppSidebar() {
     window.addEventListener('verdant:navigation-preferences', onPreferences)
     return () => { alive = false; window.removeEventListener('verdant:navigation-preferences', onPreferences) }
   }, [])
+  const translatedGroups = sidebarData.navGroups.map((group): NavGroupType => ({
+    ...group,
+    title: translate(group.title),
+    items: group.items.map((item) => Array.isArray(item.items)
+      ? { ...item, title: translate(item.title), items: item.items.map((child) => ({ ...child, title: translate(child.title) })) }
+      : { ...item, title: translate(item.title) }),
+  }))
   const navGroups: NavGroupType[] = navigation
-    ? sidebarData.navGroups.map((group): NavGroupType => ({
+    ? translatedGroups.map((group): NavGroupType => ({
       ...group,
       items: group.items.map((item): NavItem | null => {
         if (Array.isArray(item.items)) {
@@ -38,7 +47,7 @@ export function AppSidebar() {
         return item.url && navigation.includes(String(item.url)) ? item : null
       }).filter((item): item is NavItem => item !== null),
     })).filter((group) => group.items.length)
-    : sidebarData.navGroups
+    : translatedGroups
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
@@ -60,3 +69,4 @@ export function AppSidebar() {
     </Sidebar>
   )
 }
+

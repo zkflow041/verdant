@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { CaretSortIcon, CheckIcon } from '@radix-ui/react-icons'
@@ -29,30 +30,23 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { DatePicker } from '@/components/date-picker'
-
 const languages = [
-  { label: 'Inglês', value: 'en' },
-  { label: 'Francês', value: 'fr' },
-  { label: 'Alemão', value: 'de' },
-  { label: 'Espanhol', value: 'es' },
-  { label: 'Português', value: 'pt' },
-  { label: 'Russo', value: 'ru' },
-  { label: 'Japonês', value: 'ja' },
-  { label: 'Coreano', value: 'ko' },
-  { label: 'Chinês', value: 'zh' },
+  { label: 'Português (Brasil)', value: 'pt-BR' },
+  { label: 'English', value: 'en' },
 ] as const
 
-const accountFormSchema = z.object({
-  name: z
-    .string()
-    .min(1, 'Digite seu nome.')
-    .min(2, 'O nome deve ter pelo menos 2 caracteres.')
-    .max(30, 'O nome deve ter no máximo 30 caracteres.'),
-  dob: z.date('Selecione sua data de nascimento.'),
-  language: z.string('Selecione um idioma.'),
-})
+const createAccountFormSchema = (translate: (text: string) => string) =>
+  z.object({
+    name: z
+      .string()
+      .min(1, translate('Digite seu nome.'))
+      .min(2, translate('O nome deve ter pelo menos 2 caracteres.'))
+      .max(30, translate('O nome deve ter no máximo 30 caracteres.')),
+    dob: z.date(translate('Selecione sua data de nascimento.')),
+    language: z.string(translate('Selecione um idioma.')),
+  })
 
-type AccountFormValues = z.infer<typeof accountFormSchema>
+type AccountFormValues = z.infer<ReturnType<typeof createAccountFormSchema>>
 
 // This can come from your database or API.
 const defaultValues: Partial<AccountFormValues> = {
@@ -60,12 +54,15 @@ const defaultValues: Partial<AccountFormValues> = {
 }
 
 export function AccountForm() {
+  const { language, setLanguage, translate } = useLanguage()
+  const accountFormSchema = createAccountFormSchema(translate)
   const form = useForm<AccountFormValues>({
     resolver: zodResolver(accountFormSchema),
-    defaultValues,
+    values: { ...defaultValues, language },
   })
 
   function onSubmit(data: AccountFormValues) {
+    setLanguage(data.language === 'en' ? 'en' : 'pt-BR')
     showSubmittedData(data)
   }
 
@@ -77,13 +74,11 @@ export function AccountForm() {
           name='name'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Nome completo</FormLabel>
+              <FormLabel>{<LocalizedText text="Nome completo" />}</FormLabel>
               <FormControl>
-                <Input placeholder='Seu nome' {...field} />
+                <Input placeholder={translate('Seu nome')} {...field} />
               </FormControl>
-              <FormDescription>
-                Este nome será exibido no seu perfil e nos e-mails.
-              </FormDescription>
+              <FormDescription>{<LocalizedText text="Este nome será exibido no seu perfil e nos e-mails." leadingSpace trailingSpace />}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -93,11 +88,9 @@ export function AccountForm() {
           name='dob'
           render={({ field }) => (
             <FormItem className='flex flex-col'>
-              <FormLabel>Data de nascimento</FormLabel>
+              <FormLabel>{<LocalizedText text="Data de nascimento" />}</FormLabel>
               <DatePicker selected={field.value} onSelect={field.onChange} />
-              <FormDescription>
-                Sua data de nascimento é usada para calcular sua idade.
-              </FormDescription>
+              <FormDescription>{<LocalizedText text="Sua data de nascimento é usada para calcular sua idade." leadingSpace trailingSpace />}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -107,7 +100,7 @@ export function AccountForm() {
           name='language'
           render={({ field }) => (
             <FormItem className='flex flex-col'>
-              <FormLabel>Idioma</FormLabel>
+              <FormLabel>{<LocalizedText text="Idioma" />}</FormLabel>
               <Popover>
                 <PopoverTrigger asChild>
                   <FormControl>
@@ -123,15 +116,15 @@ export function AccountForm() {
                         ? languages.find(
                             (language) => language.value === field.value
                           )?.label
-                        : 'Selecione um idioma'}
+                    : translate('Selecione um idioma')}
                       <CaretSortIcon className='ms-2 h-4 w-4 shrink-0 opacity-50' />
                     </Button>
                   </FormControl>
                 </PopoverTrigger>
                 <PopoverContent className='w-50 p-0'>
                   <Command>
-                    <CommandInput placeholder='Buscar idioma...' />
-                    <CommandEmpty>Nenhum idioma encontrado.</CommandEmpty>
+                    <CommandInput placeholder={translate('Buscar idioma...')} />
+                    <CommandEmpty>{<LocalizedText text="Nenhum idioma encontrado." />}</CommandEmpty>
                     <CommandGroup>
                       <CommandList>
                         {languages.map((language) => (
@@ -158,15 +151,14 @@ export function AccountForm() {
                   </Command>
                 </PopoverContent>
               </Popover>
-              <FormDescription>
-                Este é o idioma usado no painel.
-              </FormDescription>
+              <FormDescription>{<LocalizedText text="Este é o idioma usado no painel." leadingSpace trailingSpace />}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type='submit'>Salvar conta</Button>
+        <Button type='submit'>{<LocalizedText text="Salvar conta" />}</Button>
       </form>
     </Form>
   )
 }
+

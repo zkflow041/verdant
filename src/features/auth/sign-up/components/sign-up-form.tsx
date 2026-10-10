@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
@@ -17,21 +18,20 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
-
-const formSchema = z
+const createFormSchema = (translate: (text: string) => string) => z
   .object({
     email: z.email({
       error: (iss) =>
-        iss.input === '' ? 'Digite seu e-mail.' : undefined,
+        iss.input === '' ? translate('Digite seu e-mail.') : undefined,
     }),
     password: z
       .string()
-      .min(1, 'Digite sua senha.')
-      .min(7, 'A senha deve ter pelo menos 7 caracteres.'),
-    confirmPassword: z.string().min(1, 'Confirme sua senha.'),
+      .min(1, translate('Digite sua senha.'))
+      .min(7, translate('A senha deve ter pelo menos 7 caracteres.')),
+    confirmPassword: z.string().min(1, translate('Confirme sua senha.')),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "As senhas não coincidem.",
+    message: translate('As senhas não coincidem.'),
     path: ['confirmPassword'],
   })
 
@@ -39,9 +39,11 @@ export function SignUpForm({
   className,
   ...props
 }: React.HTMLAttributes<HTMLFormElement>) {
+  const { language, translate } = useLanguage()
   const [isLoading, setIsLoading] = useState(false)
+  const formSchema = createFormSchema(translate)
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<z.infer<ReturnType<typeof createFormSchema>>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       email: '',
@@ -54,12 +56,12 @@ export function SignUpForm({
     setIsLoading(true)
 
     toast.promise(sleep(2000), {
-      loading: 'Criando conta...',
+      loading: translate('Criando conta...'),
       success: () => {
         setIsLoading(false)
-        return `Conta criada para ${data.email}.`
+        return language === 'en' ? `Account created for ${data.email}.` : `Conta criada para ${data.email}.`
       },
-      error: 'Erro',
+      error: translate('Falha ao criar a conta.'),
     })
   }
 
@@ -75,9 +77,9 @@ export function SignUpForm({
           name='email'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>E-mail</FormLabel>
+              <FormLabel>{<LocalizedText text="E-mail" />}</FormLabel>
               <FormControl>
-                <Input placeholder='nome@exemplo.com' {...field} />
+                <Input placeholder={translate('nome@exemplo.com')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -88,7 +90,7 @@ export function SignUpForm({
           name='password'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Senha</FormLabel>
+              <FormLabel>{<LocalizedText text="Senha" />}</FormLabel>
               <FormControl>
                 <PasswordInput placeholder='********' {...field} />
               </FormControl>
@@ -101,7 +103,7 @@ export function SignUpForm({
           name='confirmPassword'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Confirmar senha</FormLabel>
+              <FormLabel>{<LocalizedText text="Confirmar senha" />}</FormLabel>
               <FormControl>
                 <PasswordInput placeholder='********' {...field} />
               </FormControl>
@@ -119,9 +121,7 @@ export function SignUpForm({
             <span className='w-full border-t' />
           </div>
           <div className='relative flex justify-center text-xs uppercase'>
-            <span className='bg-background px-2 text-muted-foreground'>
-              Ou continue com
-            </span>
+            <span className='bg-background px-2 text-muted-foreground'>{<LocalizedText text="Ou continue com" leadingSpace trailingSpace />}</span>
           </div>
         </div>
 
@@ -147,3 +147,4 @@ export function SignUpForm({
     </Form>
   )
 }
+

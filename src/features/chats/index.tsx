@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Fragment } from 'react/jsx-runtime'
 import { format } from 'date-fns'
+import { enUS, ptBR } from 'date-fns/locale'
 import {
   ArrowLeft,
   MoreVertical,
@@ -25,11 +26,14 @@ import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { NewChat } from './components/new-chat'
 import { type ChatUser, type Convo } from './data/chat-types'
 import { conversations } from './data/convo'
 
 export function Chats() {
+  const { language, translate } = useLanguage()
+  const dateLocale = language === 'en' ? enUS : ptBR
   const [search, setSearch] = useState('')
   const [selectedUser, setSelectedUser] = useState<ChatUser | null>(null)
   const [mobileSelectedUser, setMobileSelectedUser] = useState<ChatUser | null>(
@@ -45,7 +49,7 @@ export function Chats() {
 
   const currentMessage = selectedUser?.messages.reduce(
     (acc: Record<string, Convo[]>, obj) => {
-      const key = format(obj.timestamp, 'd MMM, yyyy')
+      const key = format(obj.timestamp, 'd MMM, yyyy', { locale: dateLocale })
 
       // Criar an array for the category if it doesn't exist
       if (!acc[key]) {
@@ -79,7 +83,7 @@ export function Chats() {
             <div className='sticky top-0 z-10 -mx-4 bg-background px-4 pb-3 shadow-md sm:static sm:z-auto sm:mx-0 sm:p-0 sm:shadow-none'>
               <div className='flex items-center justify-between py-2'>
                 <div className='flex gap-2'>
-                  <h1 className='text-2xl font-bold'>Mensagens</h1>
+                  <h1 className='text-2xl font-bold'>{<LocalizedText text="Mensagens" />}</h1>
                   <MessagesSquare size={20} />
                 </div>
 
@@ -100,11 +104,11 @@ export function Chats() {
                 )}
               >
                 <SearchIcon size={15} className='me-2 stroke-slate-500' />
-                <span className='sr-only'>Search</span>
+                <span className='sr-only'><LocalizedText text='Buscar' /></span>
                 <input
                   type='text'
                   className='w-full flex-1 bg-inherit text-sm focus-visible:outline-hidden'
-                  placeholder='Buscar conversa...'
+                  placeholder={translate('Buscar conversa...')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -117,7 +121,7 @@ export function Chats() {
                 const lastConvo = messages[0]
                 const lastMsg =
                   lastConvo.sender === 'Você'
-                    ? `Você: ${lastConvo.message}`
+                    ? `${translate('Você')}: ${lastConvo.message}`
                     : lastConvo.message
                 return (
                   <Fragment key={id}>
@@ -250,7 +254,7 @@ export function Chats() {
                                       'text-end text-primary-foreground/85'
                                   )}
                                 >
-                                  {format(msg.timestamp, 'h:mm a')}
+                                  {format(msg.timestamp, language === 'en' ? 'h:mm a' : 'HH:mm', { locale: dateLocale })}
                                 </span>
                               </div>
                             ))}
@@ -295,7 +299,7 @@ export function Chats() {
                       </Button>
                     </div>
                     <label className='flex-1'>
-                      <span className='sr-only'>Campo de mensagem</span>
+                      <span className='sr-only'>{<LocalizedText text="Campo de mensagem" />}</span>
                       <input
                         type='text'
                         placeholder='Digite sua mensagem...'
@@ -311,7 +315,7 @@ export function Chats() {
                     </Button>
                   </div>
                   <Button className='h-full sm:hidden'>
-                    <Send size={18} /> Send
+                    <Send size={18} /> <LocalizedText text='Enviar' />
                   </Button>
                 </form>
               </div>
@@ -327,14 +331,10 @@ export function Chats() {
                   <MessagesSquare className='size-8' />
                 </div>
                 <div className='space-y-2 text-center'>
-                    <h1 className='text-xl font-semibold'>Mensagens da equipe</h1>
-                  <p className='text-sm text-muted-foreground'>
-                    Nenhuma conversa registrada ainda.
-                  </p>
+                    <h1 className='text-xl font-semibold'>{<LocalizedText text="Mensagens da equipe" />}</h1>
+                  <p className='text-sm text-muted-foreground'>{<LocalizedText text="Nenhuma conversa registrada ainda." leadingSpace trailingSpace />}</p>
                 </div>
-                <Button onClick={() => setCreateConversationDialog(true)}>
-                  Enviar mensagem
-                </Button>
+                <Button onClick={() => setCreateConversationDialog(true)}>{<LocalizedText text="Enviar mensagem" leadingSpace trailingSpace />}</Button>
               </div>
             </div>
           )}
@@ -348,3 +348,4 @@ export function Chats() {
     </>
   )
 }
+

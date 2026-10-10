@@ -1,3 +1,4 @@
+import { LocalizedText } from '@/context/language-provider'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -19,18 +20,15 @@ export function GeneralError({
           <h1 className='text-[7rem] leading-tight font-bold'>500</h1>
         )}
         <span className='font-medium'>Ops! Algo deu errado {`:')`}</span>
-        <p className='text-center text-muted-foreground'>
-          Pedimos desculpas pelo inconveniente. <br /> Tente novamente mais tarde.
-        </p>
+        <p className='text-center text-muted-foreground'>{<LocalizedText text="Pedimos desculpas pelo inconveniente." leadingSpace trailingSpace />}<br />{<LocalizedText text="Tente novamente mais tarde." leadingSpace trailingSpace />}</p>
         {!minimal && (
           <div className='mt-6 flex gap-4'>
-            <Button variant='outline' onClick={() => history.go(-1)}>
-              Voltar
-            </Button>
-            <Button onClick={() => navigate({ to: '/' })}>Ir para o início</Button>
+            <Button variant='outline' onClick={() => history.go(-1)}>{<LocalizedText text="Voltar" leadingSpace trailingSpace />}</Button>
+            <Button onClick={() => navigate({ to: '/' })}>{<LocalizedText text="Ir para o início" />}</Button>
           </div>
         )}
       </div>
     </div>
   )
 }
+

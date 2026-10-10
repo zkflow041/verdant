@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
@@ -20,21 +21,23 @@ import {
   InputOTPSlot,
   InputOTPSeparator,
 } from '@/components/ui/input-otp'
-
-const formSchema = z.object({
+const createFormSchema = (translate: (text: string) => string) => z.object({
   otp: z
     .string()
-    .min(6, 'Digite o código de 6 dígitos.')
-    .max(6, 'Digite o código de 6 dígitos.'),
+    .min(6, translate('Digite o código de 6 dígitos.'))
+    .max(6, translate('Digite o código de 6 dígitos.')),
 })
+type OtpFormValues = z.infer<ReturnType<typeof createFormSchema>>
 
 type OtpFormProps = React.HTMLAttributes<HTMLFormElement>
 
 export function OtpForm({ className, ...props }: OtpFormProps) {
+  const { translate } = useLanguage()
   const navigate = useNavigate()
   const [isLoading, setIsLoading] = useState(false)
+  const formSchema = createFormSchema(translate)
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<OtpFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { otp: '' },
   })
@@ -42,7 +45,7 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
   // eslint-disable-next-line react-hooks/incompatible-library
   const otp = form.watch('otp')
 
-  function onSubmit(data: z.infer<typeof formSchema>) {
+  function onSubmit(data: OtpFormValues) {
     setIsLoading(true)
     showSubmittedData(data)
 
@@ -64,7 +67,7 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
           name='otp'
           render={({ field }) => (
             <FormItem>
-              <FormLabel className='sr-only'>Código de verificação</FormLabel>
+              <FormLabel className='sr-only'>{<LocalizedText text="Código de verificação" />}</FormLabel>
               <FormControl>
                 <InputOTP
                   maxLength={6}
@@ -91,10 +94,9 @@ export function OtpForm({ className, ...props }: OtpFormProps) {
             </FormItem>
           )}
         />
-        <Button className='mt-2' disabled={otp.length < 6 || isLoading}>
-          Verificar
-        </Button>
+        <Button className='mt-2' disabled={otp.length < 6 || isLoading}>{<LocalizedText text="Verificar" leadingSpace trailingSpace />}</Button>
       </form>
     </Form>
   )
 }
+
