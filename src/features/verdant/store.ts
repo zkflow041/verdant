@@ -4,14 +4,14 @@ import type { VerdantState } from './data'
 
 type Mutator = (state: VerdantState) => VerdantState
 
-const blankState = (): VerdantState => ({ version: 1, updatedAt: '', events: [], forms: [], people: [], registrations: [] })
+const blankState = (): VerdantState => ({ version: 2, revision: 0, updatedAt: '', events: [], forms: [], people: [], registrations: [] })
 
 async function fetchState(): Promise<VerdantState | null> {
   try {
     const response = await fetch('/api/state', { cache: 'no-store', credentials: 'same-origin' })
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return null
     const result = (await response.json()) as VerdantState
-    if (!Array.isArray(result.events) || !Array.isArray(result.forms) || !Array.isArray(result.people) || !Array.isArray(result.registrations)) return null
+    if (!Array.isArray(result.events) || !Array.isArray(result.forms) || !Array.isArray(result.people) || !Array.isArray(result.registrations) || !Number.isSafeInteger(result.revision)) return null
     return result
   } catch {
     return null
@@ -28,6 +28,8 @@ type VerdantStore = {
 
 let initialization: Promise<void> | null = null
 let pollingTimer: number | undefined
+let mutationQueue: Promise<void> = Promise.resolve()
+let pendingMutations = 0
 
 export const useVerdantStore = create<VerdantStore>((set, get) => ({
   data: blankState(),
@@ -42,10 +44,11 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
       else set({ data: blankState(), ready: true, serverConnected: false })
       if (pollingTimer) window.clearInterval(pollingTimer)
       pollingTimer = window.setInterval(async () => {
-        if (!get().serverConnected) return
         const fresh = await fetchState()
-        if (fresh && fresh.updatedAt !== get().data.updatedAt) set({ data: fresh, serverConnected: true })
-        else if (!fresh) set({ serverConnected: false })
+        if (fresh) {
+          if (pendingMutations === 0 && fresh.revision !== get().data.revision) set({ data: fresh, serverConnected: true })
+          else set({ serverConnected: true })
+        } else if (pendingMutations === 0) set({ serverConnected: false })
       }, 5000)
     })()
     return initialization
@@ -56,20 +59,42 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
       toast.error('Servidor não conectado. Esta alteração não foi salva.')
       return
     }
-    const previous = get().data
-    const next = mutate(previous)
-    next.updatedAt = new Date().toISOString()
-    set({ data: next })
-    void fetch('/api/state', {
-      method: 'PUT',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(next),
-    }).then((response) => {
-      if (!response.ok) throw new Error('Falha ao salvar')
+    pendingMutations += 1
+    const operation = mutationQueue.catch(() => {}).then(async () => {
+      if (!get().serverConnected) {
+        toast.error('Servidor não conectado. Esta alteração não foi salva.')
+        return
+      }
+      const previous = get().data
+      const next = mutate(previous)
+      next.revision = previous.revision
+      next.updatedAt = new Date().toISOString()
+      set({ data: next })
+      try {
+        const response = await fetch('/api/state', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(next),
+        })
+        const result = await response.json() as VerdantState & { error?: string; state?: VerdantState }
+        if (response.status === 409) {
+          if (result.state && Number.isSafeInteger(result.state.revision)) set({ data: result.state, serverConnected: true })
+          toast.error(result.error || 'Outra pessoa alterou os dados. Reaplique sua alteração.')
+          return
+        }
+        if (!response.ok || !Number.isSafeInteger(result.revision)) throw new Error(result.error || 'Falha ao salvar')
+        set({ data: result, serverConnected: true })
+      } catch {
+        set({ data: previous, serverConnected: false })
+        toast.error('Falha ao sincronizar com o servidor. A alteração foi desfeita.')
+      }
     }).catch(() => {
-      set({ data: previous, serverConnected: false })
-      toast.error('Falha ao sincronizar com o servidor. A alteração foi desfeita.')
+      toast.error('Não foi possível preparar esta alteração.')
+    }).finally(() => {
+      pendingMutations = Math.max(0, pendingMutations - 1)
     })
+    mutationQueue = operation
   },
 }))
+

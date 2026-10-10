@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -17,14 +18,15 @@ const tasksPath = process.env.VERDANT_TASKS_FILE || path.join(root, 'storage', '
 const preferencesPath = process.env.VERDANT_PREFERENCES_FILE || path.join(root, 'storage', 'preferences.json')
 const teamUsersPath = process.env.VERDANT_TEAM_USERS_FILE || path.join(root, 'storage', 'team-users.json')
 const customersPath = process.env.VERDANT_CUSTOMERS_FILE || path.join(root, 'storage', 'customers.json')
+const sessionsPath = process.env.VERDANT_SESSIONS_FILE || path.join(root, 'storage', 'sessions.json')
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
 const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
-const sessions = new Map()
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
+const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
 const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -34,7 +36,10 @@ const mime = {
 }
 
 let currentState
+let currentStateLoad = null
 let writeQueue = Promise.resolve()
+let stateMutationQueue = Promise.resolve()
+let sessionMutationQueue = Promise.resolve()
 let teamUserMutationQueue = Promise.resolve()
 let mysqlPool = null
 
@@ -49,8 +54,21 @@ function jsonStoreKey(filePath) {
 }
 
 async function readJsonFileFromDisk(filePath, fallback) {
-  try { return JSON.parse(await readFile(filePath, 'utf8')) }
-  catch { return fallback }
+  let contents
+  try {
+    contents = await readFile(filePath, 'utf8')
+  } catch (error) {
+    if (error?.code === 'ENOENT') return fallback
+    throw error
+  }
+  try {
+    return JSON.parse(contents)
+  } catch (cause) {
+    const error = new Error(`O arquivo de dados "${path.relative(root, filePath)}" contém JSON inválido. O servidor preservou o arquivo e não o substituirá automaticamente.`)
+    error.status = 500
+    error.cause = cause
+    throw error
+  }
 }
 
 async function readJsonFile(filePath, fallback) {
@@ -69,7 +87,7 @@ async function readJsonFile(filePath, fallback) {
 function writeJsonFile(filePath, value) {
   const storeKey = jsonStoreKey(filePath)
   const json = JSON.stringify(value)
-  writeQueue = writeQueue.then(async () => {
+  const operation = writeQueue.then(async () => {
     if (mysqlPool && storeKey && storeKey !== 'customers_legacy') {
       await mysqlPool.execute(
         'INSERT INTO verdant_app_data (store_key, payload) VALUES (?, ?) ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = CURRENT_TIMESTAMP',
@@ -95,7 +113,20 @@ function writeJsonFile(filePath, value) {
     await writeFile(temporary, JSON.stringify(value, null, 2), 'utf8')
     await rename(temporary, filePath)
   })
-  return writeQueue
+  writeQueue = operation.catch(() => {})
+  return operation
+}
+
+function queueStateMutation(operation) {
+  const result = stateMutationQueue.then(operation, operation)
+  stateMutationQueue = result.catch(() => {})
+  return result
+}
+
+function queueSessionMutation(operation) {
+  const result = sessionMutationQueue.then(operation, operation)
+  sessionMutationQueue = result.catch(() => {})
+  return result
 }
 
 async function initializeMySql() {
@@ -152,6 +183,15 @@ async function initializeMySql() {
       PRIMARY KEY (source_system, source_id),
       INDEX idx_verdant_source_customer (customer_id),
       CONSTRAINT fk_verdant_source_customer FOREIGN KEY (customer_id) REFERENCES verdant_customers(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+  await mysqlPool.query(`
+    CREATE TABLE IF NOT EXISTS verdant_sessions (
+      token_hash CHAR(64) NOT NULL PRIMARY KEY,
+      username VARCHAR(80) NOT NULL,
+      email VARCHAR(254) NOT NULL DEFAULT '',
+      expires_at BIGINT NOT NULL,
+      INDEX idx_verdant_sessions_expiration (expires_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
 
@@ -273,29 +313,89 @@ async function queryCustomers(query, offset, limit) {
 }
 
 async function readState() {
-  if (currentState) return currentState
-  currentState = await readJsonFile(dataPath, null)
-  if (!currentState) {
-    currentState = JSON.parse(await readFile(seedPath, 'utf8'))
-    await saveState(currentState)
+  if (currentState && !mysqlPool) return currentState
+  if (currentStateLoad) return currentStateLoad
+  currentStateLoad = (async () => {
+    let state = await readJsonFile(dataPath, null)
+    let changed = !state
+    if (!state) state = JSON.parse(await readFile(seedPath, 'utf8'))
+    if (!state || !Array.isArray(state.events) || !Array.isArray(state.forms) || !Array.isArray(state.people) || !Array.isArray(state.registrations)) {
+      const error = new Error('O arquivo de estado da Verdant não possui a estrutura esperada. O servidor preservou os dados existentes.')
+      error.status = 500
+      throw error
+    }
+    const seed = JSON.parse(await readFile(seedPath, 'utf8'))
+    const migration = migrateVerdantState(state, seed)
+    state = migration.state
+    changed ||= migration.changed
+    if (!Number.isSafeInteger(state.revision) || state.revision < 0) {
+      state = { ...state, revision: 0 }
+      changed = true
+    }
+    if (changed) await writeJsonFile(dataPath, state)
+    currentState = state
+    return state
+  })()
+  try {
+    return await currentStateLoad
+  } finally {
+    currentStateLoad = null
   }
-  const seed = JSON.parse(await readFile(seedPath, 'utf8'))
-  const migration = migrateVerdantState(currentState, seed)
-  currentState = migration.state
-  if (migration.changed) {
-    await saveState(currentState)
-  }
-  return currentState
 }
 
-function saveState(state) {
+async function saveState(state) {
+  await writeJsonFile(dataPath, state)
   currentState = state
-  return writeJsonFile(dataPath, state)
+  return state
+}
+
+async function saveStateIfRevision(state, expectedRevision) {
+  if (!mysqlPool) {
+    const current = await readState()
+    if (current.revision !== expectedRevision) return false
+    await saveState(state)
+    return true
+  }
+
+  const connection = await mysqlPool.getConnection()
+  try {
+    await connection.beginTransaction()
+    const [rows] = await connection.execute('SELECT payload FROM verdant_app_data WHERE store_key = ? FOR UPDATE', ['verdant_state'])
+    if (!rows.length) {
+      await connection.rollback()
+      currentState = undefined
+      return false
+    }
+    const current = JSON.parse(rows[0].payload)
+    if (Number(current.revision) !== expectedRevision) {
+      await connection.rollback()
+      currentState = undefined
+      return false
+    }
+    await connection.execute(
+      'UPDATE verdant_app_data SET payload = ?, updated_at = CURRENT_TIMESTAMP WHERE store_key = ?',
+      [JSON.stringify(state), 'verdant_state'],
+    )
+    await connection.commit()
+    currentState = state
+    return true
+  } catch (error) {
+    await connection.rollback()
+    throw error
+  } finally {
+    connection.release()
+  }
 }
 
 function sendJson(response, status, value) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   response.end(JSON.stringify(value))
+}
+
+function requestError(message, status = 400) {
+  const error = new Error(message)
+  error.status = status
+  return error
 }
 
 function digitsOnly(value) { return String(value ?? '').replace(/\D/g, '') }
@@ -418,13 +518,68 @@ function cookieValue(request, name) {
   return (request.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix))?.slice(prefix.length) || ''
 }
 
-function sessionUser(request) {
-  const token = cookieValue(request, SESSION_COOKIE)
-  const session = token ? sessions.get(token) : null
-  if (!session || session.expiresAt <= Date.now()) {
-    if (token) sessions.delete(token)
+function sessionTokenHash(token) {
+  return createHash('sha256').update(token).digest('hex')
+}
+
+async function storeSession(token, session) {
+  const tokenHash = sessionTokenHash(token)
+  if (mysqlPool) {
+    await mysqlPool.execute('DELETE FROM verdant_sessions WHERE expires_at <= ?', [Date.now()])
+    await mysqlPool.execute(
+      'INSERT INTO verdant_sessions (token_hash, username, email, expires_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE username = VALUES(username), email = VALUES(email), expires_at = VALUES(expires_at)',
+      [tokenHash, session.username, session.email || '', session.expiresAt],
+    )
+    return
+  }
+  return queueSessionMutation(async () => {
+    const records = await readJsonFile(sessionsPath, {})
+    for (const [key, value] of Object.entries(records)) {
+      if (!value || Number(value.expiresAt) <= Date.now()) delete records[key]
+    }
+    records[tokenHash] = session
+    await writeJsonFile(sessionsPath, records)
+  })
+}
+
+async function findSession(token) {
+  if (!token) return null
+  const tokenHash = sessionTokenHash(token)
+  let session
+  if (mysqlPool) {
+    const [rows] = await mysqlPool.execute('SELECT username, email, expires_at AS expiresAt FROM verdant_sessions WHERE token_hash = ? LIMIT 1', [tokenHash])
+    session = rows[0] || null
+  } else {
+    const records = await readJsonFile(sessionsPath, {})
+    session = records[tokenHash] || null
+  }
+  if (!session || Number(session.expiresAt) <= Date.now()) {
+    if (session) await removeSession(token)
     return null
   }
+  return { ...session, expiresAt: Number(session.expiresAt) }
+}
+
+async function removeSession(token) {
+  if (!token) return
+  const tokenHash = sessionTokenHash(token)
+  if (mysqlPool) {
+    await mysqlPool.execute('DELETE FROM verdant_sessions WHERE token_hash = ?', [tokenHash])
+    return
+  }
+  return queueSessionMutation(async () => {
+    const records = await readJsonFile(sessionsPath, {})
+    if (Object.hasOwn(records, tokenHash)) {
+      delete records[tokenHash]
+      await writeJsonFile(sessionsPath, records)
+    }
+  })
+}
+
+async function sessionUser(request) {
+  const token = cookieValue(request, SESSION_COOKIE)
+  const session = await findSession(token)
+  if (!session) return null
   return { email: session.email || session.username, username: session.username, role: 'admin', exp: session.expiresAt }
 }
 
@@ -474,12 +629,12 @@ function validTask(value, existing = {}, users = []) {
     createdAt: existing.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
-  if (task.title.length < 2) throw new Error('Informe um título com pelo menos 2 caracteres.')
-  if (!['backlog', 'todo', 'in progress', 'done', 'canceled'].includes(task.status)) throw new Error('Status inválido.')
-  if (!['documentation', 'feature', 'bug'].includes(task.label)) throw new Error('Categoria inválida.')
-  if (!['low', 'medium', 'high', 'critical'].includes(task.priority)) throw new Error('Prioridade inválida.')
-  if (task.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) throw new Error('Prazo inválido.')
-  if (task.assignee && !assignedUser && task.assignee !== existing.assignee) throw new Error('Selecione um membro ativo da equipe.')
+  if (task.title.length < 2) throw requestError('Informe um título com pelo menos 2 caracteres.')
+  if (!['backlog', 'todo', 'in progress', 'done', 'canceled'].includes(task.status)) throw requestError('Status inválido.')
+  if (!['documentation', 'feature', 'bug'].includes(task.label)) throw requestError('Categoria inválida.')
+  if (!['low', 'medium', 'high', 'critical'].includes(task.priority)) throw requestError('Prioridade inválida.')
+  if (task.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) throw requestError('Prazo inválido.')
+  if (task.assignee && !assignedUser && task.assignee !== existing.assignee) throw requestError('Selecione um membro ativo da equipe.')
   return task
 }
 
@@ -511,7 +666,18 @@ function queueTeamUserMutation(operation) {
 }
 
 function requestIp(request) {
-  return String(request.headers['x-forwarded-for'] || request.socket.remoteAddress || 'unknown').split(',')[0].trim()
+  const remoteAddress = request.socket.remoteAddress || 'unknown'
+  const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0)
+  if (!Number.isSafeInteger(trustedProxyHops) || trustedProxyHops < 1) return remoteAddress
+
+  const forwardedHeader = request.headers['x-forwarded-for']
+  if (typeof forwardedHeader !== 'string' || !forwardedHeader.trim()) return remoteAddress
+  const forwarded = forwardedHeader.split(',').map((address) => address.trim())
+  if (forwarded.some((address) => isIP(address) === 0)) return remoteAddress
+
+  const chain = [...forwarded, remoteAddress]
+  const clientIndex = chain.length - trustedProxyHops - 1
+  return clientIndex >= 0 ? chain[clientIndex] : remoteAddress
 }
 
 function loginIsLimited(ip) {
@@ -545,7 +711,8 @@ function recordSubmission(ip) {
 }
 
 function secureCookie(request) {
-  return process.env.NODE_ENV === 'production' || request.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+  const trustsProxy = Number(process.env.TRUST_PROXY_HOPS || 0) > 0
+  return process.env.NODE_ENV === 'production' || (trustsProxy && String(request.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') ? '; Secure' : ''
 }
 
 function publicFormData(state, slug) {
@@ -574,9 +741,13 @@ async function bodyJson(request) {
   let body = ''
   for await (const chunk of request) {
     body += chunk
-    if (body.length > 1_000_000) throw new Error('A solicitação excede o limite permitido.')
+    if (body.length > 1_000_000) throw requestError('A solicitação excede o limite permitido.')
   }
-  return JSON.parse(body || '{}')
+  try {
+    return JSON.parse(body || '{}')
+  } catch {
+    throw requestError('O corpo da solicitação contém JSON inválido.')
+  }
 }
 
 function dateTime(value) {
@@ -596,17 +767,17 @@ function validateSubmission(state, value) {
   const key = String(value.formKey || '')
   const event = state.events.find((item) => item.id === String(value.eventId || '') && item.active)
   const config = state.forms.find((item) => item.key === key && item.eventId === String(value.eventId || '') && item.enabled)
-  if (!event || !config) throw new Error('A data escolhida não está disponível neste formulário.')
+  if (!event || !config) throw requestError('A data escolhida não está disponível neste formulário.')
   const closes = dateTime(`${event.date}T${config.cutoff || (key === 'ANIVERSARIO' ? '15:00' : '19:00')}`)
-  if (Date.now() < dateTime(config.openAt) || Date.now() >= closes) throw new Error('As inscrições desta data encerraram ou ainda não abriram.')
+  if (Date.now() < dateTime(config.openAt) || Date.now() >= closes) throw requestError('As inscrições desta data encerraram ou ainda não abriram.')
   const name = String(value.name || '').trim()
   const phone = String(value.whatsapp || '').replace(/\D/g, '')
   const email = String(value.email || '').trim()
   const requiredFields = { name: true, whatsapp: true, email: true, consent: true, ...(config.requiredFields || {}) }
-  if ((requiredFields.name || name) && name.length < 3) throw new Error('Informe seu nome completo.')
-  if ((requiredFields.whatsapp || phone) && (phone.length < 10 || phone.length > 13)) throw new Error('Informe um WhatsApp válido com DDD.')
-  if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Informe um e-mail válido.')
-  if (requiredFields.consent && value.consentAnswered !== true) throw new Error('Escolha se aceita receber novidades.')
+  if ((requiredFields.name || name) && name.length < 3) throw requestError('Informe seu nome completo.')
+  if ((requiredFields.whatsapp || phone) && (phone.length < 10 || phone.length > 13)) throw requestError('Informe um WhatsApp válido com DDD.')
+  if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw requestError('Informe um e-mail válido.')
+  if (requiredFields.consent && value.consentAnswered !== true) throw requestError('Escolha se aceita receber novidades.')
 
   let optionId = ''
   let optionName = ''
@@ -617,19 +788,19 @@ function validateSubmission(state, value) {
     optionId = String(value.optionId || '')
     const kind = key === 'DJS' ? 'DJ' : 'INFLUENCIADORES'
     const person = state.people.find((item) => item.id === optionId && item.kind === kind && item.active && item.eventIds.includes(event.id))
-    if (!person) throw new Error('Selecione um profissional ativo vinculado a esta data.')
+    if (!person) throw requestError('Selecione um profissional ativo vinculado a esta data.')
     optionName = person.name
   }
   if (key === 'VIP') {
     profileType = String(value.profileType || '')
-    if (!['Pessoa trans', 'Artista Drag'].includes(profileType)) throw new Error('Selecione Pessoa trans ou Artista Drag.')
+    if (!['Pessoa trans', 'Artista Drag'].includes(profileType)) throw requestError('Selecione Pessoa trans ou Artista Drag.')
   }
   if (key === 'ANIVERSARIO') {
     birthdayDate = String(value.birthdayDate || '')
     guestNames = String(value.guestNames || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
-    if (!birthdayDate || weekStart(birthdayDate) !== weekStart(event.date)) throw new Error('A data do aniversário precisa estar na mesma semana do evento.')
-    if (!guestNames.length || guestNames.length > Number(config.maxGuests || 0)) throw new Error(`Esta data aceita até ${Number(config.maxGuests || 0)} convidados.`)
-    if (guestNames.some((item) => item.length > 120)) throw new Error('Cada nome de convidado deve ter até 120 caracteres.')
+    if (!birthdayDate || weekStart(birthdayDate) !== weekStart(event.date)) throw requestError('A data do aniversário precisa estar na mesma semana do evento.')
+    if (!guestNames.length || guestNames.length > Number(config.maxGuests || 0)) throw requestError(`Esta data aceita até ${Number(config.maxGuests || 0)} convidados.`)
+    if (guestNames.some((item) => item.length > 120)) throw requestError('Cada nome de convidado deve ter até 120 caracteres.')
   }
 
   return {
@@ -671,7 +842,7 @@ async function serveStatic(request, response, pathname) {
     const formSlug = pathname.match(/^\/lista\/([^/]+)\/?$/)?.[1]?.toLowerCase()
     const formMeta = formSlug ? PUBLIC_FORM_META[formSlug] : undefined
     if (extension === '.html' && formMeta && target === path.join(dist, 'index.html')) {
-      const html = personalizeFormShareHtml(await readFile(target, 'utf8'), formSlug)
+      const html = personalizeFormShareHtml(await readFile(target, 'utf8'), formSlug, PUBLIC_BASE_URL)
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })
       response.end(html)
       return
@@ -718,26 +889,26 @@ const server = createServer(async (request, response) => {
       const token = randomBytes(32).toString('base64url')
       const expiresAt = Date.now() + sessionTtl
       const accountUsername = String(user.username || user.email.split('@')[0]).trim()
-      sessions.set(token, { username: accountUsername, email: user.email || '', expiresAt })
+      await storeSession(token, { username: accountUsername, email: user.email || '', expiresAt })
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(sessionTtl / 1000)}${secureCookie(request)}`)
       return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
     }
     if (request.method === 'GET' && url.pathname === '/api/auth/session') {
-      const user = sessionUser(request)
+      const user = await sessionUser(request)
       return user ? sendJson(response, 200, { user: { ...user, accountNo: 'verdant-team', role: ['admin'] } }) : sendJson(response, 401, { authenticated: false })
     }
     if (request.method === 'POST' && url.pathname === '/api/auth/logout') {
       const token = cookieValue(request, SESSION_COOKIE)
-      if (token) sessions.delete(token)
+      if (token) await removeSession(token)
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureCookie(request)}`)
       return sendJson(response, 200, { ok: true })
     }
     if (url.pathname === '/api/team' && request.method === 'GET') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       return sendJson(response, 200, { users: publicTeamUsers(await configuredUsers()) })
     }
     if (url.pathname === '/api/team' && request.method === 'POST') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       const displayName = String(value.displayName || '').trim()
       const username = String(value.username || '').trim().toLowerCase()
@@ -768,11 +939,11 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, { user: result })
     }
     if (url.pathname === '/api/tasks' && request.method === 'GET') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       return sendJson(response, 200, { tasks: await readJsonFile(tasksPath, []) })
     }
     if (url.pathname === '/api/tasks' && request.method === 'POST') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       const tasks = await readJsonFile(tasksPath, [])
       const task = validTask(value, {}, await configuredUsers())
@@ -781,7 +952,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, task)
     }
     if (url.pathname === '/api/tasks/import' && request.method === 'POST') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       if (!Array.isArray(value.tasks) || value.tasks.length < 1 || value.tasks.length > 500) return sendJson(response, 400, { error: 'O arquivo precisa conter de 1 a 500 tarefas.' })
       const current = await readJsonFile(tasksPath, [])
@@ -791,7 +962,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, { tasks: imported })
     }
     if (url.pathname.startsWith('/api/tasks/') && request.method === 'PUT') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
       const value = await bodyJson(request)
       const tasks = await readJsonFile(tasksPath, [])
@@ -802,7 +973,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, tasks[index])
     }
     if (url.pathname.startsWith('/api/tasks/') && request.method === 'DELETE') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
       const tasks = await readJsonFile(tasksPath, [])
       if (!tasks.some((item) => item.id === id)) return sendJson(response, 404, { error: 'Tarefa não encontrada.' })
@@ -810,13 +981,13 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true })
     }
     if (url.pathname === '/api/preferences' && request.method === 'GET') {
-      const user = sessionUser(request)
+      const user = await sessionUser(request)
       if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const preferences = await readJsonFile(preferencesPath, {})
       return sendJson(response, 200, preferences[user.username] || { navigation: [], dashboardWidgets: [] })
     }
     if (url.pathname === '/api/preferences' && request.method === 'PUT') {
-      const user = sessionUser(request)
+      const user = await sessionUser(request)
       if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
@@ -851,14 +1022,14 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true, storage: mysqlPool ? 'mysql' : 'json', updatedAt: (await readState()).updatedAt || '' })
     }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const query = String(url.searchParams.get('q') || '').trim().toLowerCase()
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
       return sendJson(response, 200, await queryCustomers(query, offset, limit))
     }
     if (request.method === 'POST' && url.pathname === '/api/customers/import') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const value = await bodyJson(request)
       if (!Array.isArray(value.customers) || value.customers.length < 1 || value.customers.length > 500) {
         return sendJson(response, 400, { error: 'Cada envio deve conter de 1 a 500 clientes.' })
@@ -867,34 +1038,61 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, result)
     }
     if (request.method === 'GET' && url.pathname === '/api/state') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       return sendJson(response, 200, await readState())
     }
     if (request.method === 'PUT' && url.pathname === '/api/state') {
-      if (!sessionUser(request)) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const next = await bodyJson(request)
       if (!Array.isArray(next.events) || !Array.isArray(next.forms) || !Array.isArray(next.people) || !Array.isArray(next.registrations)) {
         return sendJson(response, 400, { error: 'Estrutura de dados inválida.' })
       }
-      next.updatedAt = new Date().toISOString()
-      await saveState(next)
-      return sendJson(response, 200, next)
+      if (!Number.isSafeInteger(next.revision) || next.revision < 0) {
+        return sendJson(response, 400, { error: 'A revisão do estado está ausente ou é inválida. Recarregue o painel antes de salvar.' })
+      }
+      const result = await queueStateMutation(async () => {
+        const current = await readState()
+        if (current.revision !== next.revision) return { conflict: true, state: current }
+        const saved = {
+          ...next,
+          revision: current.revision + 1,
+          updatedAt: new Date().toISOString(),
+        }
+        if (!await saveStateIfRevision(saved, current.revision)) {
+          currentState = undefined
+          return { conflict: true, state: await readState() }
+        }
+        return { conflict: false, state: saved }
+      })
+      if (result.conflict) return sendJson(response, 409, { error: 'Outra pessoa alterou os dados. O painel foi atualizado; reaplique sua alteração.', state: result.state })
+      return sendJson(response, 200, result.state)
     }
     if (request.method === 'POST' && url.pathname === '/api/registrations') {
       const ip = requestIp(request)
       if (submissionIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas inscrições foram enviadas deste acesso. Tente novamente mais tarde.' })
       const payload = await bodyJson(request)
-      const state = await readState()
-      const registration = validateSubmission(state, payload)
-      const next = { ...state, registrations: [registration, ...state.registrations], updatedAt: new Date().toISOString() }
-      await saveState(next)
+      const registration = await queueStateMutation(async () => {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const state = await readState()
+          const created = validateSubmission(state, payload)
+          const next = {
+            ...state,
+            registrations: [created, ...state.registrations],
+            revision: state.revision + 1,
+            updatedAt: new Date().toISOString(),
+          }
+          if (await saveStateIfRevision(next, state.revision)) return created
+          currentState = undefined
+        }
+        throw requestError('O estado foi atualizado por outra gravação. Tente enviar a inscrição novamente.', 409)
+      })
       recordSubmission(ip)
       return sendJson(response, 201, { ok: true })
     }
     if (request.method === 'GET') return serveStatic(request, response, url.pathname)
     return sendJson(response, 404, { error: 'Rota não encontrada.' })
   } catch (error) {
-    return sendJson(response, Number(error?.status) || 400, { error: error instanceof Error ? error.message : 'Erro ao processar a solicitação.' })
+    return sendJson(response, Number(error?.status) || 500, { error: error instanceof Error ? error.message : 'Erro ao processar a solicitação.' })
   }
 })
 
@@ -902,3 +1100,4 @@ await initializeMySql()
 server.listen(port, '0.0.0.0', () => {
   console.log(`Central Verdant disponível na porta ${port} (${mysqlPool ? 'MySQL' : 'JSON'})`)
 })
+
