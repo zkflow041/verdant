@@ -130,7 +130,7 @@ function queueSessionMutation(operation) {
 }
 
 async function initializeMySql() {
-  const supplied = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].some((key) => process.env[key])
+  const supplied = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].some((key) => Boolean(String(process.env[key] || '').trim()))
   if (!supplied) return
   const missing = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].filter((key) => !process.env[key])
   if (missing.length) throw new Error(`Variáveis MySQL ausentes: ${missing.join(', ')}`)
