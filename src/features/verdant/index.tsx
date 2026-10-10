@@ -217,19 +217,25 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     const eventTime = String(values.get('eventTime') ?? '')
     const entryValue = String(values.get('entryValue') ?? '')
     const letterheadId = String(values.get('letterheadId') ?? '') as VerdantEvent['letterheadId']
+    const linkedListKeys = new Set(values.getAll('linkedList').map((value) => String(value) as FormKey))
     if (!name || !date) return
     if (selected) {
       update((state) => ({
         ...state,
         events: state.events.map((item) => item.id === selected.id ? { ...item, name, date, eventTime, entryValue, letterheadId } : item),
-        forms: state.forms.map((form) => form.eventId === selected.id && form.openAt === openingDateFor(selected.date) ? { ...form, openAt: openingDateFor(date) } : form),
+        forms: state.forms.map((form) => {
+          if (form.eventId !== selected.id) return form
+          const next = form.openAt === openingDateFor(selected.date) ? { ...form, openAt: openingDateFor(date) } : form
+          return { ...next, enabled: linkedListKeys.has(form.key) }
+        }),
       }))
     } else {
       const item = makeEvent(date, name)
       item.eventTime = eventTime
       item.entryValue = entryValue
       item.letterheadId = letterheadId
-      update((state) => ({ ...state, events: [...state.events, item], forms: [...state.forms, ...makeConfigs(item)] }))
+      const configs = makeConfigs(item).map((config) => ({ ...config, enabled: linkedListKeys.has(config.key) }))
+      update((state) => ({ ...state, events: [...state.events, item], forms: [...state.forms, ...configs] }))
       setSelectedId(item.id)
       setNewDate('')
     }
@@ -299,6 +305,16 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                 <label className='verdant-field'>Horário do evento<input name='eventTime' type='time' defaultValue={selected?.eventTime ?? ''} /></label>
                 <label className='verdant-field'>Valor de entrada<input name='entryValue' type='number' min='0' step='0.01' defaultValue={selected?.entryValue ?? ''} placeholder='A informar' /></label>
                 <label className='verdant-field'>Timbrado dos relatórios<select name='letterheadId' defaultValue={selected?.letterheadId ?? ''}><option value=''>Sem timbrado</option><option value='variacao-1'>Modelo 1 · faixa superior tricolor</option><option value='variacao-2'>Modelo 2 · logo central</option><option value='variacao-3'>Modelo 3 · faixa compacta</option><option value='variacao-4'>Modelo 4 · logo à direita</option></select></label>
+                <fieldset className='verdant-event-list-selection'>
+                  <legend>Listas vinculadas ao evento</legend>
+                  <p>Marque quais formulários públicos devem oferecer este evento. Você pode alterar as regras de cada lista em Formulários.</p>
+                  <div className='verdant-event-list-options'>
+                    {FORM_DEFS.map((form) => {
+                      const config = selected ? data.forms.find((item) => item.eventId === selected.id && item.key === form.key) : undefined
+                      return <label key={form.key} className='verdant-event-list-option'><input type='checkbox' name='linkedList' value={form.key} defaultChecked={config?.enabled ?? false} /><span>{form.title}</span></label>
+                    })}
+                  </div>
+                </fieldset>
                 {selected && <div className='verdant-editor-summary'><div><b>{data.forms.filter((form) => form.eventId === selected.id && form.enabled).length}</b><span>listas habilitadas</span></div><div><b>{data.registrations.filter((row) => row.eventId === selected.id).length}</b><span>inscrições</span></div></div>}
                 <Button type='submit'>{selected ? 'Salvar evento' : 'Criar evento'}</Button>
                 {selected && <Button type='button' variant='outline' onClick={archiveSelected}><Archive size={15} />{selected.active ? 'Arquivar evento' : 'Reativar evento'}</Button>}
@@ -310,12 +326,13 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
         </Card>
       </div>
       <section className='verdant-section-block'>
-        <div className='verdant-subheading'><div><h2>Eventos cadastrados</h2><p>Eventos arquivados ficam guardados com seus registros.</p></div><span>{data.events.length} no total</span></div>
+        <div className='verdant-subheading'><div><h2>Eventos cadastrados</h2><p>Selecione um evento para editar seus dados e escolher as listas vinculadas.</p></div><span>{data.events.length} no total</span></div>
         <div className='verdant-event-list'>
           {[...data.events].sort((a, b) => a.date.localeCompare(b.date)).map((event) => {
             const opened = data.forms.filter((form) => form.eventId === event.id && isOpen(data, form.key, event.id)).length
             const count = data.registrations.filter((row) => row.eventId === event.id).length
-            return <button type='button' className='verdant-event-row' key={event.id} onClick={() => { setSelectedId(event.id); setNewDate('') }}><div className='verdant-event-datebox'><b>{event.date.slice(8, 10)}</b><small>{event.date.slice(5, 7)}</small></div><div className='verdant-event-row-name'><b>{event.name}</b><span>{weekday(event.date)} · {compactDate(event.date)}{event.eventTime ? ` · ${event.eventTime}` : ''}</span></div><span className={`verdant-status ${event.active ? 'is-open' : ''}`}>{event.active ? 'Ativo' : 'Arquivado'}</span><span className='verdant-event-meta'>{opened} opções abertas · {count} inscrições</span></button>
+            const linkedLists = FORM_DEFS.filter((form) => data.forms.some((item) => item.eventId === event.id && item.key === form.key && item.enabled)).map((form) => form.title.replace(' Verdant', ''))
+            return <button type='button' className='verdant-event-row' key={event.id} onClick={() => { setSelectedId(event.id); setNewDate('') }}><div className='verdant-event-datebox'><b>{event.date.slice(8, 10)}</b><small>{event.date.slice(5, 7)}</small></div><div className='verdant-event-row-name'><b>{event.name}</b><span>{weekday(event.date)} · {compactDate(event.date)}{event.eventTime ? ` · ${event.eventTime}` : ''}</span><span>Listas: {linkedLists.join(' · ') || 'Nenhuma vinculada'}</span></div><span className={`verdant-status ${event.active ? 'is-open' : ''}`}>{event.active ? 'Ativo' : 'Arquivado'}</span><span className='verdant-event-meta'>{opened} opções abertas · {count} inscrições</span></button>
           })}
         </div>
       </section>
