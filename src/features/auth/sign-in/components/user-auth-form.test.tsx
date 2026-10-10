@@ -23,6 +23,7 @@ describe('UserAuthForm', () => {
   const user = { accountNo: 'verdant-team', email: 'equipe@verdant.test', role: ['admin'], exp: Date.now() + 60_000 }
 
   beforeEach(async () => {
+    window.localStorage.removeItem('verdant-remembered-username')
     vi.clearAllMocks()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ user }) }))
     screen = await render(<UserAuthForm />)
@@ -74,7 +75,7 @@ describe('UserAuthForm', () => {
     const usernameInput = screen.getByRole('textbox', { name: /nome de usuário/i })
     await userEvent.fill(usernameInput, 'bruno')
     await userEvent.fill(passwordInput, 'UmaSenhaForte2026!')
-    await userEvent.click(screen.getByRole('checkbox', { name: /salvar usuário e senha/i }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /lembrar usuário e manter conectado neste dispositivo/i }))
     await userEvent.click(signInButton)
 
     await vi.waitFor(() => expect(setUserMock).toHaveBeenCalledWith(user))

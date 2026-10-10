@@ -132,9 +132,10 @@ export function UserAuthForm({
         {appearance === 'verdant' && (
           <label className='flex cursor-pointer items-center gap-2 text-sm text-muted-foreground'>
             <input type='checkbox' checked={rememberMe} onChange={(event) => setRememberMe(event.currentTarget.checked)} />
-            Salvar usuário e senha
+            Lembrar usuário e manter conectado neste dispositivo
           </label>
         )}
+        {appearance === 'verdant' && <p className='text-xs text-muted-foreground'>O usuário é lembrado e a sessão dura até 30 dias; a senha não fica salva no navegador.</p>}
         <Button className={cn('mt-2', appearance === 'verdant' && 'verdant-login-button')} disabled={isLoading}>
           {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
           Entrar
