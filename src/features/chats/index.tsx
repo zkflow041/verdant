@@ -54,9 +54,12 @@ export function Chats() {
         const result = await response.json() as { currentUsername?: string; users?: TeamMember[]; conversations?: TeamConversation[]; error?: string }
         if (!response.ok) throw new Error(translate(result.error || 'Não foi possível carregar a equipe.'))
         if (!alive) return
+        const nextConversations = result.conversations || []
         setCurrentUsername(result.currentUsername || '')
         setTeamUsers((result.users || []).map((user) => ({ id: user.username, profile: '', username: user.username, fullName: user.displayName, title: user.email || translate('Equipe') })))
-        setConversations(result.conversations || [])
+        setConversations(nextConversations)
+        setSelectedUser((current) => current ? nextConversations.find((conversation) => conversation.id === current.id) || current : current)
+        setMobileSelectedUser((current) => current ? nextConversations.find((conversation) => conversation.id === current.id) || current : current)
       } catch (reason) {
         if (alive) setChatError(translate(reason instanceof Error ? reason.message : 'Não foi possível carregar as mensagens.'))
       } finally {
@@ -64,7 +67,8 @@ export function Chats() {
       }
     }
     void load()
-    return () => { alive = false }
+    const refreshInterval = window.setInterval(() => { void load() }, 10000)
+    return () => { alive = false; window.clearInterval(refreshInterval) }
   }, [translate])
 
   // Filtered data based on the search query

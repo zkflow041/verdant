@@ -159,6 +159,17 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     })
     assert.equal(sendChatMessage.status, 201)
     assert.equal((await sendChatMessage.json()).conversation.messages[0].message, 'Mensagem de teste da equipe.')
+    const teammateLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'qa-teammate', password: 'qa-teammate-password-2026' }),
+    })
+    assert.equal(teammateLogin.status, 200)
+    const teammateCookie = teammateLogin.headers.get('set-cookie')?.split(';', 1)[0]
+    const recipientConversations = await fetch(`${baseUrl}/api/chats`, { headers: { Cookie: teammateCookie } })
+    assert.equal(recipientConversations.status, 200)
+    const recipientConversation = (await recipientConversations.json()).conversations.find((item) => item.id === chat.id)
+    assert.equal(recipientConversation.messages[0].senderName, 'test-user')
+    assert.equal(recipientConversation.messages[0].message, 'Mensagem de teste da equipe.')
 
     const editTeammate = await fetch(`${baseUrl}/api/team/qa-teammate`, {
       method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
