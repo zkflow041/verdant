@@ -28,6 +28,17 @@ interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
   appearance?: 'default' | 'verdant'
 }
 
+const REMEMBERED_USERNAME_KEY = 'verdant_remembered_username'
+
+function getRememberedUsername() {
+  if (typeof window === 'undefined') return ''
+  try {
+    return window.localStorage.getItem(REMEMBERED_USERNAME_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
 export function UserAuthForm({
   className,
   redirectTo,
@@ -37,22 +48,26 @@ export function UserAuthForm({
   const [isLoading, setIsLoading] = useState(false)
   const navigate = useNavigate()
   const { auth } = useAuthStore()
+  const rememberedUsername = appearance === 'verdant' ? getRememberedUsername() : ''
   const formSchema = z.object({
     email: appearance === 'verdant'
       ? z.string().trim().min(1, 'Digite seu nome de usuário.').max(80, 'O nome de usuário é muito longo.')
       : z.email({ error: (iss) => (iss.input === '' ? 'Digite seu e-mail.' : undefined) }),
     password: passwordSchema,
+    rememberMe: z.boolean(),
   })
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      email: '',
+      email: rememberedUsername,
       password: '',
+      rememberMe: Boolean(rememberedUsername),
     },
   })
 
   async function onSubmit(data: z.infer<typeof formSchema>) {
+    const rememberMe = appearance === 'verdant' && data.rememberMe
     setIsLoading(true)
     form.clearErrors('root')
     try {
@@ -61,11 +76,19 @@ export function UserAuthForm({
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify(appearance === 'verdant'
-          ? { username: data.email, password: data.password }
-          : data),
+          ? { username: data.email, password: data.password, rememberMe }
+          : { email: data.email, password: data.password, rememberMe }),
       })
       const result = await response.json() as { error?: string; user?: { accountNo: string; email: string; role: string[]; exp: number } }
       if (!response.ok || !result.user) throw new Error(result.error || 'Não foi possível entrar.')
+      if (appearance === 'verdant') {
+        try {
+          if (rememberMe) window.localStorage.setItem(REMEMBERED_USERNAME_KEY, data.email.trim())
+          else window.localStorage.removeItem(REMEMBERED_USERNAME_KEY)
+        } catch {
+          // Keep the server session even when browser storage is unavailable.
+        }
+      }
       auth.setUser(result.user)
       const targetPath = redirectTo?.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/'
       await navigate({ to: targetPath, replace: true })
@@ -118,6 +141,15 @@ export function UserAuthForm({
             </FormItem>
           )}
         />
+        {appearance === 'verdant' && (
+          <div className='verdant-login-remember'>
+            <label>
+              <input type='checkbox' {...form.register('rememberMe')} />
+              <span>Lembrar usuário e manter conectado por 30 dias</span>
+            </label>
+            <p>Senha não é salva neste dispositivo.</p>
+          </div>
+        )}
         <Button className={cn('mt-2', appearance === 'verdant' && 'verdant-login-button')} disabled={isLoading}>
           {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
           Entrar

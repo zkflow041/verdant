@@ -135,6 +135,42 @@
   text-align: right;
 }
 
+.verdant-login-remember {
+  display: grid;
+  gap: .35rem;
+  padding: .15rem 0 .25rem;
+}
+
+.verdant-login-remember label {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: rgb(250 248 255 / 82%);
+  cursor: pointer;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.verdant-login-remember input {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  accent-color: #c94e9f;
+}
+
+.verdant-login-remember input:focus-visible {
+  outline: 2px solid rgb(201 78 159 / 85%);
+  outline-offset: 2px;
+}
+
+.verdant-login-remember p {
+  margin: 0;
+  padding-inline-start: 1.55rem;
+  color: rgb(241 239 249 / 48%);
+  font-size: .68rem;
+  line-height: 1.4;
+}
+
 .verdant-login-button {
   border: 0;
   background: linear-gradient(105deg, #299bd7 0%, #7657cf 43%, #c94e9f 100%);

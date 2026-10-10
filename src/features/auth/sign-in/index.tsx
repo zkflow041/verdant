@@ -28,9 +28,9 @@ export function SignIn() {
         </CardContent>
         <CardFooter className='verdant-login-footer'>
           <p className='verdant-login-security'>
-            Sessão privada com validade de 12 horas.
+            Sessão padrão de 12 horas.
             <br />
-            Nunca compartilhe sua senha.
+            Com “Manter conectado”, até 30 dias.
           </p>
           <div className='verdant-login-signature'>
             <span>Desenvolvido por</span>

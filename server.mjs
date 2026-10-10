@@ -21,6 +21,7 @@ const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
 const SESSION_TTL = 12 * 60 * 60 * 1000
+const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const sessions = new Map()
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
@@ -712,11 +713,13 @@ const server = createServer(async (request, response) => {
         return sendJson(response, 401, { error: 'Usuário ou senha inválidos.' })
       }
       loginAttempts.delete(ip)
+      const rememberMe = payload.rememberMe === true
+      const sessionTtl = rememberMe ? REMEMBERED_SESSION_TTL : SESSION_TTL
       const token = randomBytes(32).toString('base64url')
-      const expiresAt = Date.now() + SESSION_TTL
+      const expiresAt = Date.now() + sessionTtl
       const accountUsername = String(user.username || user.email.split('@')[0]).trim()
       sessions.set(token, { username: accountUsername, email: user.email || '', expiresAt })
-      response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL / 1000)}${secureCookie(request)}`)
+      response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(sessionTtl / 1000)}${secureCookie(request)}`)
       return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
     }
     if (request.method === 'GET' && url.pathname === '/api/auth/session') {
