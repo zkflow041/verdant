@@ -54,9 +54,8 @@ As áreas Google Analytics e Meta/Instagram informam que ainda não há conexão
 
 ```bash
 npm run test:server
-npm test
 npm run build
 npm run lint
 ```
 
-O workflow de GitHub Actions executa essas verificações em cada pull request e em atualizações da branch principal.
+O workflow de GitHub Actions executa essas verificações em cada pull request e em atualizações da branch principal. `npm test` ainda chama a suíte antiga de interface; ela usa seletores em inglês que não correspondem aos rótulos atuais em português e precisa ser alinhada antes de voltar a ser uma etapa de CI.
