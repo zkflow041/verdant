@@ -1,40 +1,59 @@
-import { type ColumnDef } from '@tanstack/react-table'
+import { type Column, type ColumnDef, type Row, type Table } from '@tanstack/react-table'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DataTableColumnHeader } from '@/components/data-table'
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { labels, priorities, statuses } from '../data/data'
 import { type Task } from '../data/schema'
 import { DataTableRowActions } from './data-table-row-actions'
 
+function TaskColumnHeader<TValue>({ column, title }: { column: Column<Task, TValue>; title: string }) {
+  const { translate } = useLanguage()
+  return <DataTableColumnHeader column={column} title={translate(title)} />
+}
+
+function SelectAllTasks({ table }: { table: Table<Task> }) {
+  const { translate } = useLanguage()
+  return (
+    <Checkbox
+      checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+      onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+      aria-label={translate('Selecionar todos')}
+      className='translate-y-0.5'
+    />
+  )
+}
+
+function SelectTask({ row }: { row: Row<Task> }) {
+  const { translate } = useLanguage()
+  return (
+    <Checkbox
+      checked={row.getIsSelected()}
+      onCheckedChange={(value) => row.toggleSelected(!!value)}
+      aria-label={translate('Selecionar linha')}
+      className='translate-y-0.5'
+    />
+  )
+}
+
+function TaskDueDate({ value }: { value?: string }) {
+  const { language } = useLanguage()
+  if (!value) return <span className='text-muted-foreground'>—</span>
+  return <>{new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'pt-BR', { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`))}</>
+}
+
 export const tasksColumns: ColumnDef<Task>[] = [
   {
     id: 'select',
-    header: ({ table }) => (
-      <Checkbox
-        checked={
-          table.getIsAllPageRowsSelected() ||
-          (table.getIsSomePageRowsSelected() && 'indeterminate')
-        }
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label='Selecionar todos'
-        className='translate-y-0.5'
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label='Selecionar linha'
-        className='translate-y-0.5'
-      />
-    ),
+    header: ({ table }) => <SelectAllTasks table={table} />,
+    cell: ({ row }) => <SelectTask row={row} />,
     enableSorting: false,
     enableHiding: false,
   },
   {
     accessorKey: 'id',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Tarefa' />
+      <TaskColumnHeader column={column} title='Tarefa' />
     ),
     cell: ({ row }) => <div className='w-20'>{row.getValue('id')}</div>,
     enableSorting: false,
@@ -43,7 +62,7 @@ export const tasksColumns: ColumnDef<Task>[] = [
   {
     accessorKey: 'title',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Título' />
+      <TaskColumnHeader column={column} title='Título' />
     ),
     meta: {
       className: 'ps-1 max-w-0 w-2/3',
@@ -54,7 +73,7 @@ export const tasksColumns: ColumnDef<Task>[] = [
 
       return (
         <div className='flex space-x-2'>
-          {label && <Badge variant='outline'>{label.label}</Badge>}
+          {label && <Badge variant='outline'><LocalizedText text={label.label} /></Badge>}
           <span className='truncate font-medium'>{row.getValue('title')}</span>
         </div>
       )
@@ -63,7 +82,7 @@ export const tasksColumns: ColumnDef<Task>[] = [
   {
     accessorKey: 'status',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Status' />
+      <TaskColumnHeader column={column} title='Status' />
     ),
     meta: { className: 'ps-1', tdClassName: 'ps-4' },
     cell: ({ row }) => {
@@ -80,7 +99,7 @@ export const tasksColumns: ColumnDef<Task>[] = [
           {status.icon && (
             <status.icon className='size-4 text-muted-foreground' />
           )}
-          <span>{status.label}</span>
+          <span><LocalizedText text={status.label} /></span>
         </div>
       )
     },
@@ -90,18 +109,18 @@ export const tasksColumns: ColumnDef<Task>[] = [
   },
   {
     accessorKey: 'assignee',
-    header: 'Responsável',
-    cell: ({ row }) => <span className='text-sm'>{row.original.assigneeName || row.original.assignee || 'Não atribuído'}</span>,
+    header: ({ column }) => <TaskColumnHeader column={column} title='Responsável' />,
+    cell: ({ row }) => <span className='text-sm'>{row.original.assigneeName || row.original.assignee || <LocalizedText text='Não atribuído' />}</span>,
   },
   {
     accessorKey: 'dueDate',
-    header: 'Prazo',
-    cell: ({ row }) => row.original.dueDate ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(`${row.original.dueDate}T12:00:00Z`)) : <span className='text-muted-foreground'>—</span>,
+    header: ({ column }) => <TaskColumnHeader column={column} title='Prazo' />,
+    cell: ({ row }) => <TaskDueDate value={row.original.dueDate} />,
   },
   {
     accessorKey: 'priority',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Prioridade' />
+      <TaskColumnHeader column={column} title='Prioridade' />
     ),
     meta: { className: 'ps-1', tdClassName: 'ps-3' },
     cell: ({ row }) => {
@@ -118,7 +137,7 @@ export const tasksColumns: ColumnDef<Task>[] = [
           {priority.icon && (
             <priority.icon className='size-4 text-muted-foreground' />
           )}
-          <span>{priority.label}</span>
+          <span><LocalizedText text={priority.label} /></span>
         </div>
       )
     },
@@ -131,3 +150,4 @@ export const tasksColumns: ColumnDef<Task>[] = [
     cell: ({ row }) => <DataTableRowActions row={row} />,
   },
 ]
+

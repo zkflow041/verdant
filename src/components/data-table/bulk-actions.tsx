@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { type Table } from '@tanstack/react-table'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useLanguage } from '@/context/language-provider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -32,15 +33,25 @@ export function DataTableBulkActions<TData>({
   entityName,
   children,
 }: DataTableBulkActionsProps<TData>): React.ReactNode | null {
+  const { language, translate } = useLanguage()
   const selectedRows = table.getFilteredSelectedRowModel().rows
   const selectedCount = selectedRows.length
+  const pluralEntityName = entityName === 'task'
+    ? translate('tarefas')
+    : entityName === 'person'
+      ? translate('pessoas')
+      : `${entityName}s`
+  const selectionNoun = selectedCount === 1 ? entityName : pluralEntityName
+  const selectedWord = language === 'en' ? 'selected' : selectedCount > 1 ? 'selecionadas' : 'selecionada'
   const toolbarRef = useRef<HTMLDivElement>(null)
   const [announcement, setAnnouncement] = useState('')
 
   // Announce selection changes to screen readers
   useEffect(() => {
     if (selectedCount > 0) {
-      const message = `${selectedCount} ${entityName}${selectedCount > 1 ? 's' : ''} ${selectedCount > 1 ? 'selecionadas' : 'selecionada'}. Ações em lote disponíveis.`
+      const message = language === 'en'
+        ? `${selectedCount} ${selectionNoun} selected. ${translate('Ações em lote disponíveis.')}`
+        : `${selectedCount} ${selectionNoun} ${selectedWord}. ${translate('Ações em lote disponíveis.')}`
 
       // Use queueMicrotask to defer state update and avoid cascading renders
       queueMicrotask(() => {
@@ -51,7 +62,7 @@ export function DataTableBulkActions<TData>({
       const timer = setTimeout(() => setAnnouncement(''), 3000)
       return () => clearTimeout(timer)
     }
-  }, [selectedCount, entityName])
+  }, [selectedCount, entityName, language, selectionNoun, selectedWord, translate])
 
   const handleClearSelection = () => {
     table.resetRowSelection()
@@ -138,7 +149,9 @@ export function DataTableBulkActions<TData>({
       <div
         ref={toolbarRef}
         role='toolbar'
-        aria-label={`Ações em lote para ${selectedCount} ${entityName}${selectedCount > 1 ? 's' : ''} ${selectedCount > 1 ? 'selecionadas' : 'selecionada'}`}
+        aria-label={language === 'en'
+          ? `Bulk actions for ${selectedCount} ${selectionNoun} selected`
+          : `Ações em lote para ${selectedCount} ${selectionNoun} ${selectedWord}`}
         aria-describedby='bulk-actions-description'
         tabIndex={-1}
         onKeyDown={handleKeyDown}
@@ -163,15 +176,15 @@ export function DataTableBulkActions<TData>({
                 size='icon'
                 onClick={handleClearSelection}
                 className='size-6 rounded-full'
-                aria-label='Limpar seleção'
-                title='Limpar seleção (Esc)'
+                aria-label={translate('Limpar seleção')}
+                title={language === 'en' ? 'Clear selection (Esc)' : 'Limpar seleção (Esc)'}
               >
                 <X />
-                <span className='sr-only'>Limpar seleção</span>
+                <span className='sr-only'>{translate('Limpar seleção')}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              <p>Limpar seleção (Esc)</p>
+              <p>{language === 'en' ? 'Clear selection (Esc)' : 'Limpar seleção (Esc)'}</p>
             </TooltipContent>
           </Tooltip>
 
@@ -188,14 +201,14 @@ export function DataTableBulkActions<TData>({
             <Badge
               variant='default'
               className='min-w-8 rounded-lg'
-              aria-label={`${selectedCount} ${selectedCount > 1 ? 'itens selecionados' : 'item selecionado'}`}
+              aria-label={`${selectedCount} ${translate(selectedCount > 1 ? 'itens selecionados' : 'item selecionado')}`}
             >
               {selectedCount}
             </Badge>{' '}
             <span className='hidden sm:inline'>
-              {selectedCount > 1 ? `${entityName}s` : entityName}
+              {selectionNoun}
             </span>{' '}
-            {selectedCount > 1 ? 'selecionadas' : 'selecionada'}
+            {selectedWord}
           </div>
 
           <Separator
@@ -210,3 +223,4 @@ export function DataTableBulkActions<TData>({
     </>
   )
 }
+

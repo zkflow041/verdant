@@ -1,8 +1,9 @@
-import { type ColumnDef } from '@tanstack/react-table'
+import { type Column, type ColumnDef, type Row, type Table } from '@tanstack/react-table'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DataTableColumnHeader } from '@/components/data-table'
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { LongText } from '@/components/long-text'
 import { callTypes, roles } from '../data/data'
 import { type User, type UserStatus } from '../data/schema'
@@ -15,38 +16,50 @@ const statusLabels: Record<UserStatus, string> = {
   suspended: 'Suspenso',
 }
 
+function UserColumnHeader<TValue>({ column, title }: { column: Column<User, TValue>; title: string }) {
+  const { translate } = useLanguage()
+  return <DataTableColumnHeader column={column} title={translate(title)} />
+}
+
+function SelectAllUsers({ table }: { table: Table<User> }) {
+  const { translate } = useLanguage()
+  return (
+    <Checkbox
+      checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+      onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+      aria-label={translate('Selecionar todos')}
+      className='translate-y-0.5'
+    />
+  )
+}
+
+function SelectUser({ row }: { row: Row<User> }) {
+  const { translate } = useLanguage()
+  return (
+    <Checkbox
+      checked={row.getIsSelected()}
+      onCheckedChange={(value) => row.toggleSelected(!!value)}
+      aria-label={translate('Selecionar linha')}
+      className='translate-y-0.5'
+    />
+  )
+}
+
 export const usersColumns: ColumnDef<User>[] = [
   {
     id: 'select',
-    header: ({ table }) => (
-      <Checkbox
-        checked={
-          table.getIsAllPageRowsSelected() ||
-          (table.getIsSomePageRowsSelected() && 'indeterminate')
-        }
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label='Selecionar todos'
-        className='translate-y-0.5'
-      />
-    ),
+    header: ({ table }) => <SelectAllUsers table={table} />,
     meta: {
       className: cn('inset-s-0 z-10 rounded-tl-[inherit] max-md:sticky'),
     },
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label='Selecionar linha'
-        className='translate-y-0.5'
-      />
-    ),
+    cell: ({ row }) => <SelectUser row={row} />,
     enableSorting: false,
     enableHiding: false,
   },
   {
     accessorKey: 'username',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Usuário' />
+      <UserColumnHeader column={column} title='Usuário' />
     ),
     cell: ({ row }) => (
       <LongText className='max-w-36 ps-3'>{row.getValue('username')}</LongText>
@@ -62,7 +75,7 @@ export const usersColumns: ColumnDef<User>[] = [
   {
     id: 'fullName',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Nome completo' />
+      <UserColumnHeader column={column} title='Nome completo' />
     ),
     cell: ({ row }) => {
       const { firstName, lastName } = row.original
@@ -74,7 +87,7 @@ export const usersColumns: ColumnDef<User>[] = [
   {
     accessorKey: 'email',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='E-mail' />
+      <UserColumnHeader column={column} title='E-mail' />
     ),
     cell: ({ row }) => (
       <div className='w-fit ps-2 text-nowrap'>{row.getValue('email')}</div>
@@ -83,7 +96,7 @@ export const usersColumns: ColumnDef<User>[] = [
   {
     accessorKey: 'phoneNumber',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Telefone' />
+      <UserColumnHeader column={column} title='Telefone' />
     ),
     cell: ({ row }) => <div>{row.getValue('phoneNumber')}</div>,
     enableSorting: false,
@@ -91,7 +104,7 @@ export const usersColumns: ColumnDef<User>[] = [
   {
     accessorKey: 'status',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Status' />
+      <UserColumnHeader column={column} title='Status' />
     ),
     cell: ({ row }) => {
       const { status } = row.original
@@ -99,7 +112,7 @@ export const usersColumns: ColumnDef<User>[] = [
       return (
         <div className='flex space-x-2'>
           <Badge variant='outline' className={cn('capitalize', badgeColor)}>
-            {statusLabels[status]}
+            <LocalizedText text={statusLabels[status]} />
           </Badge>
         </div>
       )
@@ -113,7 +126,7 @@ export const usersColumns: ColumnDef<User>[] = [
   {
     accessorKey: 'role',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title='Permissão' />
+      <UserColumnHeader column={column} title='Permissão' />
     ),
     cell: ({ row }) => {
       const { role } = row.original
@@ -128,7 +141,7 @@ export const usersColumns: ColumnDef<User>[] = [
           {userType.icon && (
             <userType.icon size={16} className='text-muted-foreground' />
           )}
-          <span className='text-sm'>{userType.label}</span>
+          <span className='text-sm'><LocalizedText text={userType.label} /></span>
         </div>
       )
     },
@@ -143,3 +156,4 @@ export const usersColumns: ColumnDef<User>[] = [
     cell: DataTableRowActions,
   },
 ]
+

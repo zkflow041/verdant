@@ -1,12 +1,13 @@
 import { Area, AreaChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-
-const data = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((name) => ({
-  name,
-  clicks: 0,
-  uniques: 0,
-}))
+import { useLanguage } from '@/context/language-provider'
 
 export function AnalyticsChart() {
+  const { language } = useLanguage()
+  const weekdays = language === 'en'
+    ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    : ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+  const data = weekdays.map((name) => ({ name, clicks: 0, uniques: 0 }))
+
   return (
     <ResponsiveContainer width='100%' height={300}>
       <AreaChart data={data}>
@@ -44,3 +45,4 @@ export function AnalyticsChart() {
     </ResponsiveContainer>
   )
 }
+

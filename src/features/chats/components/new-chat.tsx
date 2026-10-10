@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { type ChatUser } from '../data/chat-types'
 
 type User = Omit<ChatUser, 'messages'>
@@ -27,6 +28,7 @@ type NewChatProps = {
   onOpenChange: (open: boolean) => void
 }
 export function NewChat({ users, onOpenChange, open }: NewChatProps) {
+  const { translate } = useLanguage()
   const [selectedUsers, setSelectedUsers] = useState<User[]>([])
 
   const handleSelectUser = (user: User) => {
@@ -53,11 +55,11 @@ export function NewChat({ users, onOpenChange, open }: NewChatProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className='sm:max-w-150'>
         <DialogHeader>
-          <DialogTitle>Nova mensagem</DialogTitle>
+          <DialogTitle>{<LocalizedText text="Nova mensagem" />}</DialogTitle>
         </DialogHeader>
         <div className='flex flex-col gap-4'>
           <div className='flex flex-wrap items-baseline-last gap-2'>
-            <span className='min-h-6 text-sm text-muted-foreground'>Para:</span>
+            <span className='min-h-6 text-sm text-muted-foreground'>{<LocalizedText text="Para:" />}</span>
             {selectedUsers.map((user) => (
               <Badge key={user.id} variant='default'>
                 {user.fullName}
@@ -77,11 +79,11 @@ export function NewChat({ users, onOpenChange, open }: NewChatProps) {
           </div>
           <Command className='rounded-lg border'>
             <CommandInput
-              placeholder='Buscar pessoas...'
+              placeholder={translate('Buscar pessoas...')}
               className='text-foreground'
             />
             <CommandList>
-              <CommandEmpty>Nenhuma pessoa encontrada.</CommandEmpty>
+              <CommandEmpty>{<LocalizedText text="Nenhuma pessoa encontrada." />}</CommandEmpty>
               <CommandGroup>
                 {users.map((user) => (
                   <CommandItem
@@ -117,11 +119,10 @@ export function NewChat({ users, onOpenChange, open }: NewChatProps) {
             variant={'default'}
             onClick={() => showSubmittedData(selectedUsers)}
             disabled={selectedUsers.length === 0}
-          >
-            Conversar
-          </Button>
+          >{<LocalizedText text="Conversar" leadingSpace trailingSpace />}</Button>
         </div>
       </DialogContent>
     </Dialog>
   )
 }
+

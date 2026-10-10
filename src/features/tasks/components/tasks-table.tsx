@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { useEffect, useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import {
@@ -35,6 +36,7 @@ type DataTableProps = {
 }
 
 export function TasksTable({ data }: DataTableProps) {
+  const { translate } = useLanguage()
   // Local UI-only states
   const [rowSelection, setRowSelection] = useState({})
   const [sorting, setSorting] = useState<SortingState>([])
@@ -114,17 +116,17 @@ export function TasksTable({ data }: DataTableProps) {
     >
       <DataTableToolbar
         table={table}
-        searchPlaceholder='Filtrar por título ou ID...'
+        searchPlaceholder={translate('Filtrar por título ou ID...')}
         filters={[
           {
             columnId: 'status',
-            title: 'Status',
-            options: statuses,
+            title: translate('Status'),
+            options: statuses.map((status) => ({ ...status, label: translate(status.label) })),
           },
           {
             columnId: 'priority',
-            title: 'Prioridade',
-            options: priorities,
+            title: translate('Prioridade'),
+            options: priorities.map((priority) => ({ ...priority, label: translate(priority.label) })),
           },
         ]}
       />
@@ -183,9 +185,7 @@ export function TasksTable({ data }: DataTableProps) {
                 <TableCell
                   colSpan={columns.length}
                   className='h-24 text-center'
-                >
-                  Nenhum resultado.
-                </TableCell>
+                >{<LocalizedText text="Nenhum resultado." leadingSpace trailingSpace />}</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -196,3 +196,4 @@ export function TasksTable({ data }: DataTableProps) {
     </div>
   )
 }
+

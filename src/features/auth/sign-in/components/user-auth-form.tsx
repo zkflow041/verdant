@@ -17,11 +17,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
-
-const passwordSchema = z
-  .string()
-  .min(1, 'Digite sua senha.')
-  .min(12, 'A senha precisa ter pelo menos 12 caracteres.')
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 
 interface UserAuthFormProps extends React.HTMLAttributes<HTMLFormElement> {
   redirectTo?: string
@@ -46,13 +42,18 @@ export function UserAuthForm({
   ...props
 }: UserAuthFormProps) {
   const [isLoading, setIsLoading] = useState(false)
+  const { translate } = useLanguage()
   const navigate = useNavigate()
   const { auth } = useAuthStore()
   const rememberedUsername = appearance === 'verdant' ? getRememberedUsername() : ''
+  const passwordSchema = z
+    .string()
+    .min(1, translate('Digite sua senha.'))
+    .min(12, translate('A senha precisa ter pelo menos 12 caracteres.'))
   const formSchema = z.object({
     email: appearance === 'verdant'
-      ? z.string().trim().min(1, 'Digite seu nome de usuário.').max(80, 'O nome de usuário é muito longo.')
-      : z.email({ error: (iss) => (iss.input === '' ? 'Digite seu e-mail.' : undefined) }),
+      ? z.string().trim().min(1, translate('Digite seu nome de usuário.')).max(80, translate('O nome de usuário é muito longo.'))
+      : z.email({ error: (iss) => (iss.input === '' ? translate('Digite seu e-mail.') : undefined) }),
     password: passwordSchema,
     rememberMe: z.boolean(),
   })
@@ -80,7 +81,7 @@ export function UserAuthForm({
           : { email: data.email, password: data.password, rememberMe }),
       })
       const result = await response.json() as { error?: string; user?: { accountNo: string; email: string; role: string[]; exp: number } }
-      if (!response.ok || !result.user) throw new Error(result.error || 'Não foi possível entrar.')
+      if (!response.ok || !result.user) throw new Error(translate(result.error || 'Não foi possível entrar.'))
       if (appearance === 'verdant') {
         try {
           if (rememberMe) window.localStorage.setItem(REMEMBERED_USERNAME_KEY, data.email.trim())
@@ -93,7 +94,7 @@ export function UserAuthForm({
       const targetPath = redirectTo?.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/'
       await navigate({ to: targetPath, replace: true })
     } catch (error) {
-      form.setError('root', { message: error instanceof Error ? error.message : 'Falha ao entrar. Tente novamente.' })
+      form.setError('root', { message: translate(error instanceof Error ? error.message : 'Falha ao entrar. Tente novamente.') })
     } finally {
       setIsLoading(false)
     }
@@ -111,9 +112,9 @@ export function UserAuthForm({
           name='email'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{appearance === 'verdant' ? 'Nome de usuário' : 'E-mail'}</FormLabel>
+              <FormLabel><LocalizedText text={appearance === 'verdant' ? 'Nome de usuário' : 'E-mail'} /></FormLabel>
               <FormControl>
-                <Input placeholder={appearance === 'verdant' ? 'seu.usuario' : 'nome@exemplo.com'} autoComplete={appearance === 'verdant' ? 'username' : 'email'} {...field} />
+                <Input placeholder={translate(appearance === 'verdant' ? 'seu.usuario' : 'nome@exemplo.com')} autoComplete={appearance === 'verdant' ? 'username' : 'email'} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -126,12 +127,12 @@ export function UserAuthForm({
             <FormItem className='relative'>
               {appearance === 'verdant' ? (
                 <div className='verdant-login-password-label'>
-                  <FormLabel>Senha</FormLabel>
+                  <FormLabel>{<LocalizedText text={"Senha"} />}</FormLabel>
                 </div>
               ) : (
                 <>
-                  <FormLabel>Senha</FormLabel>
-                  <span className='absolute inset-e-0 -top-0.5 text-xs text-muted-foreground'>Acesso gerenciado pela equipe</span>
+                  <FormLabel>{<LocalizedText text={"Senha"} />}</FormLabel>
+                  <span className='absolute inset-e-0 -top-0.5 text-xs text-muted-foreground'>{<LocalizedText text={"Acesso gerenciado pela equipe"} />}</span>
                 </>
               )}
               <FormControl>
@@ -145,27 +146,25 @@ export function UserAuthForm({
           <div className='verdant-login-remember'>
             <label>
               <input type='checkbox' {...form.register('rememberMe')} />
-              <span>Lembrar usuário e manter conectado por 30 dias</span>
+              <span>{<LocalizedText text={"Lembrar usuário e manter conectado por 30 dias"} />}</span>
             </label>
-            <p>Senha não é salva neste dispositivo.</p>
+            <p>{<LocalizedText text={"Senha não é salva neste dispositivo."} />}</p>
           </div>
         )}
         <Button className={cn('mt-2', appearance === 'verdant' && 'verdant-login-button')} disabled={isLoading}>
           {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
-          Entrar
+          <LocalizedText text='Entrar' />
         </Button>
 
-        {form.formState.errors.root?.message && <p role='alert' className='text-sm text-destructive'>{form.formState.errors.root.message}</p>}
+        {form.formState.errors.root?.message && <p role='alert' className='text-sm text-destructive'>{translate(form.formState.errors.root.message)}</p>}
         {appearance === 'verdant' ? (
-          <p className='verdant-login-support'>
-            Precisa de acesso ou redefinir sua senha?
-            <br />
-            Fale com a <a className='verdant-login-contact' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer'>@scope.deal</a>.
+          <p className='verdant-login-support'>{<LocalizedText text={"Precisa de acesso ou redefinir sua senha?"} />}<br />{<LocalizedText text={"Fale com a"} />}<a className='verdant-login-contact' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer'>@scope.deal</a>.
           </p>
         ) : (
-          <p className='text-center text-xs text-muted-foreground'>Precisa de acesso ou redefinir a senha? Fale com a equipe @verdantcwb.</p>
+          <p className='text-center text-xs text-muted-foreground'>{<LocalizedText text={"Precisa de acesso ou redefinir a senha? Fale com a equipe @verdantcwb."} />}</p>
         )}
       </form>
     </Form>
   )
 }
+

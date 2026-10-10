@@ -1,5 +1,7 @@
 'use client'
 
+import { LocalizedText, useLanguage } from '@/context/language-provider'
+
 import { useState } from 'react'
 import { type Table } from '@tanstack/react-table'
 import { AlertTriangle } from 'lucide-react'
@@ -8,7 +10,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-
 type TaskMultiDeleteDialogProps<TData> = {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -16,21 +17,21 @@ type TaskMultiDeleteDialogProps<TData> = {
   onDelete: (ids: string[]) => Promise<void>
 }
 
-const CONFIRM_WORD = 'EXCLUIR'
-
 export function TasksMultiDeleteDialog<TData>({
   open,
   onOpenChange,
   table,
   onDelete,
 }: TaskMultiDeleteDialogProps<TData>) {
+  const { language, translate } = useLanguage()
+  const confirmWord = language === 'en' ? 'DELETE' : 'EXCLUIR'
   const [value, setValue] = useState('')
 
   const selectedRows = table.getFilteredSelectedRowModel().rows
 
   const handleDelete = async () => {
-    if (value.trim() !== CONFIRM_WORD) {
-      toast.error(`Digite "${CONFIRM_WORD}" para confirmar.`)
+    if (value.trim() !== confirmWord) {
+      toast.error(language === 'en' ? `Type "${confirmWord}" to confirm.` : `Digite "${confirmWord}" para confirmar.`)
       return
     }
 
@@ -48,15 +49,16 @@ export function TasksMultiDeleteDialog<TData>({
       open={open}
       onOpenChange={onOpenChange}
       form='tasks-multi-delete-form'
-      disabled={value.trim() !== CONFIRM_WORD}
+      disabled={value.trim() !== confirmWord}
       title={
         <span className='text-destructive'>
           <AlertTriangle
             className='me-1 inline-block stroke-destructive'
             size={18}
           />{' '}
-          Excluir {selectedRows.length}{' '}
-          {selectedRows.length > 1 ? 'tarefas' : 'tarefa'}
+          {language === 'en'
+            ? `Delete ${selectedRows.length} ${selectedRows.length === 1 ? 'task' : 'tasks'}`
+            : `${translate('Excluir')} ${selectedRows.length} ${selectedRows.length > 1 ? 'tarefas' : 'tarefa'}`}
         </span>
       }
       desc={
@@ -69,30 +71,29 @@ export function TasksMultiDeleteDialog<TData>({
           className='space-y-4'
         >
           <p className='mb-2'>
-            Tem certeza de que deseja excluir {selectedRows.length > 1 ? 'as tarefas selecionadas' : 'a tarefa selecionada'}? <br />
-            Esta ação não pode ser desfeita.
-          </p>
+            {language === 'en'
+              ? `Are you sure you want to delete the selected ${selectedRows.length === 1 ? 'task' : 'tasks'}?`
+              : `Tem certeza de que deseja excluir ${selectedRows.length > 1 ? 'as tarefas selecionadas' : 'a tarefa selecionada'}?`} <br />{<LocalizedText text="Esta ação não pode ser desfeita." leadingSpace trailingSpace />}</p>
 
           <Label className='my-4 flex flex-col items-start gap-1.5'>
-            <span>Digite "{CONFIRM_WORD}" para confirmar:</span>
+            <span>{language === 'en' ? `Type "${confirmWord}" to confirm:` : `Digite "${confirmWord}" para confirmar:`}</span>
             <Input
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder={`Digite "${CONFIRM_WORD}" para confirmar.`}
+              placeholder={language === 'en' ? `Type "${confirmWord}" to confirm.` : `Digite "${confirmWord}" para confirmar.`}
               autoFocus
             />
           </Label>
 
           <Alert variant='destructive'>
-            <AlertTitle>Atenção!</AlertTitle>
-            <AlertDescription>
-              Esta ação é permanente e não pode ser desfeita.
-            </AlertDescription>
+            <AlertTitle>{<LocalizedText text="Atenção!" />}</AlertTitle>
+            <AlertDescription>{<LocalizedText text="Esta ação é permanente e não pode ser desfeita." leadingSpace trailingSpace />}</AlertDescription>
           </Alert>
         </form>
       }
-      confirmText='Excluir'
+      confirmText={translate('Excluir')}
       destructive
     />
   )
 }
+

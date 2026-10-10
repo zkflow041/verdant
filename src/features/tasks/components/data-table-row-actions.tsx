@@ -1,3 +1,4 @@
+import { LocalizedText } from '@/context/language-provider'
 import { DotsHorizontalIcon } from '@radix-ui/react-icons'
 import { type Row } from '@tanstack/react-table'
 import { Trash2 } from 'lucide-react'
@@ -38,7 +39,7 @@ export function DataTableRowActions<TData>({
           className='flex h-8 w-8 p-0 data-[state=open]:bg-muted'
         >
           <DotsHorizontalIcon className='h-4 w-4' />
-          <span className='sr-only'>Abrir menu</span>
+          <span className='sr-only'>{<LocalizedText text="Abrir menu" />}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-40'>
@@ -47,14 +48,12 @@ export function DataTableRowActions<TData>({
             setCurrentRow(task)
             setOpen('update')
           }}
-        >
-          Editar
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled>Fazer uma cópia</DropdownMenuItem>
-        <DropdownMenuItem disabled>Favoritar</DropdownMenuItem>
+        >{<LocalizedText text="Editar" leadingSpace trailingSpace />}</DropdownMenuItem>
+        <DropdownMenuItem disabled>{<LocalizedText text="Fazer uma cópia" />}</DropdownMenuItem>
+        <DropdownMenuItem disabled>{<LocalizedText text="Favoritar" />}</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Categorias</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{<LocalizedText text="Categorias" />}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup value={task.label}>
               {labels.map((label) => (
@@ -71,9 +70,7 @@ export function DataTableRowActions<TData>({
             setCurrentRow(task)
             setOpen('delete')
           }}
-        >
-          Excluir
-          <DropdownMenuShortcut>
+        >{<LocalizedText text="Excluir" leadingSpace trailingSpace />}<DropdownMenuShortcut>
             <Trash2 size={16} />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
@@ -81,3 +78,4 @@ export function DataTableRowActions<TData>({
     </DropdownMenu>
   )
 }
+

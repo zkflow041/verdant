@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { useState } from 'react'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
@@ -16,12 +17,12 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-
-const formSchema = z.object({
+const createFormSchema = (translate: (text: string) => string) => z.object({
   email: z.email({
-    error: (iss) => (iss.input === '' ? 'Digite seu e-mail.' : undefined),
+    error: (iss) => (iss.input === '' ? translate('Digite seu e-mail.') : undefined),
   }),
 })
+type ForgotPasswordFormValues = z.infer<ReturnType<typeof createFormSchema>>
 
 export function ForgotPasswordForm({
   className,
@@ -29,24 +30,26 @@ export function ForgotPasswordForm({
 }: React.HTMLAttributes<HTMLFormElement>) {
   const navigate = useNavigate()
   const [isLoading, setIsLoading] = useState(false)
+  const { language, translate } = useLanguage()
+  const formSchema = createFormSchema(translate)
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { email: '' },
   })
 
-  function onSubmit(data: z.infer<typeof formSchema>) {
+  function onSubmit(data: ForgotPasswordFormValues) {
     setIsLoading(true)
 
     toast.promise(sleep(2000), {
-      loading: 'Enviando e-mail...',
+      loading: translate('Enviando e-mail...'),
       success: () => {
         setIsLoading(false)
         form.reset()
         navigate({ to: '/otp' })
-        return `E-mail enviado para ${data.email}`
+        return language === 'en' ? `Email sent to ${data.email}` : `E-mail enviado para ${data.email}`
       },
-      error: 'Erro',
+      error: translate('Falha ao enviar a solicitação.'),
     })
   }
 
@@ -62,9 +65,9 @@ export function ForgotPasswordForm({
           name='email'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>E-mail</FormLabel>
+              <FormLabel>{<LocalizedText text="E-mail" />}</FormLabel>
               <FormControl>
-                <Input placeholder='nome@exemplo.com' {...field} />
+                <Input placeholder={translate('nome@exemplo.com')} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -78,3 +81,4 @@ export function ForgotPasswordForm({
     </Form>
   )
 }
+

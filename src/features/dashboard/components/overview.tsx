@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { getCurrentLanguage, useLanguage } from '@/context/language-provider'
 import type { Registration, VerdantEvent, FormKey } from '@/features/verdant/data'
 
 type Period = 'day' | 'week' | 'month'
@@ -22,10 +23,10 @@ const dateKey = (date: Date) =>
   }).format(date)
 
 const monthName = (date: Date) =>
-  new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(date)
+  new Intl.DateTimeFormat(getCurrentLanguage(), { month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(date)
 
 const shortDate = (date: Date) =>
-  new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', timeZone: 'America/Sao_Paulo' }).format(date).replace('.', '')
+  new Intl.DateTimeFormat(getCurrentLanguage(), { day: '2-digit', month: 'short', timeZone: 'America/Sao_Paulo' }).format(date).replace('.', '')
 
 function moveDate(date: Date, period: Period, amount: number) {
   const next = new Date(date)
@@ -47,7 +48,7 @@ function periodStart(date: Date, period: Period) {
 
 function periodLabel(date: Date, period: Period) {
   const start = periodStart(date, period)
-  if (period === 'day') return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(start)
+  if (period === 'day') return new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'long' }).format(start)
   if (period === 'month') return monthName(start)
   const end = new Date(start)
   end.setDate(start.getDate() + 6)
@@ -64,7 +65,7 @@ function periodBuckets(anchor: Date, period: Period, mode: ChartMode): { name: s
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(start)
     date.setDate(start.getDate() + index)
-    const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'America/Sao_Paulo' }).format(date).replace('.', '')
+    const weekday = new Intl.DateTimeFormat(getCurrentLanguage(), { weekday: 'short', timeZone: 'America/Sao_Paulo' }).format(date).replace('.', '')
     return { name: period === 'week' ? weekday : String(index + 1), key: dateKey(date) }
   })
 }
@@ -98,49 +99,56 @@ function buildBuckets(registrations: Registration[], events: VerdantEvent[], anc
 }
 
 export function Overview({ registrations, events = [] }: { registrations: Registration[]; events?: VerdantEvent[] }) {
+  const { language, translate } = useLanguage()
   const [period, setPeriod] = useState<Period>('month')
   const [mode, setMode] = useState<ChartMode>('registrations')
   const [anchor, setAnchor] = useState(() => new Date())
   const buckets = useMemo(() => buildBuckets(registrations, events, anchor, period, mode), [registrations, events, anchor, period, mode])
+  const chartBuckets = useMemo(() => buckets.map((bucket) => ({
+    ...bucket,
+    name: bucket.name === 'Eventos' ? translate('Eventos') : bucket.name,
+  })), [buckets, translate])
   const total = buckets.reduce((sum, bucket) => sum + bucket.total, 0)
   const modeLabels: Record<ChartMode, string> = { registrations: 'Inscrições', agenda: 'Agenda', lists: 'Inscrições por lista' }
+  const translatedFormSeries = formSeries.map((series) => ({ ...series, label: translate(series.label) }))
 
   return (
     <div className='space-y-2'>
       <div className='flex flex-wrap items-center justify-between gap-2 px-2'>
-        <div className='inline-flex flex-wrap items-center gap-1' aria-label='Tipo de gráfico'>
+        <div className='inline-flex flex-wrap items-center gap-1' aria-label={translate('Tipo de gráfico')}>
           {(['registrations', 'agenda', 'lists'] as const).map((value) => (
             <Button key={value} size='sm' variant={mode === value ? 'secondary' : 'ghost'} aria-pressed={mode === value} onClick={() => setMode(value)}>
-              {modeLabels[value]}
+              {translate(modeLabels[value])}
             </Button>
           ))}
         </div>
         <div className='flex items-center gap-1'>
           {(['day', 'week', 'month'] as const).map((value) => (
             <Button key={value} size='sm' variant={period === value ? 'secondary' : 'ghost'} aria-pressed={period === value} onClick={() => setPeriod(value)}>
-              {{ day: 'Dia', week: 'Semana', month: 'Mês' }[value]}
+              {translate({ day: 'Dia', week: 'Semana', month: 'Mês' }[value])}
             </Button>
           ))}
         </div>
       </div>
       <div className='flex items-center justify-center gap-1'>
-        <Button size='icon' variant='ghost' aria-label='Período anterior' onClick={() => setAnchor((date) => moveDate(date, period, -1))}><ChevronLeft /></Button>
+        <Button size='icon' variant='ghost' aria-label={translate('Período anterior')} onClick={() => setAnchor((date) => moveDate(date, period, -1))}><ChevronLeft /></Button>
         <span className='min-w-36 text-center text-sm font-medium capitalize'>{periodLabel(anchor, period)}</span>
-        <Button size='icon' variant='ghost' aria-label='Próximo período' onClick={() => setAnchor((date) => moveDate(date, period, 1))}><ChevronRight /></Button>
+        <Button size='icon' variant='ghost' aria-label={translate('Próximo período')} onClick={() => setAnchor((date) => moveDate(date, period, 1))}><ChevronRight /></Button>
       </div>
-      <p className='px-2 text-xs text-muted-foreground'>{mode === 'agenda' ? `${total} eventos ativos neste período` : `${total} inscrições recebidas neste período`}</p>
+      <p className='px-2 text-xs text-muted-foreground'>{mode === 'agenda' ? (language === 'en' ? `${total} active events in this period` : `${total} eventos ativos neste período`) : (language === 'en' ? `${total} registrations received in this period` : `${total} inscrições recebidas neste período`)}</p>
       <ResponsiveContainer width='100%' height={310}>
-        <BarChart data={buckets} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+        <BarChart data={chartBuckets} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray='3 3' className='stroke-border' />
           <XAxis dataKey='name' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
           <YAxis allowDecimals={false} direction='ltr' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-          <Tooltip formatter={(value, name) => [value, mode === 'lists' ? formSeries.find((series) => series.key === name)?.label ?? name : mode === 'agenda' ? 'Eventos' : 'Inscrições']} />
+          <Tooltip formatter={(value, name) => [value, mode === 'lists' ? translatedFormSeries.find((series) => series.key === name)?.label ?? name : translate(mode === 'agenda' ? 'Eventos' : 'Inscrições')]} />
           {mode === 'lists' ? <>
-            <Legend verticalAlign='top' height={32} formatter={(value) => formSeries.find((series) => series.key === value)?.label ?? value} />
-            {formSeries.map(({ key, label, color }) => <Bar key={key} dataKey={key} name={label} stackId='lists' fill={color} />)}
+            <Legend verticalAlign='top' height={32} formatter={(value) => translatedFormSeries.find((series) => series.key === value)?.label ?? value} />
+            {translatedFormSeries.map(({ key, label, color }) => <Bar key={key} dataKey={key} name={label} stackId='lists' fill={color} />)}
           </> : <Bar dataKey='total' fill={mode === 'agenda' ? '#58a27a' : '#775ac9'} radius={[4, 4, 0, 0]} />}
         </BarChart>
       </ResponsiveContainer>
     </div>
   )
 }
+

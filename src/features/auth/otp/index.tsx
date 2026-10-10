@@ -1,3 +1,4 @@
+import { LocalizedText } from '@/context/language-provider'
 import { Link } from '@tanstack/react-router'
 import {
   Card,
@@ -15,13 +16,8 @@ export function Otp() {
     <AuthLayout>
       <Card className='max-w-md gap-4'>
         <CardHeader>
-          <CardTitle className='text-base tracking-tight'>
-            Autenticação em duas etapas
-          </CardTitle>
-          <CardDescription>
-            Digite o código de autenticação. <br /> Enviamos o código para o
-            seu e-mail.
-          </CardDescription>
+          <CardTitle className='text-base tracking-tight'>{<LocalizedText text="Autenticação em duas etapas" leadingSpace trailingSpace />}</CardTitle>
+          <CardDescription>{<LocalizedText text="Digite o código de autenticação." leadingSpace trailingSpace />}<br />{<LocalizedText text="Enviamos o código para o seu e-mail." leadingSpace trailingSpace />}</CardDescription>
         </CardHeader>
         <CardContent>
           <OtpForm />
@@ -32,9 +28,7 @@ export function Otp() {
             <Link
               to='/sign-in'
               className='underline underline-offset-4 hover:text-primary'
-            >
-              Enviar um novo código.
-            </Link>
+            >{<LocalizedText text="Enviar um novo código." leadingSpace trailingSpace />}</Link>
             .
           </p>
         </CardFooter>
@@ -42,3 +36,4 @@ export function Otp() {
     </AuthLayout>
   )
 }
+

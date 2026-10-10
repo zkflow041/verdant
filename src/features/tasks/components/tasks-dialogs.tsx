@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { TasksImportDialog } from './tasks-import-dialog'
@@ -5,6 +6,7 @@ import { TasksMutateDrawer } from './tasks-mutate-drawer'
 import { useTasks } from './tasks-provider'
 
 export function TasksDialogs() {
+  const { translate } = useLanguage()
   const { open, setOpen, currentRow, setCurrentRow, deleteTask } = useTasks()
   return (
     <>
@@ -50,21 +52,20 @@ export function TasksDialogs() {
               void deleteTask(currentRow.id).then(() => {
                 setOpen(null)
                 setCurrentRow(null)
-              }).catch((error) => toast.error(error instanceof Error ? error.message : 'Falha ao excluir.'))
+              }).catch((error) => toast.error(translate(error instanceof Error ? error.message : 'Falha ao excluir.')))
             }}
             className='max-w-md'
-            title={`Excluir esta tarefa: ${currentRow.id} ?`}
+            title={`${translate('Excluir esta tarefa:')} ${currentRow.id}?`}
             desc={
               <>
                 Você está prestes a excluir a tarefa de ID{' '}
-                <strong>{currentRow.id}</strong>. <br />
-                Esta ação não pode ser desfeita.
-              </>
+                <strong>{currentRow.id}</strong>. <br />{<LocalizedText text="Esta ação não pode ser desfeita." leadingSpace trailingSpace />}</>
             }
-            confirmText='Excluir'
+            confirmText={translate('Excluir')}
           />
         </>
       )}
     </>
   )
 }
+

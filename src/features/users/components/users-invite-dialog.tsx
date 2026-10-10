@@ -1,3 +1,4 @@
+import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -26,16 +27,16 @@ import { Textarea } from '@/components/ui/textarea'
 import { SelectDropdown } from '@/components/select-dropdown'
 import { roles } from '../data/data'
 
-const formSchema = z.object({
+const createFormSchema = (translate: (text: string) => string) => z.object({
   email: z.email({
     error: (iss) =>
-      iss.input === '' ? 'Digite o e-mail para enviar o convite.' : undefined,
+      iss.input === '' ? translate('Digite o e-mail para enviar o convite.') : undefined,
   }),
-  role: z.string().min(1, 'Selecione uma permissão.'),
+  role: z.string().min(1, translate('Selecione uma permissão.')),
   desc: z.string().optional(),
 })
 
-type UserInviteForm = z.infer<typeof formSchema>
+type UserInviteForm = z.infer<ReturnType<typeof createFormSchema>>
 
 type UserInviteDialogProps = {
   open: boolean
@@ -46,6 +47,8 @@ export function UsersInviteDialog({
   open,
   onOpenChange,
 }: UserInviteDialogProps) {
+  const { translate } = useLanguage()
+  const formSchema = createFormSchema(translate)
   const form = useForm<UserInviteForm>({
     resolver: zodResolver(formSchema),
     defaultValues: { email: '', role: '', desc: '' },
@@ -68,11 +71,8 @@ export function UsersInviteDialog({
       <DialogContent className='sm:max-w-md'>
         <DialogHeader className='text-start'>
           <DialogTitle className='flex items-center gap-2'>
-            <MailPlus /> Convidar pessoa
-          </DialogTitle>
-          <DialogDescription>
-            Envie um convite por e-mail para adicionar uma pessoa à equipe e defina o nível de acesso.
-          </DialogDescription>
+            <MailPlus />{<LocalizedText text="Convidar pessoa" leadingSpace trailingSpace />}</DialogTitle>
+          <DialogDescription>{<LocalizedText text="Envie um convite por e-mail para adicionar uma pessoa à equipe e defina o nível de acesso." leadingSpace trailingSpace />}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form
@@ -85,11 +85,11 @@ export function UsersInviteDialog({
               name='email'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>E-mail</FormLabel>
+                  <FormLabel>{<LocalizedText text="E-mail" />}</FormLabel>
                   <FormControl>
                     <Input
                       type='email'
-                      placeholder='nome.sobrenome@exemplo.com'
+                      placeholder={translate('nome.sobrenome@exemplo.com')}
                       {...field}
                     />
                   </FormControl>
@@ -102,13 +102,13 @@ export function UsersInviteDialog({
               name='role'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Permissão</FormLabel>
+                  <FormLabel>{<LocalizedText text="Permissão" />}</FormLabel>
                   <SelectDropdown
                     defaultValue={field.value}
                     onValueChange={field.onChange}
-                    placeholder='Selecione uma permissão'
+                    placeholder={translate('Selecione uma permissão')}
                     items={roles.map(({ label, value }) => ({
-                      label,
+                      label: translate(label),
                       value,
                     }))}
                   />
@@ -121,11 +121,11 @@ export function UsersInviteDialog({
               name='desc'
               render={({ field }) => (
                 <FormItem className=''>
-                  <FormLabel>Observação (opcional)</FormLabel>
+                  <FormLabel>{<LocalizedText text="Observação (opcional)" />}</FormLabel>
                   <FormControl>
                     <Textarea
                       className='resize-none'
-                      placeholder='Escreva uma mensagem para acompanhar o convite (opcional).'
+                      placeholder={translate('Escreva uma mensagem para acompanhar o convite (opcional).')}
                       {...field}
                     />
                   </FormControl>
@@ -137,13 +137,13 @@ export function UsersInviteDialog({
         </Form>
         <DialogFooter className='gap-y-2'>
           <DialogClose asChild>
-            <Button variant='outline'>Cancelar</Button>
+            <Button variant='outline'>{<LocalizedText text="Cancelar" />}</Button>
           </DialogClose>
-          <Button type='submit' form='user-invite-form'>
-            Convidar <Send />
+          <Button type='submit' form='user-invite-form'>{<LocalizedText text="Convidar" leadingSpace trailingSpace />}<Send />
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
+
