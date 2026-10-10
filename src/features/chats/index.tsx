@@ -26,7 +26,7 @@ import { NewChat } from './components/new-chat'
 import { type ChatUser, type Convo } from './data/chat-types'
 
 type TeamMember = { username: string; displayName: string; email: string; active: boolean }
-type TeamConversation = ChatUser & { participantUsernames: string[]; updatedAt: string; messages: (Convo & { id: string; senderName: string })[] }
+type TeamConversation = Omit<ChatUser, 'messages'> & { participantUsernames: string[]; updatedAt: string; messages: (Convo & { id: string; senderName: string })[] }
 
 export function Chats() {
   const { language, translate } = useLanguage()
@@ -77,8 +77,8 @@ export function Chats() {
   )
   const filteredTeamUsers = teamUsers.filter(({ fullName, username }) => `${fullName} ${username}`.toLowerCase().includes(search.trim().toLowerCase()))
 
-  const currentMessage = selectedUser?.messages.reduce(
-    (acc: Record<string, TeamConversation['messages']>, obj) => {
+  const currentMessage = selectedUser?.messages.reduce<Record<string, TeamConversation['messages']>>(
+    (acc, obj) => {
       const key = format(new Date(obj.timestamp), 'd MMM, yyyy', { locale: dateLocale })
 
       // Criar an array for the category if it doesn't exist
