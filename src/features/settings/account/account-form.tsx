@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { LocalizedText, useLanguage } from '@/context/language-provider'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
@@ -58,8 +59,11 @@ export function AccountForm() {
   const accountFormSchema = createAccountFormSchema(translate)
   const form = useForm<AccountFormValues>({
     resolver: zodResolver(accountFormSchema),
-    values: { ...defaultValues, language },
+    defaultValues: { ...defaultValues, language },
   })
+  useEffect(() => {
+    form.setValue('language', language)
+  }, [form.setValue, language])
 
   function onSubmit(data: AccountFormValues) {
     setLanguage(data.language === 'en' ? 'en' : 'pt-BR')
