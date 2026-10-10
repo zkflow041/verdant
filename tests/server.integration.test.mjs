@@ -56,6 +56,35 @@ async function stopServer(child) {
   clearTimeout(timeoutId)
 }
 
+test('DB_PORT alone keeps the server in JSON storage mode', { timeout: 15000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verdant-db-port-test-'))
+  const port = await freePort()
+  const env = {
+    ...process.env,
+    NODE_ENV: 'test',
+    PORT: String(port),
+    DB_PORT: '3306',
+    VERDANT_DATA_FILE: path.join(directory, 'verdant.json'),
+    VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'),
+    VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'),
+    VERDANT_PREFERENCES_FILE: path.join(directory, 'preferences.json'),
+    VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
+    VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
+  }
+  for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
+
+  let child
+  try {
+    child = await startServer(env, port)
+    const health = await fetch(`http://127.0.0.1:${port}/api/health`)
+    assert.equal(health.status, 200)
+    assert.equal((await health.json()).storage, 'json')
+  } finally {
+    await stopServer(child)
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 test('state conflicts, trusted client IPs, and sessions survive restarts without replacing corrupt JSON', { timeout: 45000 }, async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'verdant-server-test-'))
   const port = await freePort()
