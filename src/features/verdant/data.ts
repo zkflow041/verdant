@@ -62,6 +62,9 @@ export type FormConfig = {
 
 export type Registration = {
   id: string
+  sourceSystem?: string
+  sourceId?: string
+  sourceDetails?: string
   formKey: FormKey
   eventId: string
   eventName: string
