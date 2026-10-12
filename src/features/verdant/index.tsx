@@ -9,6 +9,8 @@ import {
   AtSign,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock3,
   Copy,
@@ -61,6 +63,8 @@ import { useVerdantStore } from './store'
 import { readCustomerImport, type ImportedCustomer } from './customer-import'
 import './verdant.css'
 import { getCurrentLanguage, LocalizedText, useLanguage } from '@/context/language-provider'
+import { getCalendarDays } from './calendar-utils'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 type Section = 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
 
@@ -235,10 +239,12 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
           <img className='verdant-header-logo' src='/images/verdant-heart.webp' width={256} height={256} alt='Verdant' />
           <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>{<LocalizedText text={"Operação"} />}</span>
         </div>
-        <GlobalSearch />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <div className='min-w-0 flex-1 sm:flex-none'><GlobalSearch /></div>
+        <div className='flex shrink-0 items-center gap-0.5'>
+          <ThemeSwitch />
+          <ConfigDrawer />
+          <ProfileDropdown />
+        </div>
       </Header>
       <Main className='verdant-main'>
         <div className='verdant-workspace-status'>
@@ -266,19 +272,67 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
   const { language, translate } = useLanguage()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [newDate, setNewDate] = useState('')
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(() => isoDate(new Date()))
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches)
   const [notice, setNotice] = useState('')
   const [draftConfigs, setDraftConfigs] = useState<FormConfig[]>([])
   const [draftProfessionalIds, setDraftProfessionalIds] = useState<string[]>([])
+  const [selectedEventProfessionalIds, setSelectedEventProfessionalIds] = useState<string[]>([])
   const [draftProfessionalDetails, setDraftProfessionalDetails] = useState<Record<string, EventDetails>>({})
   const [copiedFormKeys, setCopiedFormKeys] = useState<FormKey[]>([])
   const selected = data.events.find((event) => event.id === selectedId)
   const draftDate = selected?.date ?? newDate
   const creatingEvent = !selected && !!draftDate
+  const calendarDays = getCalendarDays(calendarMonth.getFullYear(), calendarMonth.getMonth())
+  const calendarLocale = language === 'en' ? 'en-US' : 'pt-BR'
+  const calendarMonthLabel = new Intl.DateTimeFormat(calendarLocale, { month: 'long', year: 'numeric' }).format(calendarMonth)
+  const calendarWeekdays = Array.from({ length: 7 }, (_, index) =>
+    new Intl.DateTimeFormat(calendarLocale, { weekday: 'short' }).format(new Date(2024, 0, index + 1)).replace('.', '')
+  )
+  const selectedDateEvents = data.events
+    .filter((event) => event.date === selectedCalendarDate)
+    .sort((a, b) => a.name.localeCompare(b.name, calendarLocale, { sensitivity: 'base' }))
+  const eventCountsByDate = data.events.reduce<Record<string, number>>((counts, event) => {
+    counts[event.date] = (counts[event.date] ?? 0) + 1
+    return counts
+  }, {})
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 767px)')
+    const updateViewport = () => setIsMobile(media.matches)
+    updateViewport()
+    media.addEventListener('change', updateViewport)
+    return () => media.removeEventListener('change', updateViewport)
+  }, [])
+
+  useEffect(() => {
+    if (!isMobile || (!selected && !draftDate)) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [draftDate, isMobile, selected])
+
+  useEffect(() => {
+    if (!isMobile || (!selected && !draftDate)) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      const pickerOpen = document.querySelector('.verdant-professional-popover[data-state="open"]')
+      if (event.key === 'Escape' && !pickerOpen) {
+        setSelectedId(null)
+        setNewDate('')
+      }
+    }
+    document.addEventListener('keydown', closeOnEscape, true)
+    return () => document.removeEventListener('keydown', closeOnEscape, true)
+  }, [draftDate, isMobile, selected])
 
   function startNewEvent(date: string) {
     setNotice('')
     setSelectedId(null)
     setNewDate(date)
+    setSelectedCalendarDate(date)
+    const [year, month] = date.split('-').map(Number)
+    setCalendarMonth(new Date(year, month - 1, 1))
     setDraftConfigs(makeConfigs(makeEvent(date, '')))
     setDraftProfessionalIds([])
     setDraftProfessionalDetails({})
@@ -335,9 +389,8 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     const date = String(values.get('date') ?? '')
     const eventTime = String(values.get('eventTime') ?? '')
     const entryValue = String(values.get('entryValue') ?? '')
-    const letterheadId = String(values.get('letterheadId') ?? '') as VerdantEvent['letterheadId']
-      const linkedListKeys = new Set(values.getAll('linkedList').map((value) => String(value) as FormKey))
-      const linkedProfessionalIds = new Set(values.getAll('linkedProfessional').map(String))
+    const linkedListKeys = new Set(values.getAll('linkedList').map((value) => String(value) as FormKey))
+    const linkedProfessionalIds = new Set(selectedEventProfessionalIds)
     if (!name || !date) return
       const enabledForms = selected
         ? data.forms.filter((config) => config.eventId === selected.id && linkedListKeys.has(config.key))
@@ -357,7 +410,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     if (selected) {
       saved = await update((state) => ({
         ...state,
-        events: state.events.map((item) => item.id === selected.id ? { ...item, name, date, eventTime, entryValue, letterheadId } : item),
+        events: state.events.map((item) => item.id === selected.id ? { ...item, name, date, eventTime, entryValue } : item),
         forms: state.forms.map((form) => {
           if (form.eventId !== selected.id) return form
           const next = form.openAt === openingDateFor(selected.date) ? { ...form, openAt: openingDateFor(date) } : form
@@ -379,7 +432,6 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
       const newItem = makeEvent(date, name)
       newItem.eventTime = eventTime
       newItem.entryValue = entryValue
-      newItem.letterheadId = letterheadId
       item = newItem
       const configs = draftConfigs.map((config) => ({ ...config, id: `${config.key}-${newItem.id}`, eventId: newItem.id }))
       const selectedPeople = new Set(draftProfessionalIds)
@@ -393,6 +445,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     if (!saved) return
     if (item) {
       setSelectedId(item.id)
+      setSelectedEventProfessionalIds(draftProfessionalIds)
       setNewDate('')
       setDraftConfigs([])
       setDraftProfessionalIds([])
@@ -409,6 +462,11 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     if (archived) setNotice(selected.active ? 'Evento arquivado.' : 'Evento reativado.')
   }
 
+  function closeEventEditor() {
+    setSelectedId(null)
+    setNewDate('')
+  }
+
   return (
     <>
       <SectionHeading section='agenda' />
@@ -417,24 +475,70 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
         <Card className='verdant-calendar-card'>
           <CardHeader className='verdant-calendar-header'>
             <div>
-              <CardTitle><LocalizedText text='Eventos cadastrados' /></CardTitle>
-              <CardDescription><LocalizedText text='Selecione um evento para editar seus dados e escolher as listas vinculadas.' /></CardDescription>
+              <CardTitle><LocalizedText text='Agenda de eventos' /></CardTitle>
+              <CardDescription><LocalizedText text='Escolha uma data para ver os eventos ou criar um novo.' /></CardDescription>
             </div>
             <Button onClick={() => { setNotice(''); startNewEvent(isoDate(new Date())) }}><Plus size={16} /><LocalizedText text='Novo evento' leadingSpace /></Button>
           </CardHeader>
           <CardContent>
-            <div className='verdant-calendar-event-list'>
-              {[...data.events].sort((a, b) => a.date.localeCompare(b.date)).map((event) => {
+            <div className='verdant-calendar-month-nav'>
+              <Button type='button' variant='ghost' size='icon' aria-label={translate('Mês anterior')} onClick={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft /></Button>
+              <h2 className='capitalize'>{calendarMonthLabel}</h2>
+              <Button type='button' variant='ghost' size='icon' aria-label={translate('Próximo mês')} onClick={() => setCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight /></Button>
+            </div>
+            <div className='verdant-calendar-grid' role='grid' aria-label={translate('Agenda mensal')}>
+              {calendarWeekdays.map((day, index) => <div className='verdant-calendar-weekday' role='columnheader' key={`${day}-${index}`}>{day}</div>)}
+              {calendarDays.map((day, index) => {
+                if (day === null) return <div className='verdant-calendar-day is-empty' role='gridcell' aria-hidden='true' key={`empty-${index}`} />
+                const date = isoDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day))
+                const count = eventCountsByDate[date] ?? 0
+                const selectedDate = selectedCalendarDate === date
+                return <button
+                  type='button'
+                  role='gridcell'
+                  aria-pressed={selectedDate}
+                  aria-label={`${day}, ${calendarMonthLabel}${count ? `, ${count} ${translate(count === 1 ? 'evento' : 'eventos')}` : ''}`}
+                  className={`verdant-calendar-day ${selectedDate ? 'is-selected' : ''} ${count ? 'has-events' : ''}`}
+                  key={date}
+                  onClick={() => setSelectedCalendarDate(date)}
+                >
+                  <span>{day}</span>
+                  {count > 0 && <span className='verdant-calendar-day-count'>{count}</span>}
+                </button>
+              })}
+            </div>
+            <section className='verdant-calendar-day-events' aria-live='polite'>
+              <div className='verdant-calendar-day-heading'>
+                <div><b>{new Intl.DateTimeFormat(calendarLocale, { dateStyle: 'full' }).format(new Date(`${selectedCalendarDate}T12:00:00`))}</b><span>{selectedDateEvents.length} <LocalizedText text={selectedDateEvents.length === 1 ? 'evento' : 'eventos'} /></span></div>
+                <Button type='button' size='sm' variant='outline' onClick={() => { setNotice(''); startNewEvent(selectedCalendarDate) }}><Plus size={14} /><LocalizedText text='Novo evento' leadingSpace /></Button>
+              </div>
+              {selectedDateEvents.map((event) => {
                 const opened = data.forms.filter((form) => form.eventId === event.id && isOpen(data, form.key, event.id)).length
                 const count = data.registrations.filter((row) => row.eventId === event.id).length
-                const linkedLists = FORM_DEFS.filter((form) => data.forms.some((item) => item.eventId === event.id && item.key === form.key && item.enabled)).map((form) => translate(form.title))
-                return <button type='button' className={`verdant-event-row ${selectedId === event.id ? 'selected' : ''}`} key={event.id} onClick={() => { setSelectedId(event.id); setNewDate('') }}><div className='verdant-event-datebox'><b>{event.date.slice(8, 10)}</b><small>{event.date.slice(5, 7)}</small></div><div className='verdant-event-row-name'><b>{event.name}</b><span>{weekday(event.date)} · {compactDate(event.date)}{event.eventTime ? ` · ${event.eventTime}` : ''}</span><span>{translate('Listas:')} {linkedLists.join(' · ') || translate('Nenhuma vinculada')}</span></div><span className={`verdant-status ${event.active ? 'is-open' : ''}`}>{translate(event.active ? 'Ativo' : 'Arquivado')}</span><span className='verdant-event-meta'>{language === 'en' ? `${opened} open options · ${count} registrations` : `${opened} opções abertas · ${count} inscrições`}</span></button>
+                return <button type='button' className='verdant-calendar-event' key={event.id} onClick={() => {
+                  setSelectedCalendarDate(event.date)
+                  setSelectedId(event.id)
+                  setSelectedEventProfessionalIds(data.people.filter((person) => person.eventIds.includes(event.id)).map((person) => person.id))
+                  setNewDate('')
+                }}>
+                  <span className={`verdant-calendar-event-dot ${event.active ? 'is-active' : ''}`} />
+                  <span className='verdant-calendar-event-name'>{event.name}</span>
+                  <span className='verdant-calendar-event-meta'>{event.eventTime || '—'} · {opened} {language === 'en' ? 'open' : 'abertas'} · {count}</span>
+                  <ChevronRight size={16} aria-hidden='true' />
+                </button>
               })}
-              {!data.events.length && <div className='verdant-empty-state'><CalendarDays size={26} /><p><LocalizedText text='Nenhum evento cadastrado ainda.' /></p></div>}
-            </div>
+              {!selectedDateEvents.length && <p className='verdant-calendar-empty'><CalendarDays size={18} /><LocalizedText text='Nenhum evento nesta data. Você pode criar um agora.' /></p>}
+            </section>
           </CardContent>
         </Card>
 
+        <div
+          className={`verdant-event-editor-shell ${isMobile ? `mobile ${selected || draftDate ? 'open' : ''}` : ''}`}
+          role={isMobile && (selected || draftDate) ? 'dialog' : undefined}
+          aria-modal={isMobile && (selected || draftDate) ? true : undefined}
+          aria-label={isMobile && (selected || draftDate) ? translate(selected ? 'Editar evento' : 'Novo evento') : undefined}
+          onMouseDown={(event) => { if (event.target === event.currentTarget) closeEventEditor() }}
+        >
         <Card className='verdant-event-editor'>
           <CardHeader>
             <div className='verdant-event-editor-heading'>
@@ -442,7 +546,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                 <CardTitle>{selected ? 'Editar evento' : draftDate ? 'Novo evento' : 'Selecione um evento'}</CardTitle>
                 <CardDescription>{selected ? 'Alterar a data não apaga inscrições ou vínculos.' : <LocalizedText text={"Configure as listas e os profissionais desta data antes de criar o evento."} />}</CardDescription>
               </div>
-              {creatingEvent && <Button type='button' variant='outline' onClick={() => { setNewDate(''); setDraftConfigs([]); setDraftProfessionalIds([]); setDraftProfessionalDetails({}); setCopiedFormKeys([]) }}><ArrowLeft size={15} />{<LocalizedText text={"Voltar ao calendário"} leadingSpace />}</Button>}
+              <Button type='button' variant='outline' onClick={closeEventEditor}><ArrowLeft size={15} /><LocalizedText text={creatingEvent ? 'Voltar ao calendário' : 'Fechar'} leadingSpace /></Button>
             </div>
           </CardHeader>
           <CardContent>
@@ -452,7 +556,6 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                 <label className='verdant-field'>{<LocalizedText text={"Data"} />}<input name='date' type='date' required value={draftDate} onChange={(event) => !selected && changeNewEventDate(event.target.value)} /></label>
                 <label className='verdant-field'>{<LocalizedText text={"Horário do evento"} />}<input name='eventTime' type='time' defaultValue={selected?.eventTime ?? ''} /></label>
                 <label className='verdant-field'>{<LocalizedText text={"Valor de entrada do evento"} />}<input name='entryValue' type='number' min='0' step='0.01' defaultValue={selected?.entryValue ?? ''} placeholder='A informar' /><small className='text-muted-foreground'>O valor mostrado na lista pública é configurado separadamente em Formulários.</small></label>
-                <label className='verdant-field'>{<LocalizedText text={"Timbrado dos relatórios"} />}<select name='letterheadId' defaultValue={selected?.letterheadId ?? ''}><option value=''>{<LocalizedText text={"Sem timbrado"} />}</option><option value='variacao-1'>{<LocalizedText text={"Modelo 1 · faixa superior tricolor"} />}</option><option value='variacao-2'>{<LocalizedText text={"Modelo 2 · logo central"} />}</option><option value='variacao-3'>{<LocalizedText text={"Modelo 3 · faixa compacta"} />}</option><option value='variacao-4'>{<LocalizedText text={"Modelo 4 · logo à direita"} />}</option></select></label>
                 {selected ? <>
                   <fieldset className='verdant-event-list-selection'>
                   <legend>{<LocalizedText text={"Listas vinculadas ao evento"} />}</legend>
@@ -464,19 +567,11 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                     })}
                   </div>
                   </fieldset>
-                  <fieldset className='verdant-event-list-selection'>
-                    <legend><LocalizedText text='DJs e Influencers desta data' /></legend>
-                    <p><LocalizedText text='Marque os profissionais ativos que devem aparecer nas listas deste evento. Eles serão exibidos em ordem alfabética.' /></p>
-                    {(['DJ', 'INFLUENCIADORES'] as const).map((kind) => {
-                      const roster = data.people.filter((person) => person.active && person.kind === kind).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
-                      return <div className='verdant-event-roster-group' key={kind}>
-                        <b><LocalizedText text={kind === 'DJ' ? 'DJs' : 'Influencers'} /></b>
-                        {roster.length ? <div className='verdant-event-list-options'>
-                          {roster.map((person) => <label key={person.id} className='verdant-event-list-option'><input type='checkbox' name='linkedProfessional' value={person.id} defaultChecked={person.eventIds.includes(selected.id)} /><span>{person.name}</span></label>)}
-                        </div> : <small className='text-muted-foreground'><LocalizedText text={kind === 'DJ' ? 'Nenhum DJ ativo cadastrado.' : 'Nenhum Influencer ativo cadastrado.'} /></small>}
-                      </div>
-                    })}
-                  </fieldset>
+                  <EventPeopleSelector
+                    people={data.people}
+                    selectedIds={selectedEventProfessionalIds}
+                    onChange={setSelectedEventProfessionalIds}
+                  />
                 </> : <section className='verdant-event-form-configs'>
                   <div className='verdant-event-form-configs-heading'><div><h3>{<LocalizedText text={"Configuração das listas deste evento"} />}</h3><p>{<LocalizedText text={"Todas as regras e vínculos serão gravados junto com o evento."} />}</p></div><span>{<LocalizedText text={"5 formulários"} />}</span></div>
                   {FORM_DEFS.map((definition, index) => {
@@ -509,8 +604,73 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
     </>
+  )
+}
+
+function EventPeopleSelector({
+  people,
+  selectedIds,
+  onChange,
+}: {
+  people: Person[]
+  selectedIds: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const { translate } = useLanguage()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const activePeople = people
+    .filter((person) => person.active)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
+  const filteredPeople = activePeople.filter((person) =>
+    person.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+  )
+  const selectedPeople = activePeople.filter((person) => selectedIds.includes(person.id))
+
+  function togglePerson(person: Person, checked: boolean) {
+    onChange(checked
+      ? [...new Set([...selectedIds, person.id])]
+      : selectedIds.filter((id) => id !== person.id))
+  }
+
+  return (
+    <fieldset className='verdant-event-list-selection'>
+      <legend><LocalizedText text='DJs e Influencers desta data' /></legend>
+      <p><LocalizedText text='Escolha os profissionais ativos que devem aparecer nas listas deste evento.' /></p>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button type='button' variant='outline' className='verdant-professional-select'>
+            <Headphones size={15} />
+            <span>{selectedPeople.length
+              ? `${selectedPeople.length} ${translate('profissionais selecionados')}`
+              : translate('Selecionar profissionais')}</span>
+            <ChevronDown size={15} />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align='start' className='verdant-professional-popover !z-[100]'>
+          <label className='verdant-professional-search'>
+            <Search size={15} aria-hidden='true' />
+            <input type='search' value={query} onChange={(event) => setQuery(event.target.value)} placeholder={translate('Buscar profissional')} aria-label={translate('Buscar profissional')} />
+          </label>
+          <div className='verdant-professional-options'>
+            {filteredPeople.map((person) => (
+              <label className='verdant-event-list-option' key={person.id}>
+                <input type='checkbox' checked={selectedIds.includes(person.id)} onChange={(event) => togglePerson(person, event.target.checked)} />
+                <span>{person.name}</span>
+                <small className='ms-auto text-muted-foreground'><LocalizedText text={person.kind === 'DJ' ? 'DJ' : 'Influencer'} /></small>
+              </label>
+            ))}
+            {!filteredPeople.length && <p className='verdant-professional-empty'><LocalizedText text={activePeople.length ? 'Nenhum profissional encontrado.' : 'Nenhum profissional ativo cadastrado.'} /></p>}
+          </div>
+        </PopoverContent>
+      </Popover>
+      <small className='text-muted-foreground'>{selectedPeople.length
+        ? selectedPeople.map((person) => person.name).join(', ')
+        : translate('Nenhum profissional selecionado')}</small>
+    </fieldset>
   )
 }
 
@@ -541,6 +701,7 @@ function EventFormConfigDraftCard({
   onProfessionalToggle: (person: Person, checked: boolean) => void
   onProfessionalDetailsChange: (id: string, details: EventDetails) => void
 }) {
+  const { translate } = useLanguage()
   const professionalKind = config.key === 'DJS' ? 'DJ' : config.key === 'INFLUENCIADORES' ? 'INFLUENCIADORES' : null
   const availablePeople = professionalKind
     ? people.filter((person) => person.kind === professionalKind && person.active).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
@@ -548,6 +709,7 @@ function EventFormConfigDraftCard({
   const linkedCount = availablePeople.filter((person) => selectedProfessionalIds.includes(person.id)).length
   const requiredFields = requiredFieldsFor(config)
   const [professionalsDialogOpen, setProfessionalsDialogOpen] = useState(false)
+  const [professionalQuery, setProfessionalQuery] = useState('')
 
   return (
     <details className='verdant-config-card verdant-create-config-card'>
@@ -566,29 +728,43 @@ function EventFormConfigDraftCard({
         </div>}
         <label className='verdant-switch-line'><input type='checkbox' checked={config.enabled} onChange={(event) => onConfigChange({ ...config, enabled: event.target.checked })} /><span>{<LocalizedText text={"Incluir esta data como opção no formulário"} />}</span></label>
         {professionalKind && <div className='verdant-create-professionals'>
-          <div className='verdant-create-professionals-heading'><div><b><LocalizedText text={professionalKind === 'DJ' ? 'DJs desta data' : 'Influencers desta data'} /></b><small>{linkedCount} <LocalizedText text={"profissionais selecionados para esta data"} /> · <LocalizedText text={"A equipe decide quem participa de cada evento."} /></small></div><Button type='button' variant='outline' size='sm' disabled={!availablePeople.length} onClick={() => setProfessionalsDialogOpen(true)}><Headphones size={15} />{<LocalizedText text={professionalKind === 'DJ' ? 'Selecionar DJs' : 'Selecionar Influencers'} leadingSpace />}</Button></div>
+          <div className='verdant-create-professionals-heading'>
+            <div><b><LocalizedText text={professionalKind === 'DJ' ? 'DJs desta data' : 'Influencers desta data'} /></b><small>{linkedCount} <LocalizedText text={"profissionais selecionados para esta data"} /> · <LocalizedText text={"A equipe decide quem participa de cada evento."} /></small></div>
+            <Popover open={professionalsDialogOpen} onOpenChange={setProfessionalsDialogOpen}>
+              <PopoverTrigger asChild>
+                <Button type='button' variant='outline' disabled={!availablePeople.length} className='verdant-professional-select'>
+                  <Headphones size={15} />
+                  <span>{linkedCount ? `${linkedCount} ${translate(professionalKind === 'DJ' ? 'DJs selecionados' : 'Influencers selecionados')}` : translate(professionalKind === 'DJ' ? 'Selecionar DJs' : 'Selecionar Influencers')}</span>
+                  <ChevronDown size={15} />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align='start' className='verdant-professional-popover !z-[100]'>
+                <label className='verdant-professional-search'>
+                  <Search size={15} aria-hidden='true' />
+                  <input autoFocus type='search' value={professionalQuery} onChange={(event) => setProfessionalQuery(event.target.value)} placeholder={translate('Buscar profissional')} aria-label={translate('Buscar profissional')} />
+                </label>
+                <div className='verdant-professional-options'>
+                  {availablePeople
+                    .filter((person) => person.name.toLocaleLowerCase().includes(professionalQuery.trim().toLocaleLowerCase()))
+                    .map((person) => {
+                      const checked = selectedProfessionalIds.includes(person.id)
+                      const details = professionalDetails[person.id] ?? { track: '', time: '', order: 1 }
+                      return <div className={`verdant-professional-option ${checked ? 'selected' : ''}`} key={person.id}>
+                        <label className='verdant-link-check'><input type='checkbox' checked={checked} onChange={(event) => onProfessionalToggle(person, event.target.checked)} /><span><b>{person.name}</b><small>{person.phone || person.instagram || 'Cadastro ativo'}</small></span></label>
+                        {checked && <div className='verdant-link-fields'>
+                          {professionalKind === 'DJ' && <label className='verdant-field'><LocalizedText text={"Pista"} /><input value={details.track} onChange={(event) => onProfessionalDetailsChange(person.id, { ...details, track: event.target.value })} placeholder='Pista / ambiente' /></label>}
+                          <label className='verdant-field'><LocalizedText text={"Horário"} /><input type='time' value={details.time} onChange={(event) => onProfessionalDetailsChange(person.id, { ...details, time: event.target.value })} /></label>
+                          <label className='verdant-field'><LocalizedText text={"Ordem"} /><input type='number' min='1' value={details.order} onChange={(event) => onProfessionalDetailsChange(person.id, { ...details, order: Math.max(1, Number(event.target.value) || 1) })} /></label>
+                        </div>}
+                      </div>
+                    })}
+                  {!availablePeople.some((person) => person.name.toLocaleLowerCase().includes(professionalQuery.trim().toLocaleLowerCase())) && <p className='verdant-professional-empty'><LocalizedText text='Nenhum profissional encontrado.' /></p>}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
           {linkedCount > 0 && <div className='flex flex-wrap gap-2'>{availablePeople.filter((person) => selectedProfessionalIds.includes(person.id)).map((person) => <span className='verdant-status is-open' key={person.id}>{person.name}</span>)}</div>}
           {!availablePeople.length && <p className='verdant-create-professionals-empty'><LocalizedText text={"Nenhum profissional ativo cadastrado para selecionar. Cadastre profissionais antes de ativar esta lista."} /></p>}
-          {professionalsDialogOpen && <div className='fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4' onMouseDown={(event) => { if (event.target === event.currentTarget) setProfessionalsDialogOpen(false) }}>
-            <section className='w-full max-h-[90vh] max-w-3xl overflow-y-auto rounded-xl border bg-background p-5 shadow-2xl' role='dialog' aria-modal='true' aria-labelledby={`professionals-${config.id}`}>
-              <div className='mb-4 flex items-start justify-between gap-4'><div><h3 id={`professionals-${config.id}`} className='text-lg font-semibold'><LocalizedText text={professionalKind === 'DJ' ? 'Selecionar DJs para esta data' : 'Selecionar Influencers para esta data'} /></h3><p className='mt-1 text-sm text-muted-foreground'>{linkedCount} <LocalizedText text={"profissionais selecionados para esta data"} />. <LocalizedText text={"A equipe decide quem participa de cada evento."} /></p></div><Button type='button' variant='outline' onClick={() => setProfessionalsDialogOpen(false)}><LocalizedText text={"Fechar"} /></Button></div>
-              <div className='grid gap-3'>
-            {availablePeople.map((person) => {
-              const checked = selectedProfessionalIds.includes(person.id)
-              const details = professionalDetails[person.id] ?? { track: '', time: '', order: 1 }
-              return <div className={`verdant-link-row ${checked ? 'selected' : ''}`} key={person.id}>
-                <label className='verdant-link-check'><input type='checkbox' checked={checked} onChange={(event) => onProfessionalToggle(person, event.target.checked)} /><span><b>{person.name}</b><small>{person.phone || person.instagram || 'Cadastro ativo'}</small></span></label>
-                {checked && <div className='verdant-link-fields'>
-                  {professionalKind === 'DJ' && <label className='verdant-field'>{<LocalizedText text={"Pista"} />}<input value={details.track} onChange={(event) => onProfessionalDetailsChange(person.id, { ...details, track: event.target.value })} placeholder='Pista / ambiente' /></label>}
-                  <label className='verdant-field'>{<LocalizedText text={"Horário"} />}<input type='time' value={details.time} onChange={(event) => onProfessionalDetailsChange(person.id, { ...details, time: event.target.value })} /></label>
-                  <label className='verdant-field'>{<LocalizedText text={"Ordem"} />}<input type='number' min='1' value={details.order} onChange={(event) => onProfessionalDetailsChange(person.id, { ...details, order: Math.max(1, Number(event.target.value) || 1) })} /></label>
-                </div>}
-              </div>
-            })}
-              </div>
-              <div className='mt-5 flex justify-end'><Button type='button' onClick={() => setProfessionalsDialogOpen(false)}><LocalizedText text={"Concluir seleção"} /></Button></div>
-            </section>
-          </div>}
         </div>}
         <div className='verdant-config-fields'>
           <label className='verdant-field'>{<LocalizedText text={"Abertura das inscrições"} />}<input type='datetime-local' value={config.openAt} onChange={(event) => onConfigChange({ ...config, openAt: event.target.value })} required /></label>
@@ -663,12 +839,12 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
                     : <div className='verdant-table-wrap'><table className='verdant-table'>
                       <thead><tr><th><LocalizedText text='Evento' /></th><th><LocalizedText text='Nome' /></th><th><LocalizedText text='WhatsApp' /></th><th><LocalizedText text='E-mail' /></th><th><LocalizedText text='Opção / convidados' /></th><th><LocalizedText text='Recebido' /></th></tr></thead>
                       <tbody>{registrations.map((row) => <tr key={row.id}>
-                        <td>{row.eventName}<small>{compactDate(row.eventDate)}</small></td>
-                        <td>{row.name}</td>
-                        <td>{row.whatsapp || '—'}</td>
-                        <td>{row.email || '—'}</td>
-                        <td>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : row.optionName || row.profileType || '—'}</td>
-                        <td>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td>
+                        <td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td>
+                        <td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td>
+                        <td data-label='WhatsApp'>{row.whatsapp || '—'}</td>
+                        <td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email || '—'}</td>
+                        <td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : row.optionName || row.profileType || '—'}</td>
+                        <td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td>
                       </tr>)}</tbody>
                     </table></div>}
                   {registrationCount > registrations.length && <p className='text-xs text-muted-foreground'><LocalizedText text='Exibindo as 10 respostas mais recentes.' /></p>}
@@ -802,7 +978,7 @@ function RegistrationsPage({ data }: { data: VerdantState }) {
               <SortableTableHeader label={<LocalizedText text='Novidades' />} active={sortKey === 'consent'} direction={sortDirection} onClick={() => toggleSort('consent')} />
               <SortableTableHeader label={<LocalizedText text='Recebido' />} active={sortKey === 'createdAt'} direction={sortDirection} onClick={() => toggleSort('createdAt')} />
             </tr></thead>
-            <tbody>{sorted.map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.whatsapp}</td><td>{row.email}</td><td>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td><LocalizedText text={formTitle(row.formKey)} /></td><td>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />}</td><td><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
+            <tbody>{sorted.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
           </table></div>
           {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{data.registrations.length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
           <div className='verdant-table-total'>{filtered.length} inscrição(ões) exibida(s) · aniversários contam cada convidado separadamente</div>
@@ -934,7 +1110,7 @@ function CustomerImportPanel() {
       {preview && <div className='space-y-3 rounded-lg border p-4'>
         <div><b>{<LocalizedText text={"Prévia antes de importar"} />}</b><p className='text-sm text-muted-foreground'>{language === 'en' ? `${preview.length.toLocaleString(language)} rows ready · ${flagged.toLocaleString(language)} flagged for review · ${skipped.toLocaleString(language)} without an ID or name skipped · ${duplicateRows.toLocaleString(language)} duplicate source IDs or valid CPFs will be updated without creating a new record · ${possibleDuplicateRows.toLocaleString(language)} possible duplicates by contact flagged for review.` : `${preview.length.toLocaleString(language)} linhas prontas · ${flagged.toLocaleString(language)} com campos para revisão · ${skipped.toLocaleString(language)} sem identificador/nome ignoradas · ${duplicateRows.toLocaleString(language)} repetidas por identificador ou CPF válido serão atualizadas, sem criar nova ficha · ${possibleDuplicateRows.toLocaleString(language)} possíveis duplicidades por contato ficam marcadas para conferência.`}</p><p className='mt-1 text-sm text-muted-foreground'>{<LocalizedText text={"Correspondência automática somente por identificador de origem ou CPF válido. Nome, e-mail e telefone repetidos não são unificados automaticamente."} />}</p></div>
         {flagged > 0 && <div className='flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100'><AlertTriangle size={17} className='mt-0.5 shrink-0' /><span>{<LocalizedText text={"Registros com CPF, data, e-mail ou telefone fora do padrão serão importados marcados para revisão; não serão apagados silenciosamente nem usados como chave para mesclar."} />}</span></div>}
-        <div className='max-h-52 overflow-auto'><table className='verdant-table'><thead><tr><th>{<LocalizedText text={"Nome"} />}</th><th>{<LocalizedText text={"CPF"} />}</th><th>{<LocalizedText text={"WhatsApp"} />}</th><th>{<LocalizedText text={"Última visita"} />}</th><th>{<LocalizedText text={"Revisão"} />}</th></tr></thead><tbody>{preview.slice(0, 8).map((customer) => <tr key={customer.sourceId}><td>{customer.name}</td><td>{customer.cpf || '—'}</td><td>{customer.phone || '—'}</td><td>{customer.lastVisitAt || '—'}</td><td>{customer.qualityFlags.join(', ') || 'OK'}</td></tr>)}</tbody></table></div>
+        <div className='max-h-52 overflow-auto'><table className='verdant-table'><thead><tr><th><LocalizedText text={"Nome"} /></th><th><LocalizedText text={"CPF"} /></th><th><LocalizedText text={"WhatsApp"} /></th><th><LocalizedText text={"Última visita"} /></th><th><LocalizedText text={"Revisão"} /></th></tr></thead><tbody>{preview.slice(0, 8).map((customer) => <tr key={customer.sourceId}><td data-label={language === 'en' ? 'Name' : 'Nome'}>{customer.name}</td><td data-label='CPF'>{customer.cpf || '—'}</td><td data-label='WhatsApp'>{customer.phone || '—'}</td><td data-label={language === 'en' ? 'Last visit' : 'Última visita'}>{customer.lastVisitAt || '—'}</td><td data-label={language === 'en' ? 'Review' : 'Revisão'}>{customer.qualityFlags.join(', ') || 'OK'}</td></tr>)}</tbody></table></div>
         {preview.length > 8 && <small className='text-muted-foreground'>{<LocalizedText text={"Exibindo 8 exemplos; os demais também serão processados."} />}</small>}
         {importing && <div className='space-y-1'><div className='h-2 overflow-hidden rounded bg-muted'><div className='h-full bg-emerald-500 transition-all' style={{ width: `${progress}%` }} /></div><small>{progress}% importado</small></div>}
         <Button className='verdant-report-primary' onClick={() => void importFile()} disabled={importing || !preview.length}><Upload size={15} />{importing ? (language === 'en' ? 'Importing…' : 'Importando…') : language === 'en' ? `Import ${preview.length.toLocaleString(language)} records` : `Importar ${preview.length.toLocaleString(language)} registros`}</Button>
@@ -954,7 +1130,7 @@ function CustomerImportPanel() {
           <SortableTableHeader label={<LocalizedText text='Saldo / consumo' />} active={sortKey === 'balance'} direction={sortDirection} onClick={() => toggleSort('balance')} />
           <SortableTableHeader label={<LocalizedText text='Origem' />} active={sortKey === 'sourceSystem'} direction={sortDirection} onClick={() => toggleSort('sourceSystem')} />
         </tr></thead>
-        <tbody>{customers.map((customer) => <tr key={customer.id}><td>{customer.name}{customer.qualityFlags?.length > 0 && <small>{customer.qualityFlags.join(' · ')}</small>}</td><td>{customer.cpf || '—'}{customer.cpf && !customer.cpfValid && <small>{<LocalizedText text={"Revisar"} />}</small>}</td><td>{customer.phone || '—'}</td><td>{customer.email || '—'}</td><td>{customer.presenceCount}</td><td>{customer.lastVisitAt || '—'}</td><td>{money(customer.availableBalance)} / {money(customer.consumption)}</td><td>{customer.sourceSystem}</td></tr>)}</tbody>
+        <tbody>{customers.map((customer) => <tr key={customer.id}><td data-label={language === 'en' ? 'Name' : 'Nome'}>{customer.name}{customer.qualityFlags?.length > 0 && <small>{customer.qualityFlags.join(' · ')}</small>}</td><td data-label='CPF'>{customer.cpf || '—'}{customer.cpf && !customer.cpfValid && <small><LocalizedText text={"Revisar"} /></small>}</td><td data-label='WhatsApp'>{customer.phone || '—'}</td><td data-label={language === 'en' ? 'Email' : 'E-mail'}>{customer.email || '—'}</td><td data-label={language === 'en' ? 'Visits' : 'Presenças'}>{customer.presenceCount}</td><td data-label={language === 'en' ? 'Last visit' : 'Última visita'}>{customer.lastVisitAt || '—'}</td><td data-label={language === 'en' ? 'Balance / spend' : 'Saldo / consumo'}>{money(customer.availableBalance)} / {money(customer.consumption)}</td><td data-label={language === 'en' ? 'Source' : 'Origem'}>{customer.sourceSystem}</td></tr>)}</tbody>
       </table></div>
       <div className='flex items-center justify-between text-sm text-muted-foreground'><span>{loading ? 'Carregando…' : `${customers.length ? offset + 1 : 0}–${Math.min(offset + customers.length, total)} de ${total}`}</span><div className='flex gap-2'><Button variant='outline' size='sm' disabled={loading || offset === 0} onClick={() => void loadCustomers(Math.max(0, offset - 50), query, columnFilters)}>{<LocalizedText text={"Anterior"} />}</Button><Button variant='outline' size='sm' disabled={loading || offset + 50 >= total} onClick={() => void loadCustomers(offset + 50, query, columnFilters)}>{<LocalizedText text={"Próxima"} />}</Button></div></div>
     </CardContent>

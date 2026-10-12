@@ -26,6 +26,7 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
 
   return (
     <header
+      data-app-header=''
       className={cn(
         'z-50 h-16',
         fixed && 'header-fixed peer/header sticky top-0 w-[inherit]',
@@ -36,7 +37,7 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
     >
       <div
         className={cn(
-          'relative flex h-full items-center gap-3 p-4 sm:gap-4',
+          'relative flex h-full min-w-0 items-center gap-2 px-3 sm:gap-4 sm:p-4',
           offset > 10 &&
             fixed &&
             'after:absolute after:inset-0 after:-z-10 after:bg-background/20 after:backdrop-blur-lg'
@@ -52,4 +53,3 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
     </header>
   )
 }
-

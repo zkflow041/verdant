@@ -61,10 +61,14 @@ export function Dashboard() {
   return (
     <>
       <Header>
-        <Search />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <div className='min-w-0 flex-1'>
+          <Search />
+        </div>
+        <div className='flex shrink-0 items-center gap-0.5'>
+          <ThemeSwitch />
+          <ConfigDrawer />
+          <ProfileDropdown />
+        </div>
       </Header>
       <Main>
         <div className='mb-2 flex items-center justify-between space-y-2'>
@@ -176,5 +180,4 @@ export function Dashboard() {
     </>
   )
 }
-
 
