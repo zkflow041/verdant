@@ -71,6 +71,7 @@ test('DB_PORT alone keeps the server in JSON storage mode', { timeout: 15000 }, 
     VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
     VERDANT_CHATS_FILE: path.join(directory, 'chats.json'),
     VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
+    VERDANT_INTEGRATIONS_FILE: path.join(directory, 'integrations.json'),
   }
   for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
 
@@ -102,6 +103,7 @@ test('MySQL startup failure keeps the HTTP service available and returns a clear
     VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
     VERDANT_CHATS_FILE: path.join(directory, 'chats.json'),
     VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
+    VERDANT_INTEGRATIONS_FILE: path.join(directory, 'integrations.json'),
   }
   for (const key of ['DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
 
@@ -136,6 +138,7 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
   const managedPasswordHash = `scrypt$16384$8$1$${managedSalt.toString('hex')}$${managedDerived.toString('hex')}`
   const statePath = path.join(directory, 'verdant.json')
   const sessionsPath = path.join(directory, 'sessions.json')
+  const integrationsPath = path.join(directory, 'integrations.json')
   const env = {
     ...process.env,
     NODE_ENV: 'test',
@@ -152,6 +155,8 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
     VERDANT_CHATS_FILE: path.join(directory, 'chats.json'),
     VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
+    VERDANT_INTEGRATIONS_FILE: integrationsPath,
+    VERDANT_INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   }
   for (const key of ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
 
@@ -165,13 +170,47 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
       body: JSON.stringify({ username: 'test-user', password, rememberMe: true }),
     })
     assert.equal(login.status, 200)
+    const loginResult = await login.json()
+    assert.deepEqual(loginResult.user.role, ['admin'])
     const cookie = login.headers.get('set-cookie')?.split(';', 1)[0]
     assert.ok(cookie)
-    assert.ok((await login.json()).user.exp > Date.now() + 29 * 24 * 60 * 60 * 1000)
+    assert.ok(loginResult.user.exp > Date.now() + 29 * 24 * 60 * 60 * 1000)
 
     const teamResponse = await fetch(`${baseUrl}/api/team`, { headers: { Cookie: cookie } })
     assert.equal(teamResponse.status, 200)
     assert.equal((await teamResponse.json()).users[0].username, 'test-user')
+    const preventLastAdminRemoval = await fetch(`${baseUrl}/api/team/test-user`, {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Test Administrator', email: 'test@example.com', active: true, role: 'viewer' }),
+    })
+    assert.equal(preventLastAdminRemoval.status, 409)
+
+    const saveIntegrations = await fetch(`${baseUrl}/api/admin/integrations`, {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        metaPixelId: '1234567890',
+        whatsappTarget: '+55 (41) 99999-1111',
+        gmailTarget: 'contato@example.com',
+        gmailClientId: 'client-id.apps.googleusercontent.com',
+        gmailClientSecret: 'sensitive-google-client-secret',
+        telegramTarget: '@verdant_contact',
+        telegramBotToken: 'sensitive-telegram-bot-token',
+      }),
+    })
+    assert.equal(saveIntegrations.status, 200)
+    const integrationResult = await saveIntegrations.json()
+    const integrationResponseText = JSON.stringify(integrationResult)
+    assert.equal(integrationResult.settings.credentials.gmailClientSecretConfigured, true)
+    assert.equal(integrationResult.settings.credentials.telegramBotTokenConfigured, true)
+    assert.equal(integrationResponseText.includes('sensitive-google-client-secret'), false)
+    assert.equal(integrationResponseText.includes('sensitive-telegram-bot-token'), false)
+    const encryptedIntegrations = await readFile(integrationsPath, 'utf8')
+    assert.equal(encryptedIntegrations.includes('sensitive-google-client-secret'), false)
+    assert.equal(encryptedIntegrations.includes('sensitive-telegram-bot-token'), false)
+    assert.equal((await fetch(`${baseUrl}/api/public/meta-pixel?consent=accepted`)).status, 404)
+    const adminIntegrationSettings = await (await fetch(`${baseUrl}/api/admin/integrations`, { headers: { Cookie: cookie } })).json()
+    assert.equal(JSON.stringify(adminIntegrationSettings).includes('sensitive-google-client-secret'), false)
+    assert.equal((await fetch(`${baseUrl}/api/integrations/shortcuts`, { headers: { Cookie: cookie } })).status, 404)
 
     const createTeammate = await fetch(`${baseUrl}/api/team`, {
       method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
@@ -180,6 +219,7 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     assert.equal(createTeammate.status, 201)
     const teammateCreated = (await createTeammate.json()).user
     assert.equal(teammateCreated.active, true)
+    assert.equal(teammateCreated.role, 'operator')
 
     const chatRoster = await fetch(`${baseUrl}/api/chats`, { headers: { Cookie: cookie } })
     assert.equal(chatRoster.status, 200)
@@ -196,24 +236,20 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     })
     assert.equal(sendChatMessage.status, 201)
     assert.equal((await sendChatMessage.json()).conversation.messages[0].message, 'Mensagem de teste da equipe.')
-    const teammateLogin = await fetch(`${baseUrl}/api/auth/login`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'qa-teammate', password: 'qa-teammate-password-2026' }),
-    })
-    assert.equal(teammateLogin.status, 200)
-    const teammateCookie = teammateLogin.headers.get('set-cookie')?.split(';', 1)[0]
-    const recipientConversations = await fetch(`${baseUrl}/api/chats`, { headers: { Cookie: teammateCookie } })
-    assert.equal(recipientConversations.status, 200)
-    const recipientConversation = (await recipientConversations.json()).conversations.find((item) => item.id === chat.id)
+    const adminConversations = await fetch(`${baseUrl}/api/chats`, { headers: { Cookie: cookie } })
+    assert.equal(adminConversations.status, 200)
+    const recipientConversation = (await adminConversations.json()).conversations.find((item) => item.id === chat.id)
     assert.equal(recipientConversation.messages[0].senderName, 'test-user')
     assert.equal(recipientConversation.messages[0].message, 'Mensagem de teste da equipe.')
 
     const editTeammate = await fetch(`${baseUrl}/api/team/qa-teammate`, {
       method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName: 'QA Teammate atualizado', email: 'qa-updated@example.com', active: true, password: 'qa-teammate-new-password-2026' }),
+      body: JSON.stringify({ displayName: 'QA Teammate atualizado', email: 'qa-updated@example.com', active: true, password: 'qa-teammate-new-password-2026', role: 'operator' }),
     })
     assert.equal(editTeammate.status, 200)
-    assert.equal((await editTeammate.json()).user.displayName, 'QA Teammate atualizado')
+    const editedTeammate = (await editTeammate.json()).user
+    assert.equal(editedTeammate.displayName, 'QA Teammate atualizado')
+    assert.equal(editedTeammate.role, 'operator')
 
     const editManagedUser = await fetch(`${baseUrl}/api/team/managed`, {
       method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
@@ -230,9 +266,49 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
       body: JSON.stringify({ username: 'managed', password: managedPassword }),
     })
     assert.equal(managedLogin.status, 200)
+    assert.deepEqual((await managedLogin.clone().json()).user.role, ['viewer'])
     const managedCookie = managedLogin.headers.get('set-cookie')?.split(';', 1)[0]
     assert.ok(managedCookie)
-    assert.equal((await fetch(`${baseUrl}/api/team`, { headers: { Cookie: managedCookie } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/team`, { headers: { Cookie: managedCookie } })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: managedCookie } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/state`, { headers: { Cookie: managedCookie } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/tasks`, { headers: { Cookie: managedCookie } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/customers`, { headers: { Cookie: managedCookie } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/team/assignees`, { headers: { Cookie: managedCookie } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/admin/integrations`, { headers: { Cookie: managedCookie } })).status, 403)
+
+    const viewerMutationHeaders = { Cookie: managedCookie, 'Content-Type': 'application/json' }
+    assert.equal((await fetch(`${baseUrl}/api/chats`, { headers: { Cookie: managedCookie } })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/preferences`, { headers: { Cookie: managedCookie } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/preferences`, { method: 'PUT', headers: viewerMutationHeaders, body: JSON.stringify({ navigation: ['/'] }) })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/state`, { method: 'PUT', headers: viewerMutationHeaders, body: '{}' })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/tasks`, { method: 'POST', headers: viewerMutationHeaders, body: JSON.stringify({ title: 'Viewer task' }) })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/customers/import`, { method: 'POST', headers: viewerMutationHeaders, body: JSON.stringify({ customers: [] }) })).status, 403)
+    const viewerCreateUser = await fetch(`${baseUrl}/api/team`, {
+      method: 'POST', headers: viewerMutationHeaders,
+      body: JSON.stringify({ displayName: 'Privilege Escalation', username: 'viewer-admin', email: 'viewer-admin@example.com', password: 'viewer-admin-password-2026', role: 'admin' }),
+    })
+    assert.equal(viewerCreateUser.status, 403)
+
+    const operatorLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'qa-teammate', password: 'qa-teammate-new-password-2026', role: ['admin'] }),
+    })
+    assert.equal(operatorLogin.status, 200)
+    assert.deepEqual((await operatorLogin.json()).user.role, ['operator'])
+    const operatorCookieFromClaim = operatorLogin.headers.get('set-cookie')?.split(';', 1)[0]
+    assert.ok(operatorCookieFromClaim)
+    const operatorMutationHeaders = { Cookie: operatorCookieFromClaim, 'Content-Type': 'application/json' }
+    assert.equal((await fetch(`${baseUrl}/api/chats`, { headers: { Cookie: operatorCookieFromClaim } })).status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/admin/integrations`, { headers: { Cookie: operatorCookieFromClaim } })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/team`, { headers: { Cookie: operatorCookieFromClaim } })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/team`, { method: 'POST', headers: operatorMutationHeaders, body: JSON.stringify({ displayName: 'Privilege Escalation', username: 'operator-admin', email: 'operator-admin@example.com', password: 'operator-admin-password-2026', role: 'admin' }) })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/api/team/managed`, { method: 'PUT', headers: operatorMutationHeaders, body: JSON.stringify({ displayName: 'Privilege Escalation', email: 'managed@example.com', active: true, role: 'admin' }) })).status, 403)
+    const operatorTask = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST', headers: operatorMutationHeaders,
+      body: JSON.stringify({ title: 'Operator task', status: 'todo', label: 'feature', priority: 'medium' }),
+    })
+    assert.equal(operatorTask.status, 201)
 
     const importCustomers = await fetch(`${baseUrl}/api/customers/import`, {
       method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
@@ -247,6 +323,11 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     const filteredCustomers = await filterByColumn.json()
     assert.equal(filteredCustomers.total, 1)
     assert.equal(filteredCustomers.customers[0].name, 'QA Customer Alpha')
+    const customersAscending = await (await fetch(`${baseUrl}/api/customers`, { headers: { Cookie: cookie } })).json()
+    assert.deepEqual(customersAscending.customers.map((customer) => customer.name), ['QA Customer Alpha', 'QA Customer Beta'])
+    const customersDescending = await (await fetch(`${baseUrl}/api/customers?sort=name&direction=desc`, { headers: { Cookie: cookie } })).json()
+    assert.deepEqual(customersDescending.customers.map((customer) => customer.name), ['QA Customer Beta', 'QA Customer Alpha'])
+    assert.equal((await fetch(`${baseUrl}/api/customers?sort=unknown`, { headers: { Cookie: cookie } })).status, 400)
 
     const initialResponse = await fetch(`${baseUrl}/api/state`, { headers: { Cookie: cookie } })
     assert.equal(initialResponse.status, 200)
@@ -314,6 +395,7 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
       assert.ok((await formResponse.json()).events.some((event) => event.id === 'qa-saturday'))
     }
     const publicDjs = await (await fetch(`${baseUrl}/api/public/forms/djs`)).json()
+    assert.equal(Object.hasOwn(publicDjs.people[0], 'active'), false)
     assert.deepEqual(publicDjs.people.find((person) => person.id === 'qa-dj-friday').eventIds, ['qa-friday'])
     const publicDjsForSaturday = publicDjs.people.filter((person) => person.eventIds.includes('qa-saturday')).map((person) => person.name)
     assert.deepEqual(publicDjsForSaturday, [...publicDjsForSaturday].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })))
@@ -348,6 +430,13 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     assert.equal(qaSavedState.registrations.find((registration) => registration.name === 'QA DJ').whatsapp, '41987650001')
     assert.equal(qaSavedState.registrations.find((registration) => registration.name === 'QA Fifth DJ').optionName, 'QA DJ 5')
 
+    const revokeManagedAccess = await fetch(`${baseUrl}/api/team/managed`, {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Managed member final', email: 'managed-final@example.com', active: false, role: 'viewer' }),
+    })
+    assert.equal(revokeManagedAccess.status, 200)
+    assert.equal((await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: managedCookie } })).status, 401)
+
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const failedLogin = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
@@ -372,6 +461,7 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     child = await startServer(env, port)
     const restoredSession = await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: cookie } })
     assert.equal(restoredSession.status, 200)
+    assert.deepEqual((await restoredSession.json()).user.role, ['admin'])
     const restoredTeam = await fetch(`${baseUrl}/api/team`, { headers: { Cookie: cookie } })
     assert.equal((await restoredTeam.json()).users.find((user) => user.username === 'managed').email, 'managed-final@example.com')
     const logout = await fetch(`${baseUrl}/api/auth/logout`, { method: 'POST', headers: { Cookie: cookie } })
@@ -392,4 +482,3 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     await rm(directory, { recursive: true, force: true })
   }
 })
-

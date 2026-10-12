@@ -14,10 +14,14 @@ import { type NavGroup as NavGroupType, type NavItem } from './types'
 import { ScopeConnectAttribution } from './scope-connect-attribution'
 import { TeamSwitcher } from './team-switcher'
 import { useLanguage } from '@/context/language-provider'
+import { useAuthStore } from '@/stores/auth-store'
 
 export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const { translate } = useLanguage()
+  const roles = useAuthStore((state) => state.auth.user?.role ?? [])
+  const isAdmin = roles.includes('admin')
+  const canChat = isAdmin || roles.includes('operator')
   const [navigation, setNavigation] = useState<string[] | null>(null)
   useEffect(() => {
     let alive = true
@@ -42,8 +46,21 @@ export function AppSidebar() {
       return { ...item, title: translate(item.title) }
     }),
   }))
+  const roleFilteredGroups = translatedGroups.flatMap((group) => {
+    const items = group.items.flatMap((item): NavItem[] => {
+      if (item.items) {
+        const children = item.items.filter((child) => {
+          const url = String(child.url)
+          return (url !== '/users' || isAdmin) && (url !== '/chats' || canChat)
+        })
+        return children.length ? [{ ...item, items: children }] : []
+      }
+      return item.url && (String(item.url) !== '/users' || isAdmin) && (String(item.url) !== '/chats' || canChat) ? [item] : []
+    })
+    return items.length ? [{ ...group, items }] : []
+  })
   const navGroups: NavGroupType[] = navigation
-    ? translatedGroups.flatMap((group) => {
+    ? roleFilteredGroups.flatMap((group) => {
       const items = group.items.flatMap((item): NavItem[] => {
         if (item.items) {
           const children = item.items.filter((child) => navigation.includes(String(child.url)))
@@ -53,7 +70,7 @@ export function AppSidebar() {
       })
       return items.length ? [{ ...group, items }] : []
     })
-    : translatedGroups
+    : roleFilteredGroups
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
       <SidebarHeader>
@@ -75,4 +92,3 @@ export function AppSidebar() {
     </Sidebar>
   )
 }
-

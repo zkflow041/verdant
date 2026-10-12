@@ -189,7 +189,7 @@ const columnAliases: Record<string, string[]> = {
   ultimavisita: ['ultimavisita', 'lastvisitat', 'lastvisit'],
   saldodisponivel: ['saldodisponivel', 'availablebalance', 'saldo'],
   consumo: ['consumo', 'consumption'],
-  idevento: ['idevento', 'sourceeventid', 'eventid'],
+  idevento: ['idevento', 'iddoevento', 'sourceeventid', 'eventid'],
   primeirainteracao: ['primeirainteracao', 'firstinteractionat', 'firstinteraction'],
   qualityflags: ['qualityflags', 'sinalizadores', 'observacoes'],
   sourcesystems: ['sourcesystems'],

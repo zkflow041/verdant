@@ -27,22 +27,9 @@
 .verdant-event-editor { container-type: inline-size; }
 .verdant-event-editor-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .verdant-event-editor-heading>div { display: grid; gap: 5px; }
-.verdant-calendar-header { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
-.verdant-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); border-top: 1px solid var(--border); border-left: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
-.verdant-weekday { display: flex; justify-content: center; align-items: center; height: 34px; color: var(--muted-foreground); font-size: 11px; font-weight: 650; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
-.verdant-calendar-day { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; min-height: 83px; padding: 7px; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); background: transparent; cursor: pointer; transition: background .15s ease; }
-.verdant-calendar-day:hover,.verdant-calendar-day:focus-visible { outline: none; background: color-mix(in srgb, #a9d3be 24%, transparent); }
-.verdant-calendar-day.outside-month { color: var(--muted-foreground); opacity: .46; }
-.verdant-day-number { font-size: 12px; font-weight: 650; }
-.verdant-day-add { align-self: flex-end; opacity: 0; color: #2b694f; font-size: 17px; line-height: 1; }
-.verdant-calendar-day:hover .verdant-day-add { opacity: .7; }
-.verdant-day-event { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 5px; border-radius: 5px; color: #205640; background: #dceee4; font-size: 10px; font-weight: 600; }
-.dark .verdant-day-event { color: #c7efda; background: #254b39; }
-.verdant-day-event.archived { opacity: .58; text-decoration: line-through; }
-.verdant-calendar-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 13px; color: var(--muted-foreground); font-size: 11px; }
-.verdant-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
-.verdant-calendar-legend i { width: 9px; height: 9px; border-radius: 3px; background: #6bb288; }
-.verdant-calendar-legend i.archived { background: #9da7a0; }
+.verdant-calendar-header { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.verdant-calendar-event-list { display: grid; max-height: min(66vh, 760px); gap: 8px; overflow-y: auto; padding: 1px 4px 1px 1px; }
+.verdant-calendar-event-list .verdant-event-row.selected { border-color: #6ca488; background: color-mix(in srgb, #a9d3be 18%, var(--card)); }
 .verdant-form-stack { display: grid; gap: 14px; }
 .verdant-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--foreground); font-size: 12px; font-weight: 600; }
 .verdant-field input,.verdant-field select,.verdant-field textarea,.verdant-filter-bar select,.verdant-table-filters select,.verdant-search-field input { width: 100%; min-width: 0; min-height: 38px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); color: var(--foreground); padding: 8px 10px; font: inherit; font-size: 13px; font-weight: 400; }
@@ -88,6 +75,23 @@
 .verdant-status.is-scheduled { color: #805719; border-color: #e8d49c; background: #fff6dc; }
 .dark .verdant-status.is-scheduled { color: #f4dd9f; border-color: #514423; background: #383019; }
 .verdant-form-groups { display: grid; gap: 16px; }
+.verdant-form-group-accordion { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--card) 91%, transparent); backdrop-filter: blur(10px); }
+.verdant-form-group-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.verdant-form-group-summary::-webkit-details-marker { display: none; }
+.verdant-form-group-accordion[open]>.verdant-form-group-summary { border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.verdant-form-link-title>div { display: grid; gap: 4px; min-width: 0; }
+.verdant-form-link-title>div>b { font-size: 15px; }
+.verdant-form-link-title>div>span { color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+.verdant-form-group-summary-meta { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.verdant-form-group-body { display: grid; gap: 16px; padding: 16px; }
+.verdant-form-group-linkbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.verdant-form-group-linkbar .verdant-public-url { margin-top: 0; }
+.verdant-form-registrations { display: grid; gap: 10px; border-top: 1px solid var(--border); padding-top: 15px; }
+.verdant-form-registrations-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.verdant-form-registrations-heading h3 { margin: 0; font-size: 15px; font-weight: 680; }
+.verdant-form-registrations-heading>span { color: var(--muted-foreground); font-size: 11px; }
+.verdant-form-registrations-link { display: inline-flex; align-items: center; justify-self: start; gap: 5px; color: #347352; font-size: 12px; font-weight: 650; text-decoration: none; }
+.verdant-form-registrations-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .verdant-form-group-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .verdant-form-link-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .verdant-form-link-title img { width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; }
@@ -106,7 +110,13 @@
 .verdant-config-event b { font-size: 13px; }
 .verdant-config-event span { color: var(--muted-foreground); font-size: 11px; }
 .verdant-config-form,.verdant-person-form { display: grid; gap: 14px; padding: 14px; }
-.verdant-create-config-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.verdant-create-config-card>summary { min-height: 62px; }
+.verdant-create-config-summary { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+.verdant-create-config-count { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
+.verdant-create-config-chevron { flex: 0 0 auto; color: var(--muted-foreground); transition: transform .18s ease; }
+.verdant-create-config-card[open] .verdant-create-config-chevron { transform: rotate(180deg); }
+.verdant-copy-form-settings { display: grid; gap: 4px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 9px; background: color-mix(in srgb, var(--muted) 35%, transparent); }
+.verdant-copy-form-settings>small { padding-left: 25px; color: var(--muted-foreground); font-size: 10px; line-height: 1.4; }
 .verdant-create-config-card .verdant-config-form { padding: 14px; }
 .verdant-create-professionals { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 11px; }
 .verdant-create-professionals-heading { display: grid; gap: 3px; }
@@ -157,7 +167,18 @@
 .verdant-list-heading { margin-top: 24px; }
 .verdant-person-list { display: grid; gap: 8px; }
 .verdant-person-card { border: 1px solid var(--border); border-radius: 11px; overflow: hidden; background: var(--card); }
-.verdant-person-card>summary { display: flex; align-items: center; gap: 10px; padding: 11px 13px; cursor: pointer; list-style: none; }
+.verdant-person-table-scroll { overflow-x: auto; }
+.verdant-person-table { display: grid; min-width: 840px; gap: 6px; }
+.verdant-person-sort-header,.verdant-person-card>summary { display: grid; grid-template-columns: minmax(180px,1.4fr) repeat(3,minmax(105px,1fr)) minmax(80px,.7fr) minmax(78px,.65fr); align-items: center; gap: 10px; }
+.verdant-person-sort-header { padding: 0 12px 4px; color: var(--muted-foreground); font-size: 11px; font-weight: 650; }
+.verdant-person-card>summary { padding: 9px 12px; cursor: pointer; list-style: none; }
+.verdant-person-card>summary .verdant-status { justify-self: start; }
+.verdant-person-cell { min-width: 0; overflow: hidden; color: var(--muted-foreground); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.verdant-person-name { display: grid; min-width: 0; gap: 2px; }
+.verdant-person-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verdant-sort-header { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 3px 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.verdant-sort-header:hover,.verdant-sort-header:focus-visible { color: var(--foreground); outline: none; text-decoration: underline; text-underline-offset: 3px; }
+.verdant-sort-indicator { color: #347352; font-size: 12px; }
 .verdant-person-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #235e45; background: #e4f0e8; font-weight: 700; }
 .dark .verdant-person-avatar { color: #bfebd0; background: #234531; }
 .verdant-person-name { display: grid; flex: 1; gap: 2px; }
@@ -258,7 +279,6 @@
 .verdant-public .verdant-public-primary,.verdant-public .verdant-public-primary:hover:not(:disabled) { border: 0; color: #fff; background: linear-gradient(105deg,#299bd7 0%,#7657cf 43%,#c94e9f 100%); box-shadow: 0 7px 22px rgb(155 79 197 / 22%); }
 .verdant-public .verdant-public-primary:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 9px 26px rgb(155 79 197 / 30%); }
 .verdant-public .verdant-public-primary:disabled { opacity: .55; }
-
 .verdant-public-light { background: radial-gradient(ellipse at 14% 18%,rgb(68 151 232 / 15%),transparent 35%),radial-gradient(ellipse at 84% 24%,rgb(206 91 188 / 13%),transparent 34%),radial-gradient(ellipse at 50% 100%,rgb(130 95 216 / 11%),transparent 44%),#edf0f8; color: #242333; }
 .verdant-public-light:before { background: radial-gradient(ellipse at center,#fff 0 22%,#fff9 48%,transparent 76%); }
 .verdant-public-light:after { background: radial-gradient(ellipse at center,#d49aff44 0 24%,#fff6 48%,transparent 73%); }
@@ -294,14 +314,12 @@
   .verdant-page-heading { align-items: flex-start; flex-direction: column; }
   .verdant-page-action { width: 100%; }
   .verdant-page-action button { flex: 1; }
-  .verdant-calendar-day { min-height: 61px; padding: 5px; }
-  .verdant-day-event { font-size: 9px; }
-  .verdant-day-add { opacity: .45; }
-  .verdant-calendar-legend { gap: 8px; }
   .verdant-event-row { flex-wrap: wrap; }
   .verdant-event-row-name { min-width: calc(100% - 70px); }
   .verdant-event-meta { margin-left: 54px; }
   .verdant-form-group-head { flex-direction: column; }
+  .verdant-form-group-summary { align-items: flex-start; flex-direction: column; }
+  .verdant-form-group-summary-meta { width: 100%; justify-content: space-between; }
   .verdant-form-link-title { align-items: flex-start; }
   .verdant-form-link-title img { width: 48px; height: 48px; flex-basis: 48px; }
   .verdant-public-form-title { gap: 0; }
@@ -314,7 +332,6 @@
   .verdant-create-professional-list { grid-template-columns: 1fr; }
   .verdant-event-editor-heading { flex-direction: column; }
   .verdant-config-footer { align-items: flex-start; flex-direction: column; }
-  .verdant-person-card>summary .verdant-status { margin-left: auto; }
   .verdant-public-card { padding: 22px 18px; }
   .verdant-public-header { padding-top: 40px; }
   .verdant-public-theme-toggle { top: 0; min-height: 34px; padding: 0 10px; font-size: 10px; }
@@ -345,4 +362,3 @@
   .verdant-print-content th,.verdant-print-content td { padding: 2mm 1.5mm; border-bottom: 1px solid #aaa; text-align: left; vertical-align: top; }
   .verdant-print-content th { border-bottom: 1.5px solid #333; }
 }
-

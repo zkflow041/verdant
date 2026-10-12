@@ -2,93 +2,91 @@ import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
-import { showSubmittedData } from '@/lib/show-submitted-data'
 import { TasksImportDialog } from './tasks-import-dialog'
 
-vi.mock('@/lib/show-submitted-data', () => ({ showSubmittedData: vi.fn() }))
+const mocks = vi.hoisted(() => ({ importTasks: vi.fn(), toastError: vi.fn() }))
+
+vi.mock('./tasks-provider', () => ({
+  useTasks: () => ({ importTasks: mocks.importTasks }),
+}))
+vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }))
 
 describe('TasksImportDialog', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('renders the dialog with the correct title, description, file input and buttons', async () => {
-    const onOpenChange = vi.fn()
+  it('renders the CSV import form and current Portuguese labels', async () => {
     const { getByRole, getByText, getByLabelText } = await render(
-      <TasksImportDialog open onOpenChange={onOpenChange} />
+      <TasksImportDialog open onOpenChange={vi.fn()} />
     )
 
-    const title = getByRole('heading', {
-      level: 2,
-      name: /Import Tasks/i,
-    })
-    const desc = getByText('Import tasks quickly from a CSV file')
-    const fileInput = getByLabelText('File')
-    const closeButtons = getByRole('dialog')
-      .getByRole('button', { name: 'Close' })
-      .all()
-
-    const importButton = getByRole('button', { name: /^Import$/i })
-
-    await expect.element(title).toBeInTheDocument()
-    await expect.element(desc).toBeInTheDocument()
-    await expect.element(fileInput).toBeInTheDocument()
-    expect(closeButtons).toHaveLength(2)
-    await expect.element(importButton).toBeInTheDocument()
+    await expect
+      .element(getByRole('heading', { level: 2, name: 'Importar tarefas' }))
+      .toBeInTheDocument()
+    await expect
+      .element(getByText(/CSV com colunas: Título, Descrição/))
+      .toBeInTheDocument()
+    await expect.element(getByLabelText('Arquivo CSV')).toBeInTheDocument()
+    await expect.element(getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
+    await expect.element(getByRole('button', { name: 'Importar' })).toBeInTheDocument()
   })
 
-  it('shows validation when submitting without a file', async () => {
+  it('shows the required-file validation without calling the import action', async () => {
     const onOpenChange = vi.fn()
     const { getByRole, getByText } = await render(
       <TasksImportDialog open onOpenChange={onOpenChange} />
     )
 
-    const importButton = getByRole('button', { name: /^Import$/i })
-    await userEvent.click(importButton)
+    await userEvent.click(getByRole('button', { name: 'Importar' }))
 
-    await expect.element(getByText('Please upload a file.')).toBeInTheDocument()
+    await expect.element(getByText('Selecione um arquivo CSV.')).toBeInTheDocument()
+    expect(mocks.importTasks).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalled()
-    expect(showSubmittedData).not.toHaveBeenCalled()
   })
 
-  it('calls showSubmittedData and closes when a CSV file is imported', async () => {
+  it('parses a CSV and imports the mapped task before closing', async () => {
     const onOpenChange = vi.fn()
     const { getByRole, getByLabelText } = await render(
       <TasksImportDialog open onOpenChange={onOpenChange} />
     )
-
-    const csv = new File(['a,b'], 'tasks.csv', { type: 'text/csv' })
-    await userEvent.upload(getByLabelText('File'), csv)
-
-    const importButton = getByRole('button', { name: /^Import$/i })
-    await userEvent.click(importButton)
-
-    expect(showSubmittedData).toHaveBeenCalledOnce()
-    expect(showSubmittedData).toHaveBeenCalledWith(
-      {
-        name: 'tasks.csv',
-        size: csv.size,
-        type: 'text/csv',
-      },
-      'You have imported the following file:'
+    const csv = new File(
+      ['Título,Descrição,Responsável,Prazo,Status,Categoria,Prioridade\nTarefa A,Descrição,joao,2026-10-12,Em andamento,Melhoria,Alta'],
+      'tarefas.csv',
+      { type: 'text/csv' }
     )
+
+    const fileInput = getByLabelText('Arquivo CSV')
+    await fileInput.upload(csv)
+    await expect.element(fileInput).toHaveValue('C:\\fakepath\\tarefas.csv')
+    await userEvent.click(getByRole('button', { name: 'Importar' }))
+
+    expect(mocks.toastError).not.toHaveBeenCalled()
+    expect(mocks.importTasks).toHaveBeenCalledOnce()
+    expect(mocks.importTasks).toHaveBeenCalledWith([{
+      title: 'Tarefa A',
+      description: 'Descrição',
+      assignee: 'joao',
+      dueDate: '2026-10-12',
+      status: 'in progress',
+      label: 'feature',
+      priority: 'high',
+    }])
     expect(onOpenChange).toHaveBeenCalledOnce()
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('closes the dialog when Close is clicked', async () => {
+  it('closes and reopens the dialog from its cancel control', async () => {
     const onOpenChange = vi.fn()
 
     function Harness() {
       const [open, setOpen] = useState(true)
       return (
         <>
-          <button type='button' onClick={() => setOpen(true)}>
-            Reopen
-          </button>
+          <button type='button' onClick={() => setOpen(true)}>Reabrir</button>
           <TasksImportDialog
             open={open}
-            onOpenChange={(val) => {
-              onOpenChange(val)
-              setOpen(val)
+            onOpenChange={(value) => {
+              onOpenChange(value)
+              setOpen(value)
             }}
           />
         </>
@@ -97,27 +95,10 @@ describe('TasksImportDialog', () => {
 
     const { getByRole } = await render(<Harness />)
 
-    const closeButtonX = getByRole('dialog')
-      .getByRole('button', {
-        name: /Close/i,
-      })
-      .nth(0)
-    await userEvent.click(closeButtonX)
-
-    expect(onOpenChange).toHaveBeenCalledOnce()
+    await userEvent.click(getByRole('button', { name: 'Cancelar' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(showSubmittedData).not.toHaveBeenCalled()
-
-    await userEvent.click(getByRole('button', { name: /Reopen/i }))
-    const closeButton = getByRole('dialog')
-      .getByRole('button', {
-        name: /Close/i,
-      })
-      .nth(1)
-    await userEvent.click(closeButton)
-
+    await userEvent.click(getByRole('button', { name: 'Reabrir' }))
+    await userEvent.click(getByRole('button', { name: 'Cancelar' }))
     expect(onOpenChange).toHaveBeenCalledTimes(2)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(showSubmittedData).not.toHaveBeenCalled()
   })
 })

@@ -11,10 +11,11 @@ import {
   isOpen,
   money,
   normalizeBrazilWhatsapp,
+  publicProfessionalsForEvent,
   requiredFieldsFor,
   type FormKey,
   type FormConfig,
-  type Person,
+  type PublicPerson,
   type Registration,
   type VerdantEvent,
 } from './data'
@@ -51,7 +52,7 @@ function formatRegistrationOpen(value: string) {
 export function VerdantPublicForm({ slug }: { slug: string }) {
   const { translate, language } = useLanguage()
   const key = keyBySlug[slug.toLowerCase()]
-  const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: Person[] }>({ events: [], forms: [], people: [] })
+  const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[] }>({ events: [], forms: [], people: [] })
   const [ready, setReady] = useState(false)
   const [serverConnected, setServerConnected] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -77,7 +78,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       try {
         const response = await fetch(`/api/public/forms/${slug.toLowerCase()}`, { cache: 'no-store' })
         if (!response.ok) throw new Error('Serviço indisponível')
-        const result = await response.json() as { events: VerdantEvent[]; forms: FormConfig[]; people: Person[] }
+        const result = await response.json() as { events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[] }
         if (mounted) {
           setData(result)
           setServerConnected(true)
@@ -100,10 +101,11 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   }, [data, key, now])
   const event = eventById(data, eventId)
   const config = key && eventId ? configFor(data, key, eventId) : undefined
-  const linkedOptions = key && event ? data.people.filter((person) => {
-    const typeOk = key === 'DJS' ? person.kind === 'DJ' : person.kind === 'INFLUENCIADORES'
-    return typeOk && person.active && person.eventIds.includes(event.id)
-  }).sort((a, b) => a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR', { sensitivity: 'base' })) : []
+  const professionalKind = key === 'DJS' ? 'DJ' : key === 'INFLUENCIADORES' ? 'INFLUENCIADORES' : null
+  const linkedOptions = professionalKind && event
+    ? publicProfessionalsForEvent(data.people, professionalKind, event.id)
+      .sort((a, b) => a.name.localeCompare(b.name, language === 'en' ? 'en' : 'pt-BR', { sensitivity: 'base' }))
+    : []
   const options = linkedOptions
 
   async function onSubmit(eventSubmit: FormEvent<HTMLFormElement>) {
@@ -135,7 +137,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     let guestNames: string[] = []
     if (key === 'DJS' || key === 'INFLUENCIADORES') {
       optionId = String(values.get('optionId') ?? '')
-      const person = data.people.find((item) => item.id === optionId && item.active && item.eventIds.includes(selectedEventId))
+      const person = data.people.find((item) => item.id === optionId && item.eventIds.includes(selectedEventId))
       if (!person) return setMessage(language === 'en'
         ? `Select the ${key === 'DJS' ? 'DJ' : 'influencer'} linked to the selected date.`
         : `Selecione ${key === 'DJS' ? 'o DJ' : 'o Influencer'} associado à data escolhida.`)
@@ -278,7 +280,5 @@ function PublicShell({ children, listIcon }: { children: React.ReactNode; listIc
   const themeAction = translate(light ? 'Ativar tema escuro' : 'Ativar tema claro')
   const themeLabel = translate(light ? 'Tema escuro' : 'Tema claro')
 
-  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} fetchPriority='high' decoding='async' alt='' />}<img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} alt='Verdant' /><small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} decoding='async' alt='' />}<img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} fetchPriority='high' decoding='async' alt='Verdant' /><small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
 }
-
-

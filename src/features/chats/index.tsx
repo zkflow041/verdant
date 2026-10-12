@@ -9,6 +9,7 @@ import {
   Search as SearchIcon,
   Send,
   MessagesSquare,
+  Volume2,
 } from 'lucide-react'
 import { cn, getDisplayNameInitials } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -22,6 +23,7 @@ import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { LocalizedText, useLanguage } from '@/context/language-provider'
+import { isChatSoundEnabled, prepareChatNotificationSound, setChatSoundEnabled } from '@/lib/chat-notifications'
 import { NewChat } from './components/new-chat'
 import { type ChatUser, type Convo } from './data/chat-types'
 
@@ -45,6 +47,19 @@ export function Chats() {
     useState(false)
   const [messageDraft, setMessageDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [chatSoundEnabled, setChatSoundEnabledState] = useState(() => isChatSoundEnabled())
+
+  useEffect(() => {
+    const onSoundPreference = (event: Event) => setChatSoundEnabledState((event as CustomEvent<boolean>).detail)
+    window.addEventListener('verdant:chat-sound-preference', onSoundPreference)
+    return () => window.removeEventListener('verdant:chat-sound-preference', onSoundPreference)
+  }, [])
+
+  function changeChatSoundPreference(enabled: boolean) {
+    setChatSoundEnabledState(enabled)
+    setChatSoundEnabled(enabled)
+    if (enabled) prepareChatNotificationSound()
+  }
 
   useEffect(() => {
     let alive = true
@@ -171,6 +186,14 @@ export function Chats() {
                   <Edit size={24} className='stroke-muted-foreground' />
                 </Button>
               </div>
+              <div className='mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs text-muted-foreground'>
+                <span className='flex items-center gap-2'><Volume2 size={15} /><LocalizedText text='Notificações do chat interno' /></span>
+                <label className='flex cursor-pointer items-center gap-2'>
+                  <span><LocalizedText text='Som' /></span>
+                  <input type='checkbox' checked={chatSoundEnabled} onChange={(event) => changeChatSoundPreference(event.target.checked)} aria-label={translate('Ativar som para novas mensagens')} className='size-4 accent-emerald-700' />
+                </label>
+              </div>
+              <p className='mb-2 text-xs text-muted-foreground'><LocalizedText text='Novas mensagens são verificadas a cada 10 segundos enquanto o painel está aberto.' /></p>
 
               <label
                 className={cn(
@@ -389,5 +412,3 @@ export function Chats() {
     </>
   )
 }
-
-

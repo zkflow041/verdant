@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { getCurrentLanguage, useLanguage } from '@/context/language-provider'
@@ -70,7 +70,7 @@ function periodBuckets(anchor: Date, period: Period, mode: ChartMode): { name: s
   })
 }
 
-function buildBuckets(registrations: Registration[], events: VerdantEvent[], anchor: Date, period: Period, mode: ChartMode): Bucket[] {
+export function buildBuckets(registrations: Registration[], events: VerdantEvent[], anchor: Date, period: Period, mode: ChartMode): Bucket[] {
   const buckets = periodBuckets(anchor, period, mode)
   if (mode === 'agenda') {
     if (period === 'day') {
@@ -78,6 +78,15 @@ function buildBuckets(registrations: Registration[], events: VerdantEvent[], anc
       return [{ name: 'Eventos', total: events.filter((event) => event.active && event.date === key).length }]
     }
     return buckets.map(({ name, key }) => ({ name, total: events.filter((event) => event.active && event.date === key).length }))
+  }
+
+  if (mode === 'lists') {
+    const periodKeys = new Set(buckets.map(({ key }) => key).filter((key): key is string => !!key))
+    const matches = registrations.filter((registration) => periodKeys.has(dateKey(new Date(registration.createdAt))))
+    return formSeries.map(({ key, label }) => {
+      const count = matches.filter((registration) => registration.formKey === key).length
+      return { name: label, total: count, [key]: count }
+    })
   }
 
   const registrationsAtBucket = (registration: Registration, bucket: (typeof buckets)[number]) => {
@@ -91,10 +100,7 @@ function buildBuckets(registrations: Registration[], events: VerdantEvent[], anc
 
   return buckets.map((bucket) => {
     const matches = registrations.filter((registration) => registrationsAtBucket(registration, bucket))
-    const counts = mode === 'lists'
-      ? Object.fromEntries(formSeries.map(({ key }) => [key, matches.filter((registration) => registration.formKey === key).length])) as Partial<Record<FormKey, number>>
-      : {}
-    return { name: bucket.name, total: matches.length, ...counts }
+    return { name: bucket.name, total: matches.length }
   })
 }
 
@@ -106,8 +112,8 @@ export function Overview({ registrations, events = [] }: { registrations: Regist
   const buckets = useMemo(() => buildBuckets(registrations, events, anchor, period, mode), [registrations, events, anchor, period, mode])
   const chartBuckets = useMemo(() => buckets.map((bucket) => ({
     ...bucket,
-    name: bucket.name === 'Eventos' ? translate('Eventos') : bucket.name,
-  })), [buckets, translate])
+    name: mode === 'lists' || bucket.name === 'Eventos' ? translate(bucket.name) : bucket.name,
+  })), [buckets, mode, translate])
   const total = buckets.reduce((sum, bucket) => sum + bucket.total, 0)
   const modeLabels: Record<ChartMode, string> = { registrations: 'Inscrições', agenda: 'Agenda', lists: 'Inscrições por lista' }
   const translatedFormSeries = formSeries.map((series) => ({ ...series, label: translate(series.label) }))
@@ -137,18 +143,21 @@ export function Overview({ registrations, events = [] }: { registrations: Regist
       </div>
       <p className='px-2 text-xs text-muted-foreground'>{mode === 'agenda' ? (language === 'en' ? `${total} active events in this period` : `${total} eventos ativos neste período`) : (language === 'en' ? `${total} registrations received in this period` : `${total} inscrições recebidas neste período`)}</p>
       <ResponsiveContainer width='100%' height={310}>
-        <BarChart data={chartBuckets} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+        <BarChart data={chartBuckets} layout={mode === 'lists' ? 'vertical' : 'horizontal'} margin={{ top: 8, right: mode === 'lists' ? 16 : 8, left: mode === 'lists' ? 0 : -18, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray='3 3' className='stroke-border' />
-          <XAxis dataKey='name' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-          <YAxis allowDecimals={false} direction='ltr' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-          <Tooltip formatter={(value, name) => [value, mode === 'lists' ? translatedFormSeries.find((series) => series.key === name)?.label ?? name : translate(mode === 'agenda' ? 'Eventos' : 'Inscrições')]} />
           {mode === 'lists' ? <>
-            <Legend verticalAlign='top' height={32} formatter={(value) => translatedFormSeries.find((series) => series.key === value)?.label ?? value} />
-            {translatedFormSeries.map(({ key, label, color }) => <Bar key={key} dataKey={key} name={label} stackId='lists' fill={color} />)}
-          </> : <Bar dataKey='total' fill={mode === 'agenda' ? '#58a27a' : '#775ac9'} radius={[4, 4, 0, 0]} />}
+            <XAxis type='number' allowDecimals={false} stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+            <YAxis type='category' dataKey='name' width={104} stroke='#888888' fontSize={11} tickLine={false} axisLine={false} />
+            <Tooltip formatter={(value) => [value, translate('Inscrições')]} />
+            <Bar dataKey='total' radius={[0, 4, 4, 0]}>{translatedFormSeries.map(({ key, color }) => <Cell key={key} fill={color} />)}</Bar>
+          </> : <>
+            <XAxis dataKey='name' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+            <YAxis allowDecimals={false} direction='ltr' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+            <Tooltip formatter={(value) => [value, translate(mode === 'agenda' ? 'Eventos' : 'Inscrições')]} />
+            <Bar dataKey='total' fill={mode === 'agenda' ? '#58a27a' : '#775ac9'} radius={[4, 4, 0, 0]} />
+          </>}
         </BarChart>
       </ResponsiveContainer>
     </div>
   )
 }
-
