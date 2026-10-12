@@ -86,6 +86,43 @@ test('DB_PORT alone keeps the server in JSON storage mode', { timeout: 15000 }, 
   }
 })
 
+test('MySQL startup failure keeps the HTTP service available and returns a clear API status', { timeout: 15000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verdant-mysql-startup-test-'))
+  const port = await freePort()
+  const env = {
+    ...process.env,
+    NODE_ENV: 'test',
+    PORT: String(port),
+    DB_HOST: '127.0.0.1',
+    DB_PORT: '3306',
+    VERDANT_DATA_FILE: path.join(directory, 'verdant.json'),
+    VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'),
+    VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'),
+    VERDANT_PREFERENCES_FILE: path.join(directory, 'preferences.json'),
+    VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
+    VERDANT_CHATS_FILE: path.join(directory, 'chats.json'),
+    VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
+  }
+  for (const key of ['DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
+
+  let child
+  try {
+    child = await startServer(env, port)
+    await delay(50)
+    const health = await fetch(`http://127.0.0.1:${port}/api/health`)
+    assert.equal(health.status, 503)
+    assert.deepEqual(await health.json(), { ok: false, storage: 'mysql', database: 'unavailable' })
+
+    const api = await fetch(`http://127.0.0.1:${port}/api/auth/session`)
+    assert.equal(api.status, 503)
+    assert.equal((await api.json()).code, 'MYSQL_UNAVAILABLE')
+    assert.equal(child.exitCode, null)
+  } finally {
+    await stopServer(child)
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 test('state conflicts, trusted client IPs, and sessions survive restarts without replacing corrupt JSON', { timeout: 45000 }, async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'verdant-server-test-'))
   const port = await freePort()
