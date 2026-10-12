@@ -40,7 +40,7 @@ export function isValidCpf(value: string) {
   return check(9) === Number(cpf[9]) && check(10) === Number(cpf[10])
 }
 
-function excelDate(value: string) {
+export function parseExcelDate(value: string) {
   const trimmed = value.trim()
   if (!trimmed) return ''
   if (/^\d+(\.\d+)?$/.test(trimmed)) {
@@ -120,7 +120,7 @@ function xmlTextElements(xml: string, tag: string) {
   return items
 }
 
-async function unzipText(bytes: Uint8Array, entryName: string) {
+async function unzipText(bytes: Uint8Array, entryName: string, optional = false) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let end = -1
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
@@ -150,16 +150,11 @@ async function unzipText(bytes: Uint8Array, entryName: string) {
     }
     cursor += 46 + nameLength + extraLength + commentLength
   }
+  if (optional) return ''
   throw new Error(`A aba de dados do Excel não foi encontrada (${entryName}).`)
 }
 
-async function parseXlsx(file: File) {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const sheetXml = await unzipText(bytes, 'xl/worksheets/sheet1.xml')
-  let shared: string[] = []
-  try {
-    shared = xmlTextElements(await unzipText(bytes, 'xl/sharedStrings.xml'), 'si')
-  } catch { /* Workbooks can store text inline instead of a shared-string table. */ }
+function worksheetRows(sheetXml: string, shared: string[]) {
   const rows: string[][] = []
   for (const rowMatch of sheetXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/gi)) {
     const cells: string[] = []
@@ -175,6 +170,46 @@ async function parseXlsx(file: File) {
     rows.push(cells.map((value) => value ?? ''))
   }
   return rows
+}
+
+function normalizeZipPath(target: string) {
+  const parts = target.startsWith('/') ? [] : ['xl']
+  for (const segment of target.split('/')) {
+    if (!segment || segment === '.') continue
+    if (segment === '..') parts.pop()
+    else parts.push(segment)
+  }
+  return parts.join('/')
+}
+
+export async function readWorkbookSheets(file: File) {
+  if (!file.name.toLowerCase().endsWith('.xlsx')) throw new Error('Selecione um arquivo .xlsx.')
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const sharedXml = await unzipText(bytes, 'xl/sharedStrings.xml', true)
+  const shared = sharedXml ? xmlTextElements(sharedXml, 'si') : []
+  const workbookXml = await unzipText(bytes, 'xl/workbook.xml', true)
+  if (!workbookXml) {
+    return { '': worksheetRows(await unzipText(bytes, 'xl/worksheets/sheet1.xml'), shared) }
+  }
+  const relationshipsXml = await unzipText(bytes, 'xl/_rels/workbook.xml.rels')
+  const targets = new Map<string, string>()
+  for (const match of relationshipsXml.matchAll(/<Relationship\b([^>]*?)\/?>/gi)) {
+    targets.set(xmlAttribute(match[1], 'Id'), normalizeZipPath(xmlAttribute(match[1], 'Target')))
+  }
+  const sheets: Record<string, string[][]> = {}
+  for (const match of workbookXml.matchAll(/<sheet\b([^>]*?)\/?>/gi)) {
+    const name = xmlDecode(xmlAttribute(match[1], 'name'))
+    const target = targets.get(xmlAttribute(match[1], 'r:id'))
+    if (!name || !target) continue
+    sheets[name] = worksheetRows(await unzipText(bytes, target), shared)
+  }
+  if (!Object.keys(sheets).length) throw new Error('O arquivo Excel não contém abas de dados legíveis.')
+  return sheets
+}
+
+async function parseXlsx(file: File) {
+  const sheets = await readWorkbookSheets(file)
+  return Object.values(sheets)[0] ?? []
 }
 
 const columnAliases: Record<string, string[]> = {
@@ -230,7 +265,7 @@ export async function readCustomerImport(file: File) {
     const email = fieldAny(row, headers, 'email').toLowerCase()
     const phone = fieldAny(row, headers, 'telefone')
     const birthdayRaw = fieldAny(row, headers, 'aniversario')
-    const birthday = excelDate(birthdayRaw)
+    const birthday = parseExcelDate(birthdayRaw)
     const digitsOnly = digits(phone)
     const phoneLengthValid = [10, 11].includes(digitsOnly.length) || (digitsOnly.startsWith('55') && [12, 13].includes(digitsOnly.length))
     const qualityFlags: string[] = fieldAny(row, headers, 'qualityflags').split(/[;|]/).map((flag) => flag.trim()).filter(Boolean)
@@ -242,12 +277,12 @@ export async function readCustomerImport(file: File) {
       sourceId, name, cpf, email, phone,
       birthday,
       presenceCount: Math.max(0, Math.trunc(numberValue(fieldAny(row, headers, 'presencas')))),
-      firstEntryAt: excelDate(fieldAny(row, headers, 'primeiraentradanolocal')),
-      lastVisitAt: excelDate(fieldAny(row, headers, 'ultimavisita')),
+      firstEntryAt: parseExcelDate(fieldAny(row, headers, 'primeiraentradanolocal')),
+      lastVisitAt: parseExcelDate(fieldAny(row, headers, 'ultimavisita')),
       availableBalance: Math.max(0, numberValue(fieldAny(row, headers, 'saldodisponivel'))),
       consumption: Math.max(0, numberValue(fieldAny(row, headers, 'consumo'))),
       sourceEventId: fieldAny(row, headers, 'idevento'),
-      firstInteractionAt: excelDate(fieldAny(row, headers, 'primeirainteracao')),
+      firstInteractionAt: parseExcelDate(fieldAny(row, headers, 'primeirainteracao')),
       qualityFlags,
       sourceSystems: fieldAny(row, headers, 'sourcesystems'),
       sourceIdentifiers: fieldAny(row, headers, 'sourceidentifiers'),

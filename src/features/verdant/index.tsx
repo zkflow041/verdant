@@ -61,6 +61,7 @@ import {
 } from './data'
 import { useVerdantStore } from './store'
 import { readCustomerImport, type ImportedCustomer } from './customer-import'
+import { readHistoricalRegistrationImport, type HistoricalRegistrationImport } from './historical-registration-import'
 import './verdant.css'
 import { getCurrentLanguage, LocalizedText, useLanguage } from '@/context/language-provider'
 import { getCalendarDays } from './calendar-utils'
@@ -254,7 +255,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
         </div>
         {section === 'agenda' && <AgendaPage data={data} update={update} />}
         {section === 'formularios' && <FormsPage data={data} update={update} />}
-        {section === 'clientes' && <RegistrationsPage data={data} />}
+        {section === 'clientes' && <RegistrationsPage data={data} update={update} serverConnected={serverConnected} />}
         {section === 'djs' && <PeoplePage kind='DJ' data={data} update={update} />}
         {section === 'influencers' && <PeoplePage kind='INFLUENCIADORES' data={data} update={update} />}
         {section === 'exportacoes' && <ExportsPage data={data} />}
@@ -843,7 +844,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
                         <td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td>
                         <td data-label='WhatsApp'>{row.whatsapp || '—'}</td>
                         <td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email || '—'}</td>
-                        <td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : row.optionName || row.profileType || '—'}</td>
+                        <td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.sourceDetails || (row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : row.optionName || row.profileType || '—')}</td>
                         <td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td>
                       </tr>)}</tbody>
                     </table></div>}
@@ -934,7 +935,15 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
 
 type RegistrationSortKey = 'name' | 'whatsapp' | 'email' | 'eventName' | 'formKey' | 'optionName' | 'consent' | 'createdAt'
 
-function RegistrationsPage({ data }: { data: VerdantState }) {
+function RegistrationsPage({
+  data,
+  update,
+  serverConnected,
+}: {
+  data: VerdantState
+  update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean>
+  serverConnected: boolean
+}) {
   const [query, setQuery] = useState('')
   const [eventId, setEventId] = useState('')
   const [formKey, setFormKey] = useState(() => {
@@ -963,6 +972,7 @@ function RegistrationsPage({ data }: { data: VerdantState }) {
     <>
       <SectionHeading section='clientes' />
       <CustomerImportPanel />
+      <HistoricalRegistrationImportPanel data={data} update={update} serverConnected={serverConnected} />
       <Card>
         <CardContent className='pt-6'>
           <div className='mb-4'><h2 className='font-semibold'>{<LocalizedText text={"Inscrições dos formulários"} />}</h2><p className='mt-1 text-sm text-muted-foreground'>{<LocalizedText text={"Respostas novas recebidas nos cinco formulários."} />}</p></div>
@@ -978,7 +988,7 @@ function RegistrationsPage({ data }: { data: VerdantState }) {
               <SortableTableHeader label={<LocalizedText text='Novidades' />} active={sortKey === 'consent'} direction={sortDirection} onClick={() => toggleSort('consent')} />
               <SortableTableHeader label={<LocalizedText text='Recebido' />} active={sortKey === 'createdAt'} direction={sortDirection} onClick={() => toggleSort('createdAt')} />
             </tr></thead>
-            <tbody>{sorted.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
+            <tbody>{sorted.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.sourceDetails || (row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />)}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
           </table></div>
           {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{data.registrations.length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
           <div className='verdant-table-total'>{filtered.length} inscrição(ões) exibida(s) · aniversários contam cada convidado separadamente</div>
@@ -1133,6 +1143,132 @@ function CustomerImportPanel() {
         <tbody>{customers.map((customer) => <tr key={customer.id}><td data-label={language === 'en' ? 'Name' : 'Nome'}>{customer.name}{customer.qualityFlags?.length > 0 && <small>{customer.qualityFlags.join(' · ')}</small>}</td><td data-label='CPF'>{customer.cpf || '—'}{customer.cpf && !customer.cpfValid && <small><LocalizedText text={"Revisar"} /></small>}</td><td data-label='WhatsApp'>{customer.phone || '—'}</td><td data-label={language === 'en' ? 'Email' : 'E-mail'}>{customer.email || '—'}</td><td data-label={language === 'en' ? 'Visits' : 'Presenças'}>{customer.presenceCount}</td><td data-label={language === 'en' ? 'Last visit' : 'Última visita'}>{customer.lastVisitAt || '—'}</td><td data-label={language === 'en' ? 'Balance / spend' : 'Saldo / consumo'}>{money(customer.availableBalance)} / {money(customer.consumption)}</td><td data-label={language === 'en' ? 'Source' : 'Origem'}>{customer.sourceSystem}</td></tr>)}</tbody>
       </table></div>
       <div className='flex items-center justify-between text-sm text-muted-foreground'><span>{loading ? 'Carregando…' : `${customers.length ? offset + 1 : 0}–${Math.min(offset + customers.length, total)} de ${total}`}</span><div className='flex gap-2'><Button variant='outline' size='sm' disabled={loading || offset === 0} onClick={() => void loadCustomers(Math.max(0, offset - 50), query, columnFilters)}>{<LocalizedText text={"Anterior"} />}</Button><Button variant='outline' size='sm' disabled={loading || offset + 50 >= total} onClick={() => void loadCustomers(offset + 50, query, columnFilters)}>{<LocalizedText text={"Próxima"} />}</Button></div></div>
+    </CardContent>
+  </Card>
+}
+
+function HistoricalRegistrationImportPanel({
+  data,
+  update,
+  serverConnected,
+}: {
+  data: VerdantState
+  update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean>
+  serverConnected: boolean
+}) {
+  const { language } = useLanguage()
+  const [preview, setPreview] = useState<HistoricalRegistrationImport | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  async function selectFile(file?: File) {
+    if (!file) return
+    setPreview(null)
+    setNotice('')
+    setError('')
+    setLoading(true)
+    try {
+      setPreview(await readHistoricalRegistrationImport(file, data.events, data.registrations))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível ler a planilha.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function importFile() {
+    if (!preview?.registrations.length || !serverConnected) return
+    setImporting(true)
+    setError('')
+    setNotice('')
+    let added = 0
+    try {
+      const saved = await update((state) => {
+        const existing = new Set(state.registrations.flatMap((registration) => [
+          registration.id,
+          ...(registration.sourceSystem && registration.sourceId ? [`${registration.sourceSystem}:${registration.sourceId}`] : []),
+        ]))
+        const additions = preview.registrations.filter((registration) =>
+          !existing.has(registration.id) && !existing.has(`${registration.sourceSystem}:${registration.sourceId}`))
+        added = additions.length
+        return { ...state, registrations: [...state.registrations, ...additions] }
+      })
+      if (!saved) throw new Error('A importação não foi salva. Recarregue os dados e gere uma nova prévia antes de tentar novamente.')
+      setNotice(language === 'en'
+        ? `${added.toLocaleString(language)} historical registrations added. Existing registrations and customers were preserved.`
+        : `${added.toLocaleString(language)} inscrições históricas adicionadas. As inscrições e os clientes existentes foram preservados.`)
+      setPreview(null)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar as inscrições históricas.')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  return <Card className='mb-5'>
+    <CardHeader>
+      <div className='flex items-start justify-between gap-3'>
+        <div>
+          <CardTitle>{language === 'en' ? 'Historical form registrations' : 'Inscrições históricas dos formulários'}</CardTitle>
+          <CardDescription>{language === 'en'
+            ? 'Import the “Lista Única” and “Agenda de Eventos” sheets into dashboard summaries and charts.'
+            : 'Importe as abas “Lista Única” e “Agenda de Eventos” para os resumos e gráficos do painel.'}</CardDescription>
+        </div>
+        <div className='verdant-export-icon'><FileSpreadsheet size={18} /></div>
+      </div>
+    </CardHeader>
+    <CardContent className='space-y-4'>
+      <p className='rounded-lg border bg-muted/30 p-3 text-sm'>
+        {language === 'en'
+          ? 'The response ID prevents duplicate registrations. This file has no customer ID or CPF, so names, phone numbers, and emails are not used to merge customer records. Events are linked only when their date identifies exactly one existing event; unmatched events are not created.'
+          : 'O ID da resposta evita inscrições repetidas. Este arquivo não tem ID de cliente nem CPF; nomes, telefones e e-mails não serão usados para mesclar clientes. O evento só é vinculado quando a data identifica exatamente um evento existente; eventos sem correspondência não são criados.'}
+      </p>
+      {!serverConnected && <p className='text-sm text-destructive'>
+        {language === 'en' ? 'Connect to the server to preview against current events and registrations.' : 'Conecte ao servidor para gerar uma prévia comparada aos eventos e inscrições atuais.'}
+      </p>}
+      <div className='flex flex-wrap items-center gap-3'>
+        <label className='verdant-search-field max-w-full cursor-pointer'>
+          <Upload size={16} />
+          <span>{language === 'en' ? 'Select the original .xlsx file' : 'Selecionar a planilha original .xlsx'}</span>
+          <input
+            className='sr-only'
+            type='file'
+            accept='.xlsx'
+            disabled={!serverConnected || loading || importing}
+            onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = '' }}
+          />
+        </label>
+        {loading && <span className='text-sm text-muted-foreground'>{language === 'en' ? 'Reading workbook…' : 'Lendo planilha…'}</span>}
+      </div>
+      {preview && <div className='space-y-2 rounded-lg border p-4 text-sm'>
+        <b>{language === 'en' ? 'Import preview' : 'Prévia da importação'}</b>
+        <p>{language === 'en'
+          ? `${preview.sourceRows.toLocaleString(language)} source rows · ${preview.readyRows.toLocaleString(language)} new registrations ready · ${preview.alreadyImported.toLocaleString(language)} already imported · ${preview.duplicateRows.toLocaleString(language)} repeated source rows collapsed · ${preview.conflictingSourceIds.toLocaleString(language)} conflicting response IDs skipped · ${preview.skippedInvalid.toLocaleString(language)} invalid rows · ${preview.unsupportedCategory.toLocaleString(language)} unsupported categories.`
+          : `${preview.sourceRows.toLocaleString(language)} linhas na origem · ${preview.readyRows.toLocaleString(language)} novas inscrições prontas · ${preview.alreadyImported.toLocaleString(language)} já importadas · ${preview.duplicateRows.toLocaleString(language)} linhas repetidas agrupadas · ${preview.conflictingSourceIds.toLocaleString(language)} IDs de resposta conflitantes ignorados · ${preview.skippedInvalid.toLocaleString(language)} linhas inválidas · ${preview.unsupportedCategory.toLocaleString(language)} categorias não reconhecidas.`}</p>
+        <p>{language === 'en'
+          ? `${preview.matchedEvents.toLocaleString(language)} registrations linked to a unique existing event · ${preview.unmatchedEvents.toLocaleString(language)} without a unique event link (${preview.ambiguousEvents.toLocaleString(language)} ambiguous).`
+          : `${preview.matchedEvents.toLocaleString(language)} inscrições vinculadas a um evento existente único · ${preview.unmatchedEvents.toLocaleString(language)} sem vínculo único (${preview.ambiguousEvents.toLocaleString(language)} ambíguas).`}</p>
+        <p>{language === 'en'
+          ? `${preview.unlinkedCustomerRegistrations.toLocaleString(language)} registrations have no safe customer key and will remain unlinked from customer records.`
+          : `${preview.unlinkedCustomerRegistrations.toLocaleString(language)} inscrições não têm chave segura de cliente e permanecerão sem vínculo a fichas de clientes.`}</p>
+        {(preview.conflictingSourceIds > 0 || preview.unmatchedEvents > 0 || preview.unsupportedCategory > 0 || preview.skippedInvalid > 0) && <p className='text-amber-700 dark:text-amber-300'>
+          {language === 'en'
+            ? 'Unmatched event labels will stay unlinked. Unsupported rows and conflicting IDs will be skipped.'
+            : 'Eventos sem correspondência permanecerão sem vínculo. Categorias não reconhecidas e IDs conflitantes serão ignorados.'}
+        </p>}
+        <Button className='verdant-report-primary' onClick={() => void importFile()} disabled={importing || !serverConnected || !preview.registrations.length}>
+          <Upload size={15} />
+          {importing
+            ? (language === 'en' ? 'Importing…' : 'Importando…')
+            : language === 'en'
+              ? `Add ${preview.readyRows.toLocaleString(language)} registrations`
+              : `Adicionar ${preview.readyRows.toLocaleString(language)} inscrições`}
+        </Button>
+      </div>}
+      {notice && <p role='status' className='rounded-md bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-100'>{notice}</p>}
+      {error && <p role='alert' className='rounded-md bg-destructive/10 p-3 text-sm text-destructive'>{error}</p>}
     </CardContent>
   </Card>
 }
