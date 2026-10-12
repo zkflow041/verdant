@@ -44,6 +44,8 @@ let sessionMutationQueue = Promise.resolve()
 let teamUserMutationQueue = Promise.resolve()
 let chatMutationQueue = Promise.resolve()
 let mysqlPool = null
+const mysqlConfigured = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].some((key) => Boolean(String(process.env[key] || '').trim()))
+let mysqlStartupState = mysqlConfigured ? 'starting' : 'json'
 
 function jsonStoreKey(filePath) {
   const resolved = path.resolve(filePath)
@@ -978,6 +980,18 @@ async function serveStatic(request, response, pathname) {
 const server = createServer(async (request, response) => {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`)
   try {
+    if (request.method === 'GET' && url.pathname === '/api/health') {
+      if (mysqlConfigured && mysqlStartupState !== 'ready') {
+        return sendJson(response, 503, { ok: false, storage: 'mysql', database: mysqlStartupState })
+      }
+      return sendJson(response, 200, { ok: true, storage: mysqlPool ? 'mysql' : 'json', updatedAt: (await readState()).updatedAt || '' })
+    }
+    if (mysqlConfigured && mysqlStartupState !== 'ready' && url.pathname.startsWith('/api/')) {
+      const message = mysqlStartupState === 'starting'
+        ? 'Banco de dados inicializando. Tente novamente em instantes.'
+        : 'Banco de dados indisponível. A aplicação está no ar, mas as operações aguardam a conexão MySQL.'
+      return sendJson(response, 503, { error: message, code: 'MYSQL_UNAVAILABLE' })
+    }
     if (request.method === 'POST' && url.pathname === '/api/auth/login') {
       const ip = requestIp(request)
       if (loginIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas tentativas. Aguarde 15 minutos e tente novamente.' })
@@ -1239,9 +1253,6 @@ const server = createServer(async (request, response) => {
       const publicData = publicFormData(await readState(), slug)
       return publicData ? sendJson(response, 200, publicData) : sendJson(response, 404, { error: 'Formulário não encontrado.' })
     }
-    if (request.method === 'GET' && url.pathname === '/api/health') {
-      return sendJson(response, 200, { ok: true, storage: mysqlPool ? 'mysql' : 'json', updatedAt: (await readState()).updatedAt || '' })
-    }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
       if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
       const query = String(url.searchParams.get('q') || '').trim().toLowerCase()
@@ -1326,9 +1337,18 @@ const server = createServer(async (request, response) => {
   }
 })
 
-await initializeMySql()
 server.listen(port, '0.0.0.0', () => {
-  console.log(`Central Verdant disponível na porta ${port} (${mysqlPool ? 'MySQL' : 'JSON'})`)
+  console.log(`Central Verdant disponível na porta ${port} (${mysqlConfigured ? 'MySQL iniciando' : 'JSON'})`)
+})
+
+initializeMySql().then(() => {
+  if (mysqlConfigured) {
+    mysqlStartupState = 'ready'
+    console.log('Conexão MySQL inicializada.')
+  }
+}).catch((error) => {
+  mysqlStartupState = 'unavailable'
+  console.error('Falha ao inicializar MySQL; o servidor HTTP continuará disponível:', error)
 })
 
 
