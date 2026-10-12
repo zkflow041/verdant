@@ -26,6 +26,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 describe('SignOutDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
   })
 
   it('calls auth.reset and navigates to sign-in with current location as redirect', async () => {
@@ -33,22 +34,24 @@ describe('SignOutDialog', () => {
       <SignOutDialog open onOpenChange={vi.fn()} />
     )
 
-    await userEvent.click(getByRole('button', { name: /^Sign out$/i }))
+    await userEvent.click(getByRole('button', { name: /^Sair$/i }))
 
-    expect(reset).toHaveBeenCalledOnce()
-    expect(navigate).toHaveBeenCalledWith({
-      to: '/sign-in',
-      search: { redirect: MOCK_HREF },
-      replace: true,
+    await vi.waitFor(() => {
+      expect(reset).toHaveBeenCalledOnce()
+      expect(navigate).toHaveBeenCalledWith({
+        to: '/sign-in',
+        search: { redirect: MOCK_HREF },
+        replace: true,
+      })
     })
   })
 
-  it('does not call reset or navigate when Cancel is clicked', async () => {
+  it('does not call reset or navigate when Cancelar is clicked', async () => {
     const { getByRole } = await render(
       <SignOutDialog open onOpenChange={vi.fn()} />
     )
 
-    await userEvent.click(getByRole('button', { name: /^Cancel$/i }))
+    await userEvent.click(getByRole('button', { name: /^Cancelar$/i }))
 
     expect(reset).not.toHaveBeenCalled()
     expect(navigate).not.toHaveBeenCalled()

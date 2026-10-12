@@ -32,7 +32,10 @@ export type Person = {
   eventDetails: Record<string, EventDetails>
 }
 
+export type PublicPerson = Pick<Person, 'id' | 'kind' | 'name' | 'eventIds' | 'eventDetails'>
+
 export type FormRequiredFields = { name: boolean; whatsapp: boolean; email: boolean; consent: boolean }
+export type SortDirection = 'asc' | 'desc'
 
 export type FormConfig = {
   id: string
@@ -162,6 +165,29 @@ export const eventById = (state: Pick<VerdantState, 'events'>, id: string) =>
 export const configFor = (state: Pick<VerdantState, 'forms'>, key: FormKey, eventId: string) =>
   state.forms.find((form) => form.key === key && form.eventId === eventId)
 
+export function sortRows<T>(
+  rows: T[],
+  getValue: (row: T) => string | number | boolean | null | undefined,
+  direction: SortDirection,
+  locale = 'pt-BR',
+): T[] {
+  return [...rows].sort((left, right) => {
+    const leftValue = getValue(left)
+    const rightValue = getValue(right)
+    const leftEmpty = leftValue == null || leftValue === ''
+    const rightEmpty = rightValue == null || rightValue === ''
+    if (leftEmpty !== rightEmpty) return leftEmpty ? 1 : -1
+    if (leftEmpty && rightEmpty) return 0
+
+    const comparison = typeof leftValue === 'number' && typeof rightValue === 'number'
+      ? leftValue - rightValue
+      : typeof leftValue === 'boolean' && typeof rightValue === 'boolean'
+        ? Number(leftValue) - Number(rightValue)
+        : String(leftValue).localeCompare(String(rightValue), locale, { numeric: true, sensitivity: 'base' })
+    return direction === 'asc' ? comparison : -comparison
+  })
+}
+
 export function localDateTime(value: string) {
   if (!value) return Number.NaN
   const normalized = value.length === 16 ? `${value}:00-03:00` : value
@@ -246,6 +272,52 @@ export function makeConfigs(event: VerdantEvent): FormConfig[] {
   }))
 }
 
+const pricedFormKeys = new Set<FormKey>(['DJS', 'INFLUENCIADORES', 'LISTA_LOVERS'])
+const consumptionFormKeys = pricedFormKeys
+
+export function copyFormSettings(source: FormConfig, target: FormConfig): FormConfig {
+  const copied: FormConfig = {
+    ...target,
+    openAt: source.openAt,
+    start: source.start,
+    end: source.end,
+    cutoff: source.cutoff,
+    extra: source.extra,
+    publicText: source.publicText,
+    requiredFields: { ...requiredFieldsFor(source) },
+  }
+
+  if (pricedFormKeys.has(source.key) && pricedFormKeys.has(target.key)) copied.price = source.price
+  if (consumptionFormKeys.has(source.key) && consumptionFormKeys.has(target.key)) copied.consumption = source.consumption
+
+  return copied
+}
+
+export function linkPeopleToEvent(
+  people: Person[],
+  selectedIds: string[],
+  eventId: string,
+  detailsByPerson: Record<string, EventDetails>,
+): Person[] {
+  const selected = new Set(selectedIds)
+  return people.map((person) => {
+    if (!selected.has(person.id) || !person.active) return person
+
+    return {
+      ...person,
+      eventIds: [...new Set([...(person.eventIds ?? []), eventId])],
+      eventDetails: {
+        ...(person.eventDetails ?? {}),
+        [eventId]: detailsByPerson[person.id] ?? { track: '', time: '', order: 1 },
+      },
+    }
+  })
+}
+
+export function publicProfessionalsForEvent(people: PublicPerson[], kind: Person['kind'], eventId: string) {
+  return people.filter((person) => person.kind === kind && person.eventIds.includes(eventId))
+}
+
 export function csvDownload(name: string, rows: (string | number)[][]) {
   const escape = (value: string | number) =>
     `"${String(value ?? '').replace(/"/g, '""')}"`
@@ -256,4 +328,3 @@ export function csvDownload(name: string, rows: (string | number)[][]) {
   link.click()
   URL.revokeObjectURL(link.href)
 }
-

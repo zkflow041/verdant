@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
@@ -20,9 +20,33 @@ const teamUsersPath = process.env.VERDANT_TEAM_USERS_FILE || path.join(root, 'st
 const chatsPath = process.env.VERDANT_CHATS_FILE || path.join(root, 'storage', 'chats.json')
 const customersPath = process.env.VERDANT_CUSTOMERS_FILE || path.join(root, 'storage', 'customers.json')
 const sessionsPath = process.env.VERDANT_SESSIONS_FILE || path.join(root, 'storage', 'sessions.json')
+const integrationsPath = process.env.VERDANT_INTEGRATIONS_FILE || path.join(root, 'storage', 'integrations.json')
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
+const USER_ROLES = new Set(['admin', 'operator', 'viewer'])
+const ROLE_CAPABILITIES = {
+  admin: new Set(['*']),
+  operator: new Set([
+    'business:read',
+    'business:write',
+    'customers:read',
+    'customers:import',
+    'tasks:read',
+    'tasks:write',
+    'preferences:read',
+    'preferences:write',
+    'team:assignees',
+    'team:chat',
+  ]),
+  viewer: new Set([
+    'business:read',
+    'customers:read',
+    'tasks:read',
+    'preferences:read',
+    'team:assignees',
+  ]),
+}
 const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const loginAttempts = new Map()
@@ -54,6 +78,7 @@ function jsonStoreKey(filePath) {
   if (resolved === path.resolve(preferencesPath)) return 'preferences'
   if (resolved === path.resolve(teamUsersPath)) return 'team_users'
   if (resolved === path.resolve(chatsPath)) return 'team_chats'
+  if (resolved === path.resolve(integrationsPath)) return 'integrations'
   if (resolved === path.resolve(customersPath)) return 'customers_legacy'
   return ''
 }
@@ -206,6 +231,7 @@ async function initializeMySql() {
     ['preferences', preferencesPath, {}],
     ['team_users', teamUsersPath, []],
     ['team_chats', chatsPath, []],
+    ['integrations', integrationsPath, {}],
   ]
   for (const [key, filePath, fallback] of stores) {
     const [existing] = await mysqlPool.execute('SELECT store_key FROM verdant_app_data WHERE store_key = ?', [key])
@@ -305,7 +331,23 @@ async function importCustomersToMySql(sourceSystem, rows) {
   return { created, updated, total: Number(total) }
 }
 
-async function queryCustomers(query, offset, limit, inputFilters = {}) {
+function customerSortValue(customer, key) {
+  if (key === 'balance') return customer.availableBalance
+  return customer[key]
+}
+
+function compareCustomerValues(left, right, key) {
+  const leftValue = customerSortValue(left, key)
+  const rightValue = customerSortValue(right, key)
+  const leftEmpty = leftValue == null || leftValue === ''
+  const rightEmpty = rightValue == null || rightValue === ''
+  if (leftEmpty !== rightEmpty) return leftEmpty ? 1 : -1
+  if (leftEmpty && rightEmpty) return 0
+  if (typeof leftValue === 'number' && typeof rightValue === 'number') return leftValue - rightValue
+  return String(leftValue).localeCompare(String(rightValue), 'pt-BR', { numeric: true, sensitivity: 'base' })
+}
+
+async function queryCustomers(query, offset, limit, inputFilters = {}, sortKey = 'name', direction = 'asc') {
   const filters = inputFilters && typeof inputFilters === 'object'
     ? Object.fromEntries(Object.entries(inputFilters).filter(([key, value]) => customerFilterFields.has(key) && typeof value === 'string' && value.trim()).map(([key, value]) => [key, value.trim().toLowerCase().slice(0, 100)]))
     : {}
@@ -315,7 +357,12 @@ async function queryCustomers(query, offset, limit, inputFilters = {}) {
       if (query && !`${customer.name} ${customer.cpf} ${customer.phone} ${customer.email} ${customer.sourceEventId} ${customer.sourceSystem}`.toLowerCase().includes(query.toLowerCase())) return false
       return Object.entries(filters).every(([key, value]) => customerFilterValue(customer, key).toLowerCase().includes(value))
     })
-    return { total: filtered.length, customers: filtered.slice(offset, offset + limit) }
+    const sortMultiplier = direction === 'asc' ? 1 : -1
+    const sorted = filtered.sort((left, right) =>
+      compareCustomerValues(left, right, sortKey) * sortMultiplier
+      || String(left.name ?? '').localeCompare(String(right.name ?? ''), 'pt-BR', { sensitivity: 'base' })
+      || String(left.id ?? '').localeCompare(String(right.id ?? '')))
+    return { total: sorted.length, customers: sorted.slice(offset, offset + limit) }
   }
   const clauses = []
   const values = []
@@ -329,8 +376,21 @@ async function queryCustomers(query, offset, limit, inputFilters = {}) {
   }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
   const [[{ total }]] = await mysqlPool.execute(`SELECT COUNT(*) AS total FROM verdant_customers ${where}`, values)
-  const [rows] = await mysqlPool.execute(`SELECT payload FROM verdant_customers ${where} ORDER BY updated_at DESC LIMIT ? OFFSET ?`, [...values, limit, offset])
+  const sortExpression = customerSortSql[sortKey]
+  const sortDirection = direction === 'asc' ? 'ASC' : 'DESC'
+  const [rows] = await mysqlPool.execute(`SELECT payload FROM verdant_customers ${where} ORDER BY CASE WHEN ${sortExpression} IS NULL THEN 1 ELSE 0 END ASC, ${sortExpression} ${sortDirection}, id ASC LIMIT ? OFFSET ?`, [...values, limit, offset])
   return { total: Number(total), customers: rows.map((row) => JSON.parse(row.payload)) }
+}
+
+const customerSortSql = {
+  name: "LOWER(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.name')))",
+  cpf: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.cpf'))",
+  phone: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.phone'))",
+  email: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.email'))",
+  presenceCount: "CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.presenceCount')) AS DECIMAL(18,2))",
+  lastVisitAt: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.lastVisitAt'))",
+  balance: "CAST(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.availableBalance')) AS DECIMAL(18,2))",
+  sourceSystem: "JSON_UNQUOTE(JSON_EXTRACT(payload, '$.sourceSystem'))",
 }
 
 const customerFilterSql = {
@@ -623,7 +683,21 @@ async function sessionUser(request) {
     await removeSession(token)
     return null
   }
-  return { email: session.email || session.username, username: session.username, role: 'admin', exp: session.expiresAt }
+  return { email: account.email || session.email || session.username, username: session.username, role: account.role, exp: session.expiresAt }
+}
+
+async function requireCapability(request, response, capability) {
+  const user = await sessionUser(request)
+  if (!user) {
+    sendJson(response, 401, { error: 'Sessão necessária.' })
+    return null
+  }
+  const capabilities = ROLE_CAPABILITIES[user.role]
+  if (!capabilities?.has('*') && !capabilities?.has(capability)) {
+    sendJson(response, 403, { error: 'Seu perfil não tem permissão para esta ação.' })
+    return null
+  }
+  return user
 }
 
 function environmentUsers() {
@@ -651,18 +725,32 @@ async function configuredUsers() {
       displayName: typeof override.displayName === 'string' ? override.displayName : user.displayName,
       email: typeof override.email === 'string' ? override.email : user.email,
       active: typeof override.active === 'boolean' ? override.active : user.active,
+      ...(USER_ROLES.has(override.role) ? { role: override.role } : {}),
       managedByEnvironment: true,
     } : { ...user, environmentIdentity: identityOf(user), loginUsername: user.username || user.email?.split('@')[0] || '', managedByEnvironment: true }
   })
   const allUsers = [...mergedEnvironment, ...stored.filter((user) => !environmentIdentities.has(identityOf(user)))]
   const seen = new Set()
-  return allUsers.filter((user) => {
+  const users = allUsers.filter((user) => {
     if (typeof user.passwordHash !== 'string' || (typeof user.username !== 'string' && typeof user.email !== 'string')) return false
     const identity = String(user.username || user.email).trim().toLowerCase()
     if (!identity || seen.has(identity)) return false
     seen.add(identity)
     return true
   })
+  const legacyBootstrapUser = users.find((user) => user.active !== false && !USER_ROLES.has(user.role) && !Object.hasOwn(user, 'role'))
+  for (const user of users) {
+    if (USER_ROLES.has(user.role)) continue
+    user.role = 'viewer'
+  }
+
+  const bootstrapUsername = String(process.env.VERDANT_ADMIN_USERNAME || '').trim().toLowerCase()
+  const bootstrapUser = bootstrapUsername
+    ? users.find((user) => user.active !== false && String(user.username || user.loginUsername || user.email?.split('@')[0] || '').trim().toLowerCase() === bootstrapUsername)
+    : users.some((user) => user.active !== false && user.role === 'admin') ? null : legacyBootstrapUser
+  if (bootstrapUser) bootstrapUser.role = 'admin'
+
+  return users
 }
 
 function publicTeamUsers(users, includeInactive = false) {
@@ -670,9 +758,79 @@ function publicTeamUsers(users, includeInactive = false) {
     username: String(user.username || user.loginUsername || user.email?.split('@')[0] || ''),
     displayName: String(user.displayName || user.name || user.username || user.email?.split('@')[0] || ''),
     email: String(user.email || ''),
+    role: USER_ROLES.has(user.role) ? user.role : 'viewer',
     active: user.active !== false,
     managedByEnvironment: user.managedByEnvironment === true,
   })).filter((user) => user.username)
+}
+
+function integrationEncryptionKey() {
+  const configured = String(process.env.VERDANT_INTEGRATION_ENCRYPTION_KEY || '').trim()
+  if (!configured) return null
+  const isHex = /^[a-f0-9]{64}$/i.test(configured)
+  const isBase64 = /^[A-Za-z0-9+/]{43}=$/.test(configured)
+  if (!isHex && !isBase64) {
+    const error = new Error('VERDANT_INTEGRATION_ENCRYPTION_KEY deve conter uma chave de 32 bytes em base64 ou hexadecimal.')
+    error.status = 503
+    throw error
+  }
+  const key = isHex ? Buffer.from(configured, 'hex') : Buffer.from(configured, 'base64')
+  if (key.length !== 32) {
+    const error = new Error('VERDANT_INTEGRATION_ENCRYPTION_KEY deve conter uma chave de 32 bytes em base64 ou hexadecimal.')
+    error.status = 503
+    throw error
+  }
+  return key
+}
+
+function encryptIntegrationSecret(secret) {
+  const key = integrationEncryptionKey()
+  if (!key) {
+    const error = new Error('Configure VERDANT_INTEGRATION_ENCRYPTION_KEY no ambiente do servidor antes de salvar credenciais.')
+    error.status = 503
+    throw error
+  }
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const ciphertext = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()])
+  return { algorithm: 'aes-256-gcm', iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), ciphertext: ciphertext.toString('base64') }
+}
+
+function integrationSettingsForAdmin(value) {
+  const secrets = value?.secrets || {}
+  return {
+    metaPixelId: String(value?.metaPixelId || ''),
+    whatsappTarget: String(value?.whatsappTarget || ''),
+    gmailTarget: String(value?.gmailTarget || ''),
+    gmailClientId: String(value?.gmailClientId || ''),
+    telegramTarget: String(value?.telegramTarget || ''),
+    credentials: {
+      gmailClientSecretConfigured: Boolean(secrets.gmailClientSecret?.ciphertext),
+      telegramBotTokenConfigured: Boolean(secrets.telegramBotToken?.ciphertext),
+    },
+  }
+}
+
+function validWhatsappTarget(value) {
+  if (!value) return true
+  if (/^\+?[\d\s().-]{10,24}$/.test(value)) return value.replace(/\D/g, '').length >= 10 && value.replace(/\D/g, '').length <= 15
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && ['wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com'].includes(url.hostname)
+  } catch {
+    return false
+  }
+}
+
+function validTelegramTarget(value) {
+  if (!value) return true
+  if (/^@?[A-Za-z0-9_]{5,32}$/.test(value)) return true
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && ['t.me', 'www.t.me'].includes(url.hostname)
+  } catch {
+    return false
+  }
 }
 
 function publicConversation(conversation, users, currentUsername) {
@@ -1020,11 +1178,11 @@ const server = createServer(async (request, response) => {
       const accountUsername = String(user.username || user.loginUsername || user.email.split('@')[0]).trim()
       await storeSession(token, { username: accountUsername, email: user.email || '', expiresAt })
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(sessionTtl / 1000)}${secureCookie(request)}`)
-      return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: ['admin'], exp: expiresAt } })
+      return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: [user.role], exp: expiresAt } })
     }
     if (request.method === 'GET' && url.pathname === '/api/auth/session') {
       const user = await sessionUser(request)
-      return user ? sendJson(response, 200, { user: { ...user, accountNo: 'verdant-team', role: ['admin'] } }) : sendJson(response, 401, { authenticated: false })
+      return user ? sendJson(response, 200, { user: { ...user, accountNo: 'verdant-team', role: [user.role] } }) : sendJson(response, 401, { authenticated: false })
     }
     if (request.method === 'POST' && url.pathname === '/api/auth/logout') {
       const token = cookieValue(request, SESSION_COOKIE)
@@ -1033,20 +1191,27 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true })
     }
     if (url.pathname === '/api/team' && request.method === 'GET') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'team:manage'))) return
       return sendJson(response, 200, { users: publicTeamUsers(await configuredUsers(), true) })
     }
+    if (url.pathname === '/api/team/assignees' && request.method === 'GET') {
+      if (!(await requireCapability(request, response, 'team:assignees'))) return
+      const users = publicTeamUsers(await configuredUsers()).map(({ username, displayName }) => ({ username, displayName }))
+      return sendJson(response, 200, { users })
+    }
     if (url.pathname === '/api/team' && request.method === 'POST') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'team:manage'))) return
       const value = await bodyJson(request)
       const displayName = String(value.displayName || '').trim()
       const username = String(value.username || '').trim().toLowerCase()
       const email = String(value.email || '').trim().toLowerCase()
       const password = String(value.password || '')
+      const role = value.role === undefined ? 'operator' : String(value.role)
       if (displayName.length < 2 || displayName.length > 100) return sendJson(response, 400, { error: 'Informe um nome de exibição entre 2 e 100 caracteres.' })
       if (!/^[a-z0-9._-]{3,32}$/.test(username)) return sendJson(response, 400, { error: 'O usuário deve ter de 3 a 32 caracteres: letras sem acento, números, ponto, hífen ou sublinhado.' })
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(response, 400, { error: 'Informe um e-mail válido. Qualquer domínio é aceito.' })
       if (password.length < 12 || password.length > 128) return sendJson(response, 400, { error: 'A senha deve ter entre 12 e 128 caracteres.' })
+      if (!USER_ROLES.has(role)) return sendJson(response, 400, { error: 'Selecione um perfil de acesso válido.' })
       const hash = await passwordHash(password)
       const result = await queueTeamUserMutation(async () => {
         const users = await configuredUsers()
@@ -1061,25 +1226,27 @@ const server = createServer(async (request, response) => {
           throw error
         }
         const storedUsers = await readJsonFile(teamUsersPath, [])
-        const next = [...(Array.isArray(storedUsers) ? storedUsers : []), { username, displayName, email, passwordHash: hash, active: true, createdAt: new Date().toISOString() }]
+        const next = [...(Array.isArray(storedUsers) ? storedUsers : []), { username, displayName, email, passwordHash: hash, role, active: true, createdAt: new Date().toISOString() }]
         await writeJsonFile(teamUsersPath, next)
-        return { username, displayName, email, active: true, managedByEnvironment: false }
+        return { username, displayName, email, role, active: true, managedByEnvironment: false }
       })
       return sendJson(response, 201, { user: result })
     }
     if (url.pathname.startsWith('/api/team/') && request.method === 'PUT') {
-      const session = await sessionUser(request)
-      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const session = await requireCapability(request, response, 'team:manage')
+      if (!session) return
       const targetUsername = decodeURIComponent(url.pathname.slice('/api/team/'.length)).trim().toLowerCase()
       const value = await bodyJson(request)
       const displayName = String(value.displayName || '').trim()
       const email = String(value.email || '').trim().toLowerCase()
       const active = value.active
       const password = String(value.password || '')
+      const requestedRole = value.role
       if (displayName.length < 2 || displayName.length > 100) return sendJson(response, 400, { error: 'Informe um nome de exibição entre 2 e 100 caracteres.' })
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(response, 400, { error: 'Informe um e-mail válido.' })
       if (typeof active !== 'boolean') return sendJson(response, 400, { error: 'Informe se o acesso ficará ativo.' })
       if (password && (password.length < 12 || password.length > 128)) return sendJson(response, 400, { error: 'A nova senha deve ter entre 12 e 128 caracteres.' })
+      if (requestedRole !== undefined && !USER_ROLES.has(String(requestedRole))) return sendJson(response, 400, { error: 'Selecione um perfil de acesso válido.' })
       if (!active && session.username.toLowerCase() === targetUsername) return sendJson(response, 400, { error: 'Você não pode desativar o próprio acesso durante esta sessão.' })
       const result = await queueTeamUserMutation(async () => {
         const users = await configuredUsers()
@@ -1087,6 +1254,17 @@ const server = createServer(async (request, response) => {
         if (!current) {
           const error = new Error('Este usuário não foi encontrado.')
           error.status = 404
+          throw error
+        }
+        const role = requestedRole === undefined ? current.role : String(requestedRole)
+        if (String(process.env.VERDANT_ADMIN_USERNAME || '').trim().toLowerCase() === targetUsername && role !== 'admin') {
+          const error = new Error('O perfil da conta administradora definida no servidor deve ser alterado na configuração do ambiente.')
+          error.status = 409
+          throw error
+        }
+        if (current.role === 'admin' && (role !== 'admin' || !active) && users.filter((user) => user.role === 'admin' && user.active !== false).length <= 1) {
+          const error = new Error('Não é possível remover ou desativar a última conta administradora ativa.')
+          error.status = 409
           throw error
         }
         if (current.managedByEnvironment && password) {
@@ -1103,31 +1281,32 @@ const server = createServer(async (request, response) => {
         const next = Array.isArray(storedUsers) ? [...storedUsers] : []
         const currentIdentity = String(current.environmentIdentity || current.username || current.email || targetUsername).trim().toLowerCase()
         const storedIndex = next.findIndex((user) => String(user.environmentIdentity || user.username || user.email || '').trim().toLowerCase() === currentIdentity)
-        const record = { ...(storedIndex >= 0 ? next[storedIndex] : {}), username: current.username || current.email || targetUsername, environmentIdentity: current.environmentIdentity, displayName, email, active }
+        const record = { ...(storedIndex >= 0 ? next[storedIndex] : {}), username: current.username || current.email || targetUsername, environmentIdentity: current.environmentIdentity, displayName, email, active, role }
         if (current.managedByEnvironment) delete record.passwordHash
         else record.passwordHash = password ? await passwordHash(password) : current.passwordHash
         record.updatedAt = new Date().toISOString()
         if (storedIndex >= 0) next[storedIndex] = record
         else next.push(record)
         await writeJsonFile(teamUsersPath, next)
-        return { username: targetUsername, displayName, email, active, managedByEnvironment: current.managedByEnvironment === true }
+        return { username: targetUsername, displayName, email, role, active, managedByEnvironment: current.managedByEnvironment === true }
       })
       return sendJson(response, 200, { user: result })
     }
     if (url.pathname === '/api/chats' && request.method === 'GET') {
-      const session = await sessionUser(request)
-      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const session = await requireCapability(request, response, 'team:chat')
+      if (!session) return
       const users = await configuredUsers()
       const conversations = await readJsonFile(chatsPath, [])
       const visible = (Array.isArray(conversations) ? conversations : [])
         .filter((conversation) => Array.isArray(conversation.participants) && conversation.participants.includes(session.username))
         .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
         .map((conversation) => publicConversation(conversation, users, session.username))
-      return sendJson(response, 200, { currentUsername: session.username, users: publicTeamUsers(users).filter((user) => user.username.toLowerCase() !== session.username.toLowerCase()), conversations: visible })
+      const chatUsers = publicTeamUsers(users).filter((user) => user.username.toLowerCase() !== session.username.toLowerCase()).map(({ username, displayName }) => ({ username, displayName }))
+      return sendJson(response, 200, { currentUsername: session.username, users: chatUsers, conversations: visible })
     }
     if (url.pathname === '/api/chats' && request.method === 'POST') {
-      const session = await sessionUser(request)
-      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const session = await requireCapability(request, response, 'team:chat')
+      if (!session) return
       const value = await bodyJson(request)
       if (!Array.isArray(value.usernames) || value.usernames.length < 1 || value.usernames.length > 19) return sendJson(response, 400, { error: 'Selecione de 1 a 19 pessoas para iniciar uma conversa.' })
       const users = await configuredUsers()
@@ -1150,8 +1329,8 @@ const server = createServer(async (request, response) => {
     }
     const chatMessageMatch = url.pathname.match(/^\/api\/chats\/([^/]+)\/messages$/)
     if (chatMessageMatch && request.method === 'POST') {
-      const session = await sessionUser(request)
-      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const session = await requireCapability(request, response, 'team:chat')
+      if (!session) return
       const value = await bodyJson(request)
       const messageText = String(value.message || '').trim()
       if (!messageText || messageText.length > 2000) return sendJson(response, 400, { error: 'Escreva uma mensagem de até 2.000 caracteres.' })
@@ -1174,11 +1353,11 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, { conversation: publicConversation(conversation, users, session.username) })
     }
     if (url.pathname === '/api/tasks' && request.method === 'GET') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'tasks:read'))) return
       return sendJson(response, 200, { tasks: await readJsonFile(tasksPath, []) })
     }
     if (url.pathname === '/api/tasks' && request.method === 'POST') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'tasks:write'))) return
       const value = await bodyJson(request)
       const tasks = await readJsonFile(tasksPath, [])
       const task = validTask(value, {}, await configuredUsers())
@@ -1187,7 +1366,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, task)
     }
     if (url.pathname === '/api/tasks/import' && request.method === 'POST') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'tasks:write'))) return
       const value = await bodyJson(request)
       if (!Array.isArray(value.tasks) || value.tasks.length < 1 || value.tasks.length > 500) return sendJson(response, 400, { error: 'O arquivo precisa conter de 1 a 500 tarefas.' })
       const current = await readJsonFile(tasksPath, [])
@@ -1197,7 +1376,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 201, { tasks: imported })
     }
     if (url.pathname.startsWith('/api/tasks/') && request.method === 'PUT') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'tasks:write'))) return
       const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
       const value = await bodyJson(request)
       const tasks = await readJsonFile(tasksPath, [])
@@ -1208,7 +1387,7 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, tasks[index])
     }
     if (url.pathname.startsWith('/api/tasks/') && request.method === 'DELETE') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'tasks:write'))) return
       const id = decodeURIComponent(url.pathname.slice('/api/tasks/'.length))
       const tasks = await readJsonFile(tasksPath, [])
       if (!tasks.some((item) => item.id === id)) return sendJson(response, 404, { error: 'Tarefa não encontrada.' })
@@ -1216,14 +1395,14 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, { ok: true })
     }
     if (url.pathname === '/api/preferences' && request.method === 'GET') {
-      const user = await sessionUser(request)
-      if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const user = await requireCapability(request, response, 'preferences:read')
+      if (!user) return
       const preferences = await readJsonFile(preferencesPath, {})
       return sendJson(response, 200, preferences[user.username] || { navigation: [], dashboardWidgets: [] })
     }
     if (url.pathname === '/api/preferences' && request.method === 'PUT') {
-      const user = await sessionUser(request)
-      if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const user = await requireCapability(request, response, 'preferences:write')
+      if (!user) return
       const value = await bodyJson(request)
       const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
       const allowedDashboardWidgets = new Set(['registration-count', 'active-events', 'enabled-forms', 'professionals', 'period-chart', 'recent-registrations', 'list-operation'])
@@ -1248,16 +1427,62 @@ const server = createServer(async (request, response) => {
       await writeJsonFile(preferencesPath, preferences)
       return sendJson(response, 200, preferences[user.username])
     }
+    if (url.pathname === '/api/admin/integrations' && request.method === 'GET') {
+      if (!(await requireCapability(request, response, 'team:manage'))) return
+      response.setHeader('Cache-Control', 'no-store')
+      return sendJson(response, 200, { settings: integrationSettingsForAdmin(await readJsonFile(integrationsPath, {})) })
+    }
+    if (url.pathname === '/api/admin/integrations' && request.method === 'PUT') {
+      if (!(await requireCapability(request, response, 'team:manage'))) return
+      const value = await bodyJson(request)
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return sendJson(response, 400, { error: 'Configuração de integração inválida.' })
+      const allowedFields = new Set(['metaPixelId', 'whatsappTarget', 'gmailTarget', 'gmailClientId', 'gmailClientSecret', 'telegramTarget', 'telegramBotToken', 'clearGmailClientSecret', 'clearTelegramBotToken'])
+      if (Object.keys(value).some((field) => !allowedFields.has(field))) return sendJson(response, 400, { error: 'A configuração contém campos não reconhecidos.' })
+      const current = await readJsonFile(integrationsPath, {})
+      const settings = { ...current }
+      const fields = ['metaPixelId', 'whatsappTarget', 'gmailTarget', 'gmailClientId', 'telegramTarget']
+      for (const field of fields) {
+        if (value[field] === undefined) continue
+        if (typeof value[field] !== 'string') return sendJson(response, 400, { error: `O campo ${field} deve ser texto.` })
+        settings[field] = value[field].trim()
+      }
+      if (settings.metaPixelId && !/^\d{5,30}$/.test(settings.metaPixelId)) return sendJson(response, 400, { error: 'O ID do Meta Pixel deve conter somente números.' })
+      if (!validWhatsappTarget(settings.whatsappTarget)) return sendJson(response, 400, { error: 'Informe um telefone com DDD ou link HTTPS oficial do WhatsApp.' })
+      if (settings.gmailTarget && (settings.gmailTarget.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.gmailTarget))) return sendJson(response, 400, { error: 'Informe um endereço de e-mail válido para o atalho do Gmail.' })
+      if (settings.gmailClientId.length > 512) return sendJson(response, 400, { error: 'O Client ID do Gmail excede o limite permitido.' })
+      if (!validTelegramTarget(settings.telegramTarget)) return sendJson(response, 400, { error: 'Informe um usuário ou link HTTPS do Telegram.' })
+      const gmailSecret = value.gmailClientSecret
+      const telegramToken = value.telegramBotToken
+      if (gmailSecret !== undefined && (typeof gmailSecret !== 'string' || gmailSecret.length > 2048)) return sendJson(response, 400, { error: 'O segredo do Gmail deve ter até 2.048 caracteres.' })
+      if (telegramToken !== undefined && (typeof telegramToken !== 'string' || telegramToken.length > 1024)) return sendJson(response, 400, { error: 'O token do Telegram deve ter até 1.024 caracteres.' })
+      if (value.clearGmailClientSecret !== undefined && typeof value.clearGmailClientSecret !== 'boolean') return sendJson(response, 400, { error: 'A opção de remoção do segredo do Gmail é inválida.' })
+      if (value.clearTelegramBotToken !== undefined && typeof value.clearTelegramBotToken !== 'boolean') return sendJson(response, 400, { error: 'A opção de remoção do token do Telegram é inválida.' })
+      settings.secrets = { ...(current.secrets || {}) }
+      if (value.clearGmailClientSecret === true) delete settings.secrets.gmailClientSecret
+      else if (typeof gmailSecret === 'string' && gmailSecret) settings.secrets.gmailClientSecret = encryptIntegrationSecret(gmailSecret)
+      if (value.clearTelegramBotToken === true) delete settings.secrets.telegramBotToken
+      else if (typeof telegramToken === 'string' && telegramToken) settings.secrets.telegramBotToken = encryptIntegrationSecret(telegramToken)
+      await writeJsonFile(integrationsPath, settings)
+      response.setHeader('Cache-Control', 'no-store')
+      return sendJson(response, 200, { settings: integrationSettingsForAdmin(settings) })
+    }
+    if (['/api/integrations/shortcuts', '/api/public/meta-pixel'].includes(url.pathname) && request.method === 'GET') {
+      return sendJson(response, 404, { error: 'Integração indisponível nesta versão.' })
+    }
     if (request.method === 'GET' && url.pathname.startsWith('/api/public/forms/')) {
       const slug = decodeURIComponent(url.pathname.slice('/api/public/forms/'.length)).toLowerCase()
       const publicData = publicFormData(await readState(), slug)
       return publicData ? sendJson(response, 200, publicData) : sendJson(response, 404, { error: 'Formulário não encontrado.' })
     }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'customers:read'))) return
       const query = String(url.searchParams.get('q') || '').trim().toLowerCase()
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 50))
+      const sort = String(url.searchParams.get('sort') || 'name')
+      const direction = String(url.searchParams.get('direction') || 'asc').toLowerCase()
+      if (!Object.hasOwn(customerSortSql, sort)) return sendJson(response, 400, { error: 'A coluna de ordenação é inválida.' })
+      if (direction !== 'asc' && direction !== 'desc') return sendJson(response, 400, { error: 'A direção de ordenação é inválida.' })
       let filters = {}
       const rawFilters = url.searchParams.get('filters')
       if (rawFilters) {
@@ -1267,10 +1492,10 @@ const server = createServer(async (request, response) => {
           return sendJson(response, 400, { error: 'Os filtros por coluna são inválidos.' })
         }
       }
-      return sendJson(response, 200, await queryCustomers(query, offset, limit, filters))
+      return sendJson(response, 200, await queryCustomers(query, offset, limit, filters, sort, direction))
     }
     if (request.method === 'POST' && url.pathname === '/api/customers/import') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'customers:import'))) return
       const value = await bodyJson(request)
       if (!Array.isArray(value.customers) || value.customers.length < 1 || value.customers.length > 500) {
         return sendJson(response, 400, { error: 'Cada envio deve conter de 1 a 500 clientes.' })
@@ -1279,11 +1504,11 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, result)
     }
     if (request.method === 'GET' && url.pathname === '/api/state') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'business:read'))) return
       return sendJson(response, 200, await readState())
     }
     if (request.method === 'PUT' && url.pathname === '/api/state') {
-      if (!(await sessionUser(request))) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      if (!(await requireCapability(request, response, 'business:write'))) return
       const next = await bodyJson(request)
       if (!Array.isArray(next.events) || !Array.isArray(next.forms) || !Array.isArray(next.people) || !Array.isArray(next.registrations)) {
         return sendJson(response, 400, { error: 'Estrutura de dados inválida.' })
@@ -1350,5 +1575,3 @@ initializeMySql().then(() => {
   mysqlStartupState = 'unavailable'
   console.error('Falha ao inicializar MySQL; o servidor HTTP continuará disponível:', error)
 })
-
-

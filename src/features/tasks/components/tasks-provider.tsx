@@ -33,7 +33,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
     try {
       const [taskResponse, teamResponse] = await Promise.all([
         fetch('/api/tasks', { credentials: 'same-origin', cache: 'no-store' }),
-        fetch('/api/team', { credentials: 'same-origin', cache: 'no-store' }),
+        fetch('/api/team/assignees', { credentials: 'same-origin', cache: 'no-store' }),
       ])
       if (!taskResponse.ok || !teamResponse.ok) throw new Error('Não foi possível carregar tarefas e equipe.')
       const taskResult = await taskResponse.json() as { tasks: Task[] }

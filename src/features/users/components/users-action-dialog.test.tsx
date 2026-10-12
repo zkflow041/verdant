@@ -6,17 +6,17 @@ import { type User } from '../data/schema'
 import { UsersActionDialog } from './users-action-dialog'
 
 const VALIDATION_MESSAGES = {
-  firstName: 'First Name is required.',
-  lastName: 'Last Name is required.',
-  username: 'Username is required.',
-  phoneNumber: 'Phone number is required.',
-  email: 'Email is required.',
-  role: 'Role is required.',
-  password: 'Password is required.',
-  passwordMismatch: "Passwords don't match.",
-  passwordLength: 'Password must be at least 8 characters long.',
-  passwordNumber: 'Password must contain at least one number.',
-  passwordLowercase: 'Password must contain at least one lowercase letter.',
+  firstName: 'Informe o nome.',
+  lastName: 'Informe o sobrenome.',
+  username: 'Informe o nome de usuário.',
+  phoneNumber: 'Informe o telefone.',
+  email: 'Informe o e-mail.',
+  role: 'Selecione uma permissão.',
+  password: 'Informe uma senha.',
+  passwordMismatch: 'As senhas não coincidem.',
+  passwordLength: 'A senha deve ter pelo menos 8 caracteres.',
+  passwordNumber: 'A senha deve conter pelo menos um número.',
+  passwordLowercase: 'A senha deve conter pelo menos uma letra minúscula.',
 } as const
 
 const MOCK_USER: User = {
@@ -45,10 +45,10 @@ describe('UsersActionDialog', () => {
 
       const title = getByRole('heading', {
         level: 2,
-        name: /Add New User/i,
+        name: /Adicionar pessoa à equipe/i,
       })
       const description = getByText(
-        /Create new user here. Click save when you're done./i
+        /Cadastre uma nova pessoa\. Salve para concluir\./i
       )
 
       await expect.element(title).toBeInTheDocument()
@@ -60,7 +60,7 @@ describe('UsersActionDialog', () => {
         <UsersActionDialog open onOpenChange={vi.fn()} />
       )
 
-      const submitButton = getByRole('button', { name: /Save Changes/i })
+      const submitButton = getByRole('button', { name: /Salvar alterações/i })
       await userEvent.click(submitButton)
 
       await expect
@@ -91,9 +91,9 @@ describe('UsersActionDialog', () => {
         <UsersActionDialog open onOpenChange={vi.fn()} />
       )
 
-      const password = getByRole('textbox', { name: /^Password$/i })
+      const password = getByRole('textbox', { name: /^Senha$/i })
       const confirmPassword = getByRole('textbox', {
-        name: /Confirm Password/i,
+        name: /Confirmar senha/i,
       })
       await expect.element(confirmPassword).toBeDisabled()
 
@@ -106,13 +106,13 @@ describe('UsersActionDialog', () => {
         <UsersActionDialog open onOpenChange={vi.fn()} />
       )
 
-      const password = getByRole('textbox', { name: /^Password$/i })
+      const password = getByRole('textbox', { name: /^Senha$/i })
       const confirmPassword = getByRole('textbox', {
-        name: /Confirm Password/i,
+        name: /Confirmar senha/i,
       })
       await userEvent.type(password, 'a')
       await userEvent.type(confirmPassword, 'b')
-      const submitButton = getByRole('button', { name: /Save Changes/i })
+      const submitButton = getByRole('button', { name: /Salvar alterações/i })
 
       await userEvent.click(submitButton)
 
@@ -163,7 +163,7 @@ describe('UsersActionDialog', () => {
 
       await fillPasswords(userEvent, screen, 'S3cur3P@ssw0rd', 'S3cur3P@ssw0rd')
 
-      const submitButton = screen.getByRole('button', { name: /Save Changes/i })
+      const submitButton = screen.getByRole('button', { name: /Salvar alterações/i })
       await userEvent.click(submitButton)
 
       expect(onOpenChange).toHaveBeenCalledOnce()
@@ -192,10 +192,10 @@ describe('UsersActionDialog', () => {
 
       const title = getByRole('heading', {
         level: 2,
-        name: /Edit User/i,
+        name: /Editar pessoa/i,
       })
       const description = getByText(
-        /Update the user here\. Click save when you're done\./i
+        /Atualize os dados desta pessoa\. Salve para concluir\./i
       )
 
       await expect.element(title).toBeInTheDocument()
@@ -212,7 +212,7 @@ describe('UsersActionDialog', () => {
         />
       )
 
-      const submitButton = screen.getByRole('button', { name: /Save Changes/i })
+      const submitButton = screen.getByRole('button', { name: /Salvar alterações/i })
       await userEvent.click(submitButton)
 
       expect(onOpenChange).toHaveBeenCalledOnce()
@@ -237,15 +237,15 @@ describe('UsersActionDialog', () => {
         <UsersActionDialog open onOpenChange={vi.fn()} currentRow={MOCK_USER} />
       )
 
-      const password = getByRole('textbox', { name: /^Password$/i })
+      const password = getByRole('textbox', { name: /^Senha$/i })
       const confirmPassword = getByRole('textbox', {
-        name: /Confirm Password/i,
+        name: /Confirmar senha/i,
       })
 
       await userEvent.fill(password, 'S3cur3P@ssw0rd')
       await expect.element(confirmPassword).toBeEnabled()
 
-      const submitButton = getByRole('button', { name: /Save Changes/i })
+      const submitButton = getByRole('button', { name: /Salvar alterações/i })
       await userEvent.click(submitButton)
 
       await expect
@@ -267,7 +267,7 @@ describe('UsersActionDialog', () => {
       const EDIT_SUCCESS_PASSWORD = 'S3cur3P@ssw0rd'
 
       await userEvent.fill(
-        screen.getByLabelText(/first name/i),
+        screen.getByPlaceholder('Ex.: Ana'),
         EDIT_SUCCESS_FIRST_NAME
       )
       await fillPasswords(
@@ -277,7 +277,7 @@ describe('UsersActionDialog', () => {
         EDIT_SUCCESS_PASSWORD
       )
 
-      const submitButton = screen.getByRole('button', { name: /Save Changes/i })
+      const submitButton = screen.getByRole('button', { name: /Salvar alterações/i })
       await userEvent.click(submitButton)
 
       expect(onOpenChange).toHaveBeenCalledOnce()
@@ -312,23 +312,23 @@ async function fillRequiredProfileFields(
   }
 ) {
   const entries = [
-    [/first name/i, overrides?.firstName ?? 'John'],
-    [/last name/i, overrides?.lastName ?? 'Doe'],
-    [/username/i, overrides?.username ?? 'john_doe'],
-    [/^email$/i, overrides?.email ?? 'a@b.co'],
-    [/phone number/i, overrides?.phoneNumber ?? '+19999999999'],
+    ['Ex.: Ana', overrides?.firstName ?? 'John'],
+    ['Ex.: Souza', overrides?.lastName ?? 'Doe'],
+    ['ana.souza', overrides?.username ?? 'john_doe'],
+    ['nome.sobrenome@exemplo.com', overrides?.email ?? 'a@b.co'],
+    ['(41) 99999-9999', overrides?.phoneNumber ?? '+19999999999'],
   ] as const
 
   for (const [label, value] of entries) {
-    const el = screen.getByLabelText(label)
+    const el = screen.getByPlaceholder(label)
     await expect.element(el).toBeInTheDocument()
     await user.fill(el, value)
   }
 
-  const roleSelect = screen.getByRole('combobox', { name: /Role/i })
+  const roleSelect = screen.getByRole('combobox', { name: /Permissão/i })
   await user.click(roleSelect)
   await user.click(
-    screen.getByRole('option', { name: overrides?.roleOption ?? 'Superadmin' })
+    screen.getByRole('option', { name: overrides?.roleOption ?? 'Superadministrador' })
   )
 }
 
@@ -338,8 +338,8 @@ async function fillPasswords(
   a: string,
   b: string
 ) {
-  const password = screen.getByLabelText(/^Password$/i)
-  const confirmPassword = screen.getByLabelText(/^Confirm Password$/i)
+  const password = screen.getByPlaceholder('Digite uma senha segura')
+  const confirmPassword = screen.getByPlaceholder('Digite a senha novamente')
   await user.fill(password, a)
   await user.fill(confirmPassword, b)
 }

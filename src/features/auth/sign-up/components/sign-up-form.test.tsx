@@ -4,10 +4,10 @@ import { type Locator, userEvent } from 'vitest/browser'
 import { SignUpForm } from './sign-up-form'
 
 const FORM_MESSAGES = {
-  emailEmpty: 'Please enter your email.',
-  passwordEmpty: 'Please enter your password.',
-  confirmPasswordEmpty: 'Please confirm your password.',
-  passwordMismatch: "Passwords don't match.",
+  emailEmpty: 'Digite seu e-mail.',
+  passwordEmpty: 'Digite sua senha.',
+  confirmPasswordEmpty: 'Confirme sua senha.',
+  passwordMismatch: 'As senhas não coincidem.',
 } as const
 
 const toastPromise = vi.hoisted(() =>
@@ -29,10 +29,10 @@ describe('SignUpForm', () => {
     vi.clearAllMocks()
 
     screen = await render(<SignUpForm />)
-    emailInput = screen.getByRole('textbox', { name: /^Email$/i })
-    passwordInput = screen.getByLabelText(/^Password$/i)
-    confirmPasswordInput = screen.getByLabelText(/^Confirm Password$/i)
-    submitButton = screen.getByRole('button', { name: /^Create Account$/i })
+    emailInput = screen.getByRole('textbox', { name: /^E-mail$/i })
+    passwordInput = screen.getByLabelText(/^Senha$/i)
+    confirmPasswordInput = screen.getByLabelText(/^Confirmar senha$/i)
+    submitButton = screen.getByRole('button', { name: /^Criar conta$/i })
   })
 
   afterEach(() => {

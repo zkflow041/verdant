@@ -36,7 +36,9 @@ export function TasksMultiDeleteDialog<TData>({
     }
 
     try {
-      await onDelete(selectedRows.map((row) => String((row.original as { id: string }).id)))
+      const ids = selectedRows.map((row) => String((row.original as { id: string }).id))
+      await onDelete(ids)
+      table.resetRowSelection()
       setValue('')
       onOpenChange(false)
     } catch (error) {
@@ -48,7 +50,6 @@ export function TasksMultiDeleteDialog<TData>({
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      form='tasks-multi-delete-form'
       disabled={value.trim() !== confirmWord}
       title={
         <span className='text-destructive'>
@@ -62,14 +63,7 @@ export function TasksMultiDeleteDialog<TData>({
         </span>
       }
       desc={
-        <form
-          id='tasks-multi-delete-form'
-          onSubmit={(e) => {
-            e.preventDefault()
-            handleDelete()
-          }}
-          className='space-y-4'
-        >
+        <div className='space-y-4'>
           <p className='mb-2'>
             {language === 'en'
               ? `Are you sure you want to delete the selected ${selectedRows.length === 1 ? 'task' : 'tasks'}?`
@@ -80,6 +74,12 @@ export function TasksMultiDeleteDialog<TData>({
             <Input
               value={value}
               onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void handleDelete()
+                }
+              }}
               placeholder={language === 'en' ? `Type "${confirmWord}" to confirm.` : `Digite "${confirmWord}" para confirmar.`}
               autoFocus
             />
@@ -89,11 +89,11 @@ export function TasksMultiDeleteDialog<TData>({
             <AlertTitle>{<LocalizedText text="Atenção!" />}</AlertTitle>
             <AlertDescription>{<LocalizedText text="Esta ação é permanente e não pode ser desfeita." leadingSpace trailingSpace />}</AlertDescription>
           </Alert>
-        </form>
+        </div>
       }
+      handleConfirm={() => { void handleDelete() }}
       confirmText={translate('Excluir')}
       destructive
     />
   )
 }
-

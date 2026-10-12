@@ -22,16 +22,16 @@ describe('TasksMultiDeleteDialog', () => {
 
     const title = getByRole('heading', {
       level: 2,
-      name: /Delete 2 tasks/i,
+      name: /Excluir 2 tarefas/i,
     })
     const desc = getByText(
-      'Are you sure you want to delete the selected tasks?'
+      'Tem certeza de que deseja excluir as tarefas selecionadas?'
     )
     const confirmDeleteInput = getByRole('textbox', {
-      name: /Confirm by typing "DELETE"/i,
+      name: /Digite "EXCLUIR" para confirmar/i,
     })
-    const cancelButton = getByRole('button', { name: /Cancel/i })
-    const deleteButton = getByRole('button', { name: /Delete/i })
+    const cancelButton = getByRole('button', { name: /Cancelar/i })
+    const deleteButton = getByRole('button', { name: /Excluir/i })
 
     await expect.element(title).toBeInTheDocument()
     await expect.element(desc).toBeInTheDocument()
@@ -48,16 +48,16 @@ describe('TasksMultiDeleteDialog', () => {
     )
 
     const confirmDeleteInput = getByRole('textbox', {
-      name: /Confirm by typing "DELETE"/i,
+      name: /Digite "EXCLUIR" para confirmar/i,
     })
-    const deleteButton = getByRole('button', { name: /Delete/i })
+    const deleteButton = getByRole('button', { name: /Excluir/i })
 
     await expect.element(deleteButton).toBeDisabled()
 
     await userEvent.fill(confirmDeleteInput, 'wrong-input')
     await expect.element(deleteButton).toBeDisabled()
 
-    await userEvent.fill(confirmDeleteInput, 'DELETE')
+    await userEvent.fill(confirmDeleteInput, 'EXCLUIR')
     await expect.element(deleteButton).toBeEnabled()
   })
 
@@ -68,7 +68,7 @@ describe('TasksMultiDeleteDialog', () => {
       <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
     )
 
-    const cancelButton = getByRole('button', { name: /Cancel/i })
+    const cancelButton = getByRole('button', { name: /Cancelar/i })
     await userEvent.click(cancelButton)
 
     expect(onOpenChange).toHaveBeenCalledOnce()
@@ -100,12 +100,12 @@ describe('TasksMultiDeleteDialog', () => {
     const { getByRole } = await render(<Harness />)
 
     const confirmDeleteInput = getByRole('textbox', {
-      name: /Confirm by typing "DELETE"/i,
+      name: /Digite "EXCLUIR" para confirmar/i,
     })
-    await userEvent.fill(confirmDeleteInput, 'DELETE')
-    await expect.element(confirmDeleteInput).toHaveValue('DELETE')
+    await userEvent.fill(confirmDeleteInput, 'EXCLUIR')
+    await expect.element(confirmDeleteInput).toHaveValue('EXCLUIR')
 
-    const cancelButton = getByRole('button', { name: /Cancel/i })
+    const cancelButton = getByRole('button', { name: /Cancelar/i })
     await userEvent.click(cancelButton)
 
     const reopenButton = getByRole('button', { name: /Reopen/i })
@@ -116,49 +116,55 @@ describe('TasksMultiDeleteDialog', () => {
   it('shows the submitted data when deleted successfully', async () => {
     const { table, resetRowSelection } = createTableMock()
     const onOpenChange = vi.fn()
+    const onDelete = vi.fn().mockResolvedValue(undefined)
     const { getByRole } = await render(
-      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
+      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={onDelete} />
     )
 
     const confirmDeleteInput = getByRole('textbox', {
-      name: /Confirm by typing "DELETE"/i,
+      name: /Digite "EXCLUIR" para confirmar/i,
     })
-    const deleteButton = getByRole('button', { name: /Delete/i })
+    const deleteButton = getByRole('button', { name: /Excluir/i })
 
     await expect.element(deleteButton).toBeDisabled()
 
-    await userEvent.fill(confirmDeleteInput, 'DELETE')
+    await userEvent.fill(confirmDeleteInput, 'EXCLUIR')
     await expect.element(deleteButton).toBeEnabled()
 
     await userEvent.click(deleteButton)
 
-    expect(onOpenChange).toHaveBeenCalledOnce()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-
-    await vi.waitFor(() => expect(resetRowSelection).toHaveBeenCalledOnce())
+    await vi.waitFor(() => {
+      expect(onDelete).toHaveBeenCalledOnce()
+      expect(onOpenChange).toHaveBeenCalledOnce()
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(resetRowSelection).toHaveBeenCalledOnce()
+    })
   })
 
   it('deletes successfully when press Enter key on the confirm delete input', async () => {
     const { table, resetRowSelection } = createTableMock()
     const onOpenChange = vi.fn()
+    const onDelete = vi.fn().mockResolvedValue(undefined)
     const { getByRole } = await render(
-      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={vi.fn().mockResolvedValue(undefined)} />
+      <TasksMultiDeleteDialog open onOpenChange={onOpenChange} table={table} onDelete={onDelete} />
     )
 
     const confirmDeleteInput = getByRole('textbox', {
-      name: /Confirm by typing "DELETE"/i,
+      name: /Digite "EXCLUIR" para confirmar/i,
     })
-    const deleteButton = getByRole('button', { name: /Delete/i })
+    const deleteButton = getByRole('button', { name: /Excluir/i })
 
     await expect.element(deleteButton).toBeDisabled()
 
-    await userEvent.fill(confirmDeleteInput, 'DELETE')
+    await userEvent.fill(confirmDeleteInput, 'EXCLUIR')
     await expect.element(deleteButton).toBeEnabled()
 
     await userEvent.keyboard('{Enter}')
-    expect(onOpenChange).toHaveBeenCalledOnce()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-
-    await vi.waitFor(() => expect(resetRowSelection).toHaveBeenCalledOnce())
+    await vi.waitFor(() => {
+      expect(onDelete).toHaveBeenCalledOnce()
+      expect(onOpenChange).toHaveBeenCalledOnce()
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(resetRowSelection).toHaveBeenCalledOnce()
+    })
   })
 })

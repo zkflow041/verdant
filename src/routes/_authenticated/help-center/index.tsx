@@ -32,9 +32,9 @@ const sections = [
   {
     title: 'Criar e arquivar eventos', icon: CalendarDays, where: 'Menu Verdant · Operação → Agenda de eventos',
     steps: [
-      'Clique em Novo evento ou em qualquer dia vazio do calendário. A equipe escolhe a data; o sistema não limita a quinta, sexta, sábado ou domingo, então feriados também podem ser usados.',
+      'Clique em Novo evento acima da lista para começar. A lista é ordenada por data; selecione uma linha para abrir a edição do evento.',
       'Preencha nome e data. Inclua horário do evento e valor de entrada quando já estiverem definidos. Escolha também o timbrado que será usado nos relatórios daquela data.',
-      'Clique em Criar evento. Para alterar, selecione o evento no calendário, edite os campos e clique em Salvar evento.',
+      'Clique em Criar evento. É possível escolher qualquer data, inclusive feriados. Para alterar, selecione o evento na lista, edite os campos e clique em Salvar evento.',
       'Para tirar o evento da programação sem apagar histórico, use Arquivar evento. Ele continua registrado e pode ser reativado.',
     ],
     note: 'Criar um evento não publica as listas automaticamente. Configure cada formulário separadamente depois de salvar o evento.',
@@ -44,7 +44,7 @@ const sections = [
     title: 'Configurar e testar formulários', icon: ClipboardList, where: 'Menu Verdant · Operação → Formulários',
     steps: [
       'Há cinco links fixos: /lista/djs, /lista/influencers, /lista/lover, /lista/vip e /lista/aniversario. Cada link é uma página própria; eventos habilitados aparecem como opções dentro dela.',
-      'Expanda a linha do evento no formulário desejado e marque Incluir esta data como opção. Revise abertura, encerramento, preço, consumação, janela de acesso e texto complementar disponíveis para aquela lista.',
+      'Expanda a linha do evento no formulário desejado e marque Incluir esta data como opção. As linhas começam recolhidas. Ao criar um evento, marque Copiar configurações do formulário anterior somente nas listas que devem receber uma cópia; depois, cada lista pode ser editada independentemente.',
       'A abertura padrão é terça às 20h. O encerramento padrão é 19h na data do evento; Aniversário usa 15h como padrão. A equipe pode ajustar os horários no próprio evento.',
       'Salve a configuração, use Copiar link ou Abrir página e confira o resultado no celular. Repita para cada combinação de formulário e data que pretende divulgar.',
       'Cada data é validada separadamente também no servidor. Se uma data fechar, as outras opções ainda abertas no mesmo link continuam disponíveis.',
@@ -78,6 +78,7 @@ const sections = [
     title: 'Cadastrar e vincular DJs e Influencers', icon: Headphones, where: 'Menu Verdant · Operação → Cadastro de DJs / Cadastro de Influencers',
     steps: [
       'Crie o cadastro mestre uma vez. Nome é obrigatório; WhatsApp, e-mail e Instagram são opcionais.',
+      'Os cadastros começam em ordem alfabética. Clique nos títulos das colunas para alternar a ordenação; os filtros por coluna ficam separados.',
       'Abra o cadastro da pessoa, marque individualmente cada evento em que participará e preencha horário e ordem. Para DJ, informe também pista ou ambiente.',
       'Clique em Salvar cadastro e vínculos. A seleção não é copiada automaticamente de uma data para outra.',
       'Desmarcar um evento apenas desvincula aquela data. Inativar o cadastro impede que o profissional apareça em novas inscrições; não apaga inscrições antigas.',
@@ -91,6 +92,7 @@ const sections = [
     steps: [
       'Cada linha representa uma inscrição enviada; a mesma pessoa pode aparecer mais de uma vez se se inscrever novamente.',
       'Busque por nome, WhatsApp, e-mail, evento ou profissional. Filtre por evento, formulário e aceite de novidades.',
+      'As listas começam em ordem alfabética. Clique nos títulos das colunas para alternar entre ordem crescente e decrescente; os filtros por coluna continuam separados.',
       'Confira a opção escolhida, tipo VIP ou quantidade e nomes de convidados de aniversário, além da data e hora de recebimento.',
       'A tela é de consulta: os dados de uma inscrição não são editados por ali. Para corrigir a programação futura, ajuste evento, formulário ou vínculo profissional; isso não altera a inscrição já recebida.',
     ],

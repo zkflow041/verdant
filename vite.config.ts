@@ -22,6 +22,7 @@ export default defineConfig({
     },
   },
   test: {
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
     silent: 'passed-only',
     unstubEnvs: true,
     browser: {
