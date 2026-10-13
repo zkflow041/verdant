@@ -1034,7 +1034,7 @@ function validateSubmission(state, value) {
   const phoneInput = String(value.whatsapp || '').trim()
   const phone = phoneInput ? normalizeBrazilWhatsapp(phoneInput) : ''
   const email = String(value.email || '').trim()
-  const requiredFields = { name: true, whatsapp: true, email: true, consent: true, ...(config.requiredFields || {}) }
+  const requiredFields = { name: true, whatsapp: true, email: false, consent: true, ...(config.requiredFields || {}) }
   if ((requiredFields.name || name) && name.length < 3) throw requestError('Informe seu nome completo.')
   if ((requiredFields.whatsapp || phoneInput) && !phone) throw requestError('Informe um WhatsApp brasileiro válido com DDD.')
   if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw requestError('Informe um e-mail válido.')
