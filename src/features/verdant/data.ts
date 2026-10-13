@@ -117,42 +117,42 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
     icon: '/images/form-icons/djs.webp',
     title: 'Lista DJs Verdant',
     description:
-      'Selecione uma data disponível para consultar os horários, o prazo e o valor configurados para aquele evento. Depois escolha um DJ vinculado especificamente à data selecionada.',
+      'Lista destinada aos DJs vinculados aos eventos habilitados. Selecione a data para consultar as condições e, em seguida, escolha seu nome artístico entre as opções associadas àquela programação. Preencha um cadastro por pessoa com seu nome completo e WhatsApp com DDD. O valor, o horário e o prazo da lista serão exibidos conforme o evento selecionado. Apresente documento oficial com foto na entrada. Entrada permitida somente para maiores de 18 anos.',
   },
   {
     key: 'INFLUENCIADORES',
     icon: '/images/form-icons/influencers.webp',
     title: 'Lista Influencers Verdant',
     description:
-      'Selecione uma data disponível para consultar os horários, o prazo e o valor configurados para aquele evento. Depois escolha um Influencer vinculado especificamente à data selecionada.',
+      'Lista destinada aos influenciadores vinculados aos eventos habilitados. Selecione a data para consultar as condições e, em seguida, escolha seu nome entre as opções associadas àquele evento. Preencha um cadastro por pessoa com seu nome completo e WhatsApp com DDD. O valor, o horário e o prazo da lista serão exibidos conforme o evento selecionado. Apresente documento oficial com foto na entrada. Entrada permitida somente para maiores de 18 anos.',
   },
   {
     key: 'LISTA_LOVERS',
     icon: '/images/form-icons/lovers.webp',
     title: 'Lista Canal Lover Verdant',
     description:
-      'Não perca a chance de garantir sua presença em uma noite incrível com a gente! Selecione uma data disponível para consultar o valor, o horário e o prazo da lista. É permitido um nome por resposta. Não esqueça seu RG e chegue dentro do horário informado.',
+      'Garanta seu valor especial para curtir a Verdant. Selecione uma data disponível para consultar o valor, o horário e o prazo da lista. É permitido um cadastro por pessoa. Informe seu nome completo conforme o documento, WhatsApp com DDD e apresente um documento oficial com foto na entrada. A inscrição é válida somente para o evento selecionado e conforme as condições exibidas no formulário. Entrada permitida somente para maiores de 18 anos.',
   },
   {
     key: 'VIP',
     icon: '/images/form-icons/vip.webp',
     title: 'Lista VIP Verdant',
     description:
-      'Pessoas trans e artistas Drag podem solicitar inclusão na Lista VIP dos eventos habilitados. A entrada VIP é gratuita e liberada após o horário de Open Bar. Para validar a inclusão, apresente-se à equipe responsável depois do encerramento desse período. Artistas Drag devem estar montadas e produzidas no momento da entrada.',
+      'Pessoas trans e artistas Drag podem solicitar inclusão na Lista VIP dos eventos habilitados. A entrada VIP é gratuita e liberada após o período de open bar. Para validar a inclusão, apresente-se à equipe responsável após o encerramento desse período. Artistas Drag devem estar montadas e produzidas no momento da entrada. Selecione uma data disponível e confira as condições específicas do evento. A inscrição é individual. Entrada permitida somente para maiores de 18 anos.',
   },
   {
     key: 'ANIVERSARIO',
     icon: '/images/form-icons/aniversario.webp',
     title: 'Lista de Aniversário Verdant',
     description:
-      'Celebre seu aniversário em grande estilo na Verdant! O aniversariante tem entrada VIP gratuita. A disponibilidade da área VIP na pista SKY depende de ela estar aberta e da capacidade do local. O benefício não é válido em festas especiais. Você pode trazer um bolo e entregá-lo a um segurança para guardar na geladeira. Confira o prazo exibido para a data e revise os nomes antes de enviar: a lista não pode ser alterada depois do envio.',
+      'Celebre seu aniversário na Verdant! A pessoa aniversariante tem entrada VIP gratuita, conforme as condições do evento. A disponibilidade da área VIP na Pista Sky depende de ela estar aberta e da capacidade da casa. O benefício não é válido em festas especiais. Sexta-feira: até 15 convidados, que pagam o valor de portaria vigente; com 10 convidados confirmados, consulte a condição do combo B-Day; válido até 01h. Sábado: até 10 convidados, com R$ 50 de consumação por convidado; válido das 23h à 01h. Envie a lista até 15h do dia do evento. Confira os nomes antes de enviar, pois a lista não pode ser alterada depois do envio. A pessoa aniversariante deve apresentar documento oficial com foto. É permitido levar um bolo e entregá-lo a um segurança para guardar na geladeira. Entrada permitida somente para maiores de 18 anos.',
   },
 ]
 
 export const requiredFieldsFor = (config?: Pick<FormConfig, 'requiredFields'> | null): FormRequiredFields => ({
   name: config?.requiredFields?.name ?? true,
   whatsapp: config?.requiredFields?.whatsapp ?? true,
-  email: config?.requiredFields?.email ?? true,
+  email: config?.requiredFields?.email ?? false,
   consent: config?.requiredFields?.consent ?? true,
 })
 
