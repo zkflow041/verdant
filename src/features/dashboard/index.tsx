@@ -15,12 +15,14 @@ import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { Analytics } from './components/analytics'
+import { EventsSummary, MetaPixelStatusCard } from './components/events-summary'
 import { Overview } from './components/overview'
 import { RecentSales } from './components/recent-sales'
 import { DashboardVerdantShortcut, VerdantReports } from '@/features/verdant'
 import { useEffect, useState } from 'react'
 import { dashboardMetricWidgetIds, dashboardWidgetIds } from './dashboard-modules'
 import { useVerdantStore } from '@/features/verdant/store'
+import { visibleRegistrations } from '@/features/verdant/data'
 import { LocalizedText } from '@/context/language-provider'
 
 export function Dashboard() {
@@ -57,7 +59,8 @@ export function Dashboard() {
   const enabledForms = data.forms.filter((form) => form.enabled).length
   const activeProfessionals = data.people.filter((person) => person.active).length
   const activeDjs = data.people.filter((person) => person.active && person.kind === 'DJ').length
-  const activeInfluencers = data.people.filter((person) => person.active && person.kind === 'INFLUENCIADORES').length
+  const activeInfluencers = data.people.filter((person) => person.active && person.kind !== 'DJ').length
+  const shownRegistrations = visibleRegistrations(data)
   return (
     <>
       <Header>
@@ -88,6 +91,8 @@ export function Dashboard() {
             </TabsList>
           </div>
           <TabsContent value='overview' className='space-y-4'>
+            <MetaPixelStatusCard />
+            <EventsSummary data={data} />
             <div className={metricGridClass}>
               {isWidgetVisible('registration-count') && (
                 <Card>
@@ -98,7 +103,7 @@ export function Dashboard() {
                     </svg>
                   </CardHeader>
                   <CardContent>
-                    <div className='text-2xl font-bold'>{data.registrations.length}</div>
+                    <div className='text-2xl font-bold'>{shownRegistrations.length}</div>
                     <p className='text-xs text-muted-foreground'>{<LocalizedText text={"Total registrado nos formulários"} />}</p>
                   </CardContent>
                 </Card>
@@ -157,7 +162,7 @@ export function Dashboard() {
                       <CardTitle>{<LocalizedText text={"Agenda e inscrições por período"} />}</CardTitle>
                       <CardDescription>{<LocalizedText text={"Alterne entre eventos agendados, inscrições totais e inscrições separadas por lista."} />}</CardDescription>
                     </CardHeader>
-                    <CardContent className='ps-2'><Overview registrations={data.registrations} events={data.events} /></CardContent>
+                    <CardContent className='ps-2'><Overview registrations={shownRegistrations} events={data.events} /></CardContent>
                   </Card>
                 )}
                 {isWidgetVisible('recent-registrations') && (
@@ -166,7 +171,7 @@ export function Dashboard() {
                       <CardTitle>{<LocalizedText text={"Inscrições recentes"} />}</CardTitle>
                       <CardDescription>{<LocalizedText text={"Respostas recebidas pelos formulários Verdant."} />}</CardDescription>
                     </CardHeader>
-                    <CardContent><RecentSales registrations={data.registrations} /></CardContent>
+                    <CardContent><RecentSales registrations={shownRegistrations} /></CardContent>
                   </Card>
                 )}
               </div>
