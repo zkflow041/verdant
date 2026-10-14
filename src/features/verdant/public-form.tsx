@@ -20,6 +20,7 @@ import {
   type VerdantEvent,
 } from './data'
 import './verdant.css'
+import { loadMetaPixel, trackPixelEvent } from './meta-pixel'
 
 const keyBySlug: Record<string, FormKey> = {
   djs: 'DJS',
@@ -70,6 +71,8 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     const description = document.querySelector('meta[name="description"]')
     if (description) description.setAttribute('content', translate(definition.description))
   }, [definition, translate])
+
+  useEffect(() => { void loadMetaPixel() }, [])
 
   useEffect(() => {
     let mounted = true
@@ -190,6 +193,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
         : optionName || translate(profileType) || (key === 'LISTA_LOVERS' ? (language === 'en' ? 'Lover list' : 'Lista Lover') : key)
       setSubmissionSummary({ eventName: currentEvent.name, eventDate: currentEvent.date, selection })
       setSavedOnServer(true)
+      trackPixelEvent('Lead', { content_name: key })
       setComplete(true)
       form.reset()
       setEventId('')

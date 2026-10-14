@@ -1496,7 +1496,12 @@ const server = createServer(async (request, response) => {
       response.setHeader('Cache-Control', 'no-store')
       return sendJson(response, 200, { settings: integrationSettingsForAdmin(settings) })
     }
-    if (['/api/integrations/shortcuts', '/api/public/meta-pixel'].includes(url.pathname) && request.method === 'GET') {
+    if (url.pathname === '/api/public/meta-pixel' && request.method === 'GET') {
+      const pixelId = String((await readJsonFile(integrationsPath, {}))?.metaPixelId || '')
+      response.setHeader('Cache-Control', 'no-store')
+      return sendJson(response, 200, { pixelId: /^\d{5,30}$/.test(pixelId) ? pixelId : '' })
+    }
+    if (url.pathname === '/api/integrations/shortcuts' && request.method === 'GET') {
       return sendJson(response, 404, { error: 'Integração indisponível nesta versão.' })
     }
     if (request.method === 'GET' && url.pathname.startsWith('/api/public/forms/')) {
