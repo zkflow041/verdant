@@ -1004,6 +1004,9 @@ function RegistrationsPage({
     if (sortKey === 'consent') return row.consentAnswered === false ? 0 : row.consent ? 2 : 1
     return row[sortKey]
   }, sortDirection, getCurrentLanguage() === 'en' ? 'en' : 'pt-BR')
+  const groups = [...new Map(sorted.map((row) => [row.eventId, row.eventName])).entries()]
+    .map(([id, name]) => ({ id, name, date: data.events.find((item) => item.id === id)?.date ?? '', rows: sorted.filter((row) => row.eventId === id) }))
+    .sort((a, b) => a.date.localeCompare(b.date))
   const toggleSort = (key: RegistrationSortKey) => {
     setSortDirection((current) => key === sortKey && current === 'asc' ? 'desc' : 'asc')
     setSortKey(key)
@@ -1017,7 +1020,7 @@ function RegistrationsPage({
         <CardContent className='pt-6'>
           <div className='mb-4'><h2 className='font-semibold'>{<LocalizedText text={"Inscrições dos formulários"} />}</h2><p className='mt-1 text-sm text-muted-foreground'>{<LocalizedText text={"Respostas novas recebidas nos cinco formulários."} />}</p></div>
           <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={getCurrentLanguage() === 'en' ? 'Search name, WhatsApp, email, or event' : 'Buscar nome, WhatsApp, e-mail ou evento'} /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Todos os eventos"} />}</option>{data.events.filter((item) => item.active).map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>{<LocalizedText text={"Todas as listas"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>{<LocalizedText text={"Todos os consentimentos"} />}</option><option value='sim'>{<LocalizedText text={"Aceitou novidades"} />}</option><option value='nao'>{<LocalizedText text={"Não aceitou"} />}</option><option value='sem-resposta'>{<LocalizedText text={"Sem resposta"} />}</option></select></div>
-          <div className='verdant-table-wrap'><table className='verdant-table'>
+                    {groups.map((group) => <details className='verdant-registration-group' key={group.id} open={groups.length === 1}><summary><b>{group.date ? `${compactDate(group.date)} · ` : ''}{group.name}</b> <small>{group.rows.length} {getCurrentLanguage() === 'en' ? 'registrations' : 'inscrições'} · {FORM_DEFS.map((form) => ({ title: form.title, total: group.rows.filter((row) => row.formKey === form.key).length })).filter((item) => item.total).map((item) => `${item.title.replace(/^Lista (de )?/, '').replace(/ Verdant$/, '')}: ${item.total}`).join(' · ')}</small></summary><div className='verdant-table-wrap'><table className='verdant-table'>
             <thead><tr>
               <SortableTableHeader label={<LocalizedText text='Nome' />} active={sortKey === 'name'} direction={sortDirection} onClick={() => toggleSort('name')} />
               <SortableTableHeader label={<LocalizedText text='WhatsApp' />} active={sortKey === 'whatsapp'} direction={sortDirection} onClick={() => toggleSort('whatsapp')} />
@@ -1028,8 +1031,8 @@ function RegistrationsPage({
               <SortableTableHeader label={<LocalizedText text='Novidades' />} active={sortKey === 'consent'} direction={sortDirection} onClick={() => toggleSort('consent')} />
               <SortableTableHeader label={<LocalizedText text='Recebido' />} active={sortKey === 'createdAt'} direction={sortDirection} onClick={() => toggleSort('createdAt')} />
             </tr></thead>
-            <tbody>{sorted.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.sourceDetails || (row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />)}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
-          </table></div>
+            <tbody>{group.rows.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.sourceDetails || (row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />)}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
+          </table></div></details>)}
           {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{visibleRegistrations(data).length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
           <div className='verdant-table-total'>{filtered.length} inscrição(ões) exibida(s) · aniversários contam cada convidado separadamente</div>
         </CardContent>
@@ -1467,7 +1470,7 @@ function PersonEditor({ person, events, people, update }: { person: Person; even
   )
 }
 
-type PrintReport = 'portaria' | 'leads' | 'djs' | 'influencers'
+type PrintReport = 'portaria' | 'leads' | 'djs' | 'influencers' | 'geral'
 type PortariaSection = { title: string; groups: { label: string; names: string[] }[] }
 
 const letterheadOptions = [
@@ -1565,9 +1568,10 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
     csvDownload(`verdant-leads-${event?.date ?? 'evento'}.csv`, [['Nome', 'WhatsApp', 'E-mail', 'Data', 'Evento'], ...rows])
   }
 
+  const generalRows = sortRows(visibleRegistrations(data), (row) => `${data.events.find((item) => item.id === row.eventId)?.date ?? row.eventDate}|${row.formKey}|${row.name}`, 'asc')
+
   function exportGeneral() {
-    const order = new Map(data.events.map((item) => [item.id, item.date]))
-    const rows = sortRows(visibleRegistrations(data), (row) => `${order.get(row.eventId) ?? row.eventDate}|${row.formKey}|${row.name}`, 'asc')
+    const rows = generalRows
       .map((row) => [compactDate(row.eventDate), row.eventName, formTitle(row.formKey), row.name, row.whatsapp, row.email, row.optionName, row.profileType, row.guestNames.join('; '), row.consent ? 'Sim' : 'Não', row.status, row.createdAt])
     csvDownload('verdant-lista-geral.csv', [['Data', 'Evento', 'Lista', 'Nome', 'WhatsApp', 'E-mail', 'Opção / profissional', 'Perfil', 'Convidados', 'Consentimento', 'Status', 'Inscrito em'], ...rows])
   }
@@ -1581,8 +1585,9 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   const reportTitle = translate(printReport === 'portaria' ? 'LISTA DE PORTARIA'
     : printReport === 'leads' ? 'LEADS COM CONSENTIMENTO'
       : printReport === 'djs' ? 'RELATÓRIO DE DJs'
-        : 'RELATÓRIO DE INFLUENCERS')
-  const printTitle = event ? `${reportTitle} · ${event.name} · ${compactDate(event.date)}` : reportTitle
+        : printReport === 'geral' ? 'LISTA GERAL'
+          : 'RELATÓRIO DE INFLUENCERS')
+  const printTitle = event && printReport !== 'geral' ? `${reportTitle} · ${event.name} · ${compactDate(event.date)}` : reportTitle
   const reportForPrint = printReport === 'portaria' ? sections : []
   const peopleForPrint = printReport === 'djs' ? djRows : printReport === 'influencers' ? influencerRows : []
 
@@ -1592,7 +1597,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
       <Card className='mb-4'><CardHeader><CardTitle>{<LocalizedText text={"Evento e timbrado"} />}</CardTitle><CardDescription>{<LocalizedText text={"Selecione uma data. A escolha aplica-se a todos os relatórios abaixo e fica salva no evento."} />}</CardDescription></CardHeader><CardContent className='grid gap-3 sm:grid-cols-2'><label className='verdant-field'>{<LocalizedText text={"Evento"} />}<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Selecione um evento"} />}</option>{data.events.filter((item) => item.active).sort((a, b) => a.date.localeCompare(b.date)).map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label>{event && <label className='verdant-field'>{<LocalizedText text={"Timbrado deste evento"} />}<select value={event.letterheadId ?? ''} onChange={(e) => saveLetterhead(e.target.value)}>{letterheadOptions.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}</select></label>}</CardContent></Card>
       <div className='verdant-export-grid'>
         <Card className='verdant-export-card'><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>{<LocalizedText text={"Lista de portaria"} />}</CardTitle><CardDescription>{<LocalizedText text={"Nomes inscritos no evento, organizados por lista e profissional."} />}</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{doorCsvRows.length}<small>{<LocalizedText text={"nomes na lista"} />}</small></div><div className='verdant-export-actions'><Button className='verdant-report-primary' onClick={() => setPrintReport('portaria')} disabled={!event}><Printer size={15} />{<LocalizedText text={"Imprimir / PDF"} leadingSpace />}</Button><Button variant='outline' onClick={() => csvDownload(`verdant-portaria-${event?.date ?? 'evento'}.csv`, [['Lista', 'Profissional / categoria', 'Nome'], ...doorCsvRows])} disabled={!event}><ArrowDownToLine size={15} />{<LocalizedText text={"Exportar CSV"} leadingSpace />}</Button></div></CardContent></Card>
-        <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Lista geral (todos os eventos)' description='Todas as inscrições de todos os eventos ativos, em um único CSV.' count={visibleRegistrations(data).length} countLabel='inscrições' onPrint={() => undefined} onCsv={exportGeneral} />
+        <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Lista geral (todos os eventos)' description='Todas as inscrições de todos os eventos ativos, em um único CSV.' count={visibleRegistrations(data).length} countLabel='inscrições'         onPrint={() => setPrintReport('geral')} onCsv={exportGeneral} />
         <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Leads com consentimento' description='Contatos que aceitaram novidades: nome, WhatsApp e e-mail.' count={leads.length} countLabel='contatos autorizados' onPrint={() => setPrintReport('leads')} onCsv={exportLeads} disabled={!event} />
         <ReportExportCard icon={<Music2 size={18} />} title='Lista de DJs' description='Profissionais do evento com pista, ordem, horário e contato.' count={djRows.length} countLabel='DJs vinculados' onPrint={() => setPrintReport('djs')} onCsv={() => exportPeople('DJ')} disabled={!event} />
         <ReportExportCard icon={<Megaphone size={18} />} title='Lista de Influencers' description='Profissionais do evento com ordem e dados de contato.' count={influencerRows.length} countLabel='Influencers vinculados' onPrint={() => setPrintReport('influencers')} onCsv={() => exportPeople('INFLUENCIADORES')} disabled={!event} />
@@ -1604,6 +1609,8 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
           {printReport === 'portaria' && <div className='verdant-print-portaria'>{reportForPrint.map((section) => <section className='verdant-print-section' key={section.title}><h2>• <LocalizedText text={section.title} /></h2>{section.groups.map((group, groupIndex) => <div className='verdant-print-group' key={`${group.label}-${groupIndex}`}>{group.label && <h3>➜ <LocalizedText text={group.label} /></h3>}{group.names.length > 1 || group.label ? <ol>{group.names.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}</ol> : <p>{group.names[0]}</p>}</div>)}</section>)}</div>}
           {printReport === 'leads' && <table><thead><tr><th>{<LocalizedText text={"Nome"} />}</th><th>{<LocalizedText text={"WhatsApp"} />}</th><th>{<LocalizedText text={"E-mail"} />}</th><th>{<LocalizedText text={"Evento"} />}</th><th>{<LocalizedText text={"Data"} />}</th></tr></thead><tbody>{leads.map((row) => <tr key={row.id}><td>{row.name}</td><td>{row.whatsapp}</td><td>{row.email}</td><td>{row.eventName}</td><td>{compactDate(row.eventDate)}</td></tr>)}</tbody></table>}
           {(printReport === 'djs' || printReport === 'influencers') && <table><thead><tr><th>{<LocalizedText text={"Data"} />}</th><th>{<LocalizedText text={"Evento"} />}</th><th>{<LocalizedText text={"Pista"} />}</th><th>{<LocalizedText text={"Ordem"} />}</th><th>{<LocalizedText text={"Horário"} />}</th><th>{<LocalizedText text={"Profissional"} />}</th><th>{<LocalizedText text={"WhatsApp"} />}</th><th>{<LocalizedText text={"E-mail"} />}</th></tr></thead><tbody>{peopleForPrint.map(({ person, relatedEvent, detail }, index) => <tr key={`${person.id}-${relatedEvent?.id}-${index}`}><td>{compactDate(relatedEvent?.date ?? '')}</td><td>{relatedEvent?.name}</td><td>{detail.track || '—'}</td><td>{detail.order || '—'}</td><td>{detail.time || '—'}</td><td>{person.name}</td><td>{person.phone || '—'}</td><td>{person.email || '—'}</td></tr>)}</tbody></table>}
+          {printReport === 'geral' && <table><thead><tr><th>{<LocalizedText text={"Data"} />}</th><th>{<LocalizedText text={"Evento"} />}</th><th>{<LocalizedText text={"Lista"} />}</th><th>{<LocalizedText text={"Nome"} />}</th><th>{<LocalizedText text={"WhatsApp"} />}</th><th>{<LocalizedText text={"Opção / profissional"} />}</th></tr></thead><tbody>{generalRows.map((row) => <tr key={row.id}><td>{compactDate(row.eventDate)}</td><td>{row.eventName}</td><td>{formTitle(row.formKey)}</td><td>{row.name}</td><td>{row.whatsapp || '—'}</td><td>{row.optionName || row.profileType || '—'}</td></tr>)}</tbody></table>}
+          {printReport === 'geral' && !generalRows.length && <p>{<LocalizedText text={"Nenhuma inscrição registrada."} />}</p>}
           {printReport === 'portaria' && !doorCsvRows.length && <p>{<LocalizedText text={"Nenhuma inscrição registrada para este evento."} />}</p>}
           {printReport === 'leads' && !leads.length && <p>{<LocalizedText text={"Nenhum lead com consentimento cadastrado."} />}</p>}
           {(printReport === 'djs' || printReport === 'influencers') && !peopleForPrint.length && <p>{<LocalizedText text={"Nenhum profissional ativo vinculado a eventos."} />}</p>}

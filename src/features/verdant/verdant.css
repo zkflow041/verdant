@@ -150,6 +150,9 @@
 .verdant-search-field { display: flex; align-items: center; gap: 8px; min-width: 180px; padding-left: 10px; border: 1px solid var(--input); border-radius: 8px; color: var(--muted-foreground); }
 .verdant-search-field input:not(.sr-only) { border: 0; background: transparent; outline: 0; }
 .verdant-table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.verdant-registration-group { margin-bottom: 12px; }
+.verdant-registration-group > summary { cursor: pointer; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
+.verdant-registration-group > summary small { color: var(--muted-foreground); }
 .verdant-table { width: 100%; min-width: 920px; border-collapse: collapse; font-size: 12px; }
 .verdant-table th { color: var(--muted-foreground); background: color-mix(in srgb, var(--muted) 60%, transparent); text-align: left; font-size: 10px; letter-spacing: .03em; text-transform: uppercase; }
 .verdant-table th,.verdant-table td { padding: 10px 11px; border-bottom: 1px solid var(--border); vertical-align: top; }
