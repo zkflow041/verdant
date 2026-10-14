@@ -74,7 +74,7 @@ type Section = 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | '
 const slugByForm: Record<FormKey, string> = {
   DJS: 'djs',
   INFLUENCIADORES: 'influencers',
-  LISTA_LOVERS: 'lover',
+  LISTA_LOVERS: 'lovers',
   VIP: 'vip',
   ANIVERSARIO: 'aniversario',
 }
@@ -1527,7 +1527,7 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
     { key: 'INFLUENCIADORES', title: 'LISTA INFLUENCERS' },
     { key: 'ANIVERSARIO', title: 'LISTA ANIVERSÁRIO' },
     { key: 'DJS', title: 'LISTA DJS' },
-    { key: 'LISTA_LOVERS', title: 'LISTA CANAL LOVER' },
+    { key: 'LISTA_LOVERS', title: 'LISTA AMIGA' },
   ]
   return definitions.flatMap(({ key, title }) => {
     const rows = eventRows.filter((row) => row.formKey === key)

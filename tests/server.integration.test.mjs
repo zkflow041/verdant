@@ -410,13 +410,16 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     })
     assert.equal(configureQa.status, 200)
 
-    for (const slug of ['djs', 'influencers', 'lover', 'vip', 'aniversario']) {
+    for (const slug of ['djs', 'influencers', 'lover', 'lovers', 'vip', 'aniversario']) {
       const formResponse = await fetch(`${baseUrl}/api/public/forms/${slug}`)
       assert.equal(formResponse.status, 200)
       assert.ok((await formResponse.json()).events.some((event) => event.id === 'qa-saturday'))
     }
     const publicLover = await (await fetch(`${baseUrl}/api/public/forms/lover`)).json()
     assert.equal(publicLover.description, 'Texto editado no painel para validação.')
+    const publicLovers = await (await fetch(`${baseUrl}/api/public/forms/lovers`)).json()
+    assert.equal(publicLovers.description, publicLover.description)
+    assert.deepEqual(publicLovers.forms.map((form) => form.id), publicLover.forms.map((form) => form.id))
     const publicDjs = await (await fetch(`${baseUrl}/api/public/forms/djs`)).json()
     assert.equal(Object.hasOwn(publicDjs.people[0], 'active'), false)
     assert.deepEqual(publicDjs.people.find((person) => person.id === 'qa-dj-friday').eventIds, ['qa-friday'])
