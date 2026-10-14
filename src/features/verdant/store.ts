@@ -70,27 +70,44 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
       next.revision = previous.revision
       next.updatedAt = new Date().toISOString()
       set({ data: next })
+      let response: Response
       try {
-        const response = await fetch('/api/state', {
+        response = await fetch('/api/state', {
           method: 'PUT',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(next),
         })
-        const result = await response.json() as VerdantState & { error?: string; state?: VerdantState }
-        if (response.status === 409) {
-          if (result.state && Number.isSafeInteger(result.state.revision)) set({ data: result.state, serverConnected: true })
-          toast.error(result.error || 'Outra pessoa alterou os dados. Reaplique sua alteração.', { duration: 10000 })
-          return false
-        }
-        if (!response.ok || !Number.isSafeInteger(result.revision)) throw new Error(result.error || 'Falha ao salvar')
-        set({ data: result, serverConnected: true })
-        return true
       } catch {
         set({ data: previous, serverConnected: false })
         toast.error('Falha ao sincronizar com o servidor. A alteração foi desfeita.', { duration: 10000 })
         return false
       }
+      let result: (VerdantState & { error?: string; state?: VerdantState }) | null = null
+      try {
+        result = await response.json() as VerdantState & { error?: string; state?: VerdantState }
+      } catch {
+        // The HTTP status still identifies an API failure even if its body is not JSON.
+      }
+      if (response.status === 409) {
+        if (result?.state && Number.isSafeInteger(result.state.revision)) set({ data: result.state, serverConnected: true })
+        else set({ data: previous, serverConnected: true })
+        toast.error(result?.error || 'Outra pessoa alterou os dados. Reaplique sua alteração.', { duration: 10000 })
+        return false
+      }
+      if (!response.ok) {
+        set({ data: previous, serverConnected: response.status !== 503 })
+        const message = result?.error || `O servidor recusou a gravação (HTTP ${response.status}).`
+        toast.error(`${message} A alteração foi desfeita.`, { duration: 10000 })
+        return false
+      }
+      if (!result || !Number.isSafeInteger(result.revision)) {
+        set({ data: previous, serverConnected: true })
+        toast.error('O servidor retornou uma resposta inválida. A alteração foi desfeita.', { duration: 10000 })
+        return false
+      }
+      set({ data: result, serverConnected: true })
+      return true
     }).catch(() => {
       toast.error('Não foi possível preparar esta alteração.', { duration: 10000 })
       return false
@@ -101,4 +118,3 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
     return operation
   },
 }))
-

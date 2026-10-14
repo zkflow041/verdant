@@ -430,6 +430,68 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     assert.equal(qaSavedState.registrations.find((registration) => registration.name === 'QA DJ').whatsapp, '41987650001')
     assert.equal(qaSavedState.registrations.find((registration) => registration.name === 'QA Fifth DJ').optionName, 'QA DJ 5')
 
+    const archiveState = (state, active) => ({
+      ...state,
+      events: state.events.map((event) => event.id === 'qa-saturday' ? { ...event, active } : event),
+    })
+    const unauthorizedArchive = await fetch(`${baseUrl}/api/state`, {
+      method: 'PUT',
+      headers: { Cookie: managedCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(archiveState(qaSavedState, false)),
+    })
+    assert.equal(unauthorizedArchive.status, 403)
+    assert.deepEqual(await (await fetch(`${baseUrl}/api/state`, { headers: { Cookie: cookie } })).json(), qaSavedState)
+
+    const archiveEvent = await fetch(`${baseUrl}/api/state`, {
+      method: 'PUT',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(archiveState(qaSavedState, false)),
+    })
+    assert.equal(archiveEvent.status, 200)
+    const archivedState = await archiveEvent.json()
+    assert.equal(archivedState.events.find((event) => event.id === 'qa-saturday').active, false)
+    assert.deepEqual(archivedState.forms, qaSavedState.forms)
+    assert.deepEqual(archivedState.people, qaSavedState.people)
+    assert.deepEqual(archivedState.registrations, qaSavedState.registrations)
+
+    const restoreEvent = await fetch(`${baseUrl}/api/state`, {
+      method: 'PUT',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(archiveState(archivedState, true)),
+    })
+    assert.equal(restoreEvent.status, 200)
+    const restoredState = await restoreEvent.json()
+    assert.equal(restoredState.events.find((event) => event.id === 'qa-saturday').active, true)
+    assert.deepEqual(restoredState.forms, qaSavedState.forms)
+    assert.deepEqual(restoredState.people, qaSavedState.people)
+    assert.deepEqual(restoredState.registrations, qaSavedState.registrations)
+
+    const largeState = {
+      ...restoredState,
+      registrations: [...restoredState.registrations, {
+        ...restoredState.registrations[0],
+        id: 'qa-large-state',
+        sourceDetails: 'x'.repeat(1_000_100),
+      }],
+    }
+    assert.ok(Buffer.byteLength(JSON.stringify(largeState)) > 1_000_000)
+    const saveLargeState = await fetch(`${baseUrl}/api/state`, {
+      method: 'PUT',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(largeState),
+    })
+    assert.equal(saveLargeState.status, 200)
+    const savedLargeState = await saveLargeState.json()
+    const archiveLargeState = await fetch(`${baseUrl}/api/state`, {
+      method: 'PUT',
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(archiveState(savedLargeState, false)),
+    })
+    assert.equal(archiveLargeState.status, 200)
+    const archivedLargeState = await archiveLargeState.json()
+    assert.equal(archivedLargeState.events.find((event) => event.id === 'qa-saturday').active, false)
+    assert.equal(archivedLargeState.registrations.find((registration) => registration.id === 'qa-large-state').sourceDetails.length, 1_000_100)
+
     const revokeManagedAccess = await fetch(`${baseUrl}/api/team/managed`, {
       method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ displayName: 'Managed member final', email: 'managed-final@example.com', active: false, role: 'viewer' }),
@@ -464,6 +526,9 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     assert.deepEqual((await restoredSession.json()).user.role, ['admin'])
     const restoredTeam = await fetch(`${baseUrl}/api/team`, { headers: { Cookie: cookie } })
     assert.equal((await restoredTeam.json()).users.find((user) => user.username === 'managed').email, 'managed-final@example.com')
+    const persistedLargeState = await (await fetch(`${baseUrl}/api/state`, { headers: { Cookie: cookie } })).json()
+    assert.equal(persistedLargeState.events.find((event) => event.id === 'qa-saturday').active, false)
+    assert.equal(persistedLargeState.registrations.find((registration) => registration.id === 'qa-large-state').sourceDetails.length, 1_000_100)
     const logout = await fetch(`${baseUrl}/api/auth/logout`, { method: 'POST', headers: { Cookie: cookie } })
     assert.equal(logout.status, 200)
     assert.equal((await fetch(`${baseUrl}/api/auth/session`, { headers: { Cookie: cookie } })).status, 401)
