@@ -47,6 +47,7 @@ import {
   openingDateFor,
   requiredFieldsFor,
   sortRows,
+  visibleRegistrations,
   type SortDirection,
   weekday,
   csvDownload,
@@ -196,7 +197,7 @@ function DashboardLinkCard() {
   const { language } = useLanguage()
   const data = useVerdantStore((s) => s.data)
   const initialize = useVerdantStore((s) => s.initialize)
-  const count = data.registrations.length
+  const count = visibleRegistrations(data).length
   const opened = data.forms.filter((form) => isOpen(data, form.key, form.eventId)).length
   useEffect(() => { void initialize() }, [initialize])
   return (
@@ -515,7 +516,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
               </div>
               {selectedDateEvents.map((event) => {
                 const opened = data.forms.filter((form) => form.eventId === event.id && isOpen(data, form.key, event.id)).length
-                const count = data.registrations.filter((row) => row.eventId === event.id).length
+    const count = visibleRegistrations(data).filter((row) => row.eventId === event.id).length
                 return <button type='button' className='verdant-calendar-event' key={event.id} onClick={() => {
                   setSelectedCalendarDate(event.date)
                   setSelectedId(event.id)
@@ -596,7 +597,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                     />
                   })}
                 </section>}
-                {selected && <div className='verdant-editor-summary'><div><b>{data.forms.filter((form) => form.eventId === selected.id && form.enabled).length}</b><span>{<LocalizedText text={"listas habilitadas"} />}</span></div><div><b>{data.registrations.filter((row) => row.eventId === selected.id).length}</b><span>{<LocalizedText text={"inscrições"} />}</span></div></div>}
+                {selected && <div className='verdant-editor-summary'><div><b>{data.forms.filter((form) => form.eventId === selected.id && form.enabled).length}</b><span>{<LocalizedText text={"listas habilitadas"} />}</span></div><div><b>{visibleRegistrations(data).filter((row) => row.eventId === selected.id).length}</b><span>{<LocalizedText text={"inscrições"} />}</span></div></div>}
                 <Button type='submit'>{selected ? 'Salvar evento' : 'Criar evento'}</Button>
                 {selected && <Button type='button' variant='outline' onClick={archiveSelected}><Archive size={15} />{selected.active ? 'Arquivar evento' : 'Reativar evento'}</Button>}
               </form>
@@ -812,8 +813,8 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
         {FORM_DEFS.filter((form) => filter === 'TODOS' || filter === form.key).map((definition) => {
           const configs = data.forms.filter((form) => form.key === definition.key).sort((a, b) => (eventById(data, a.eventId)?.date ?? '').localeCompare(eventById(data, b.eventId)?.date ?? ''))
           const enabled = configs.filter((form) => form.enabled).length
-          const registrations = sortRows(data.registrations.filter((row) => row.formKey === definition.key), (row) => row.createdAt, 'desc').slice(0, 10)
-          const registrationCount = data.registrations.filter((row) => row.formKey === definition.key).length
+          const registrations = sortRows(visibleRegistrations(data).filter((row) => row.formKey === definition.key), (row) => row.createdAt, 'desc').slice(0, 10)
+          const registrationCount = visibleRegistrations(data).filter((row) => row.formKey === definition.key).length
           return (
             <details key={definition.key} className='verdant-form-group-accordion'>
               <summary className='verdant-form-group-summary'>
@@ -953,7 +954,7 @@ function RegistrationsPage({
   const [consent, setConsent] = useState('')
   const [sortKey, setSortKey] = useState<RegistrationSortKey>('name')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
-  const filtered = data.registrations.filter((row) => {
+  const filtered = visibleRegistrations(data).filter((row) => {
     const search = `${row.name} ${row.whatsapp} ${row.email} ${row.eventName} ${row.optionName}`.toLowerCase()
     const matchesConsent = !consent
       || (consent === 'sem-resposta' ? row.consentAnswered === false : row.consentAnswered !== false && row.consent === (consent === 'sim'))
@@ -976,7 +977,7 @@ function RegistrationsPage({
       <Card>
         <CardContent className='pt-6'>
           <div className='mb-4'><h2 className='font-semibold'>{<LocalizedText text={"Inscrições dos formulários"} />}</h2><p className='mt-1 text-sm text-muted-foreground'>{<LocalizedText text={"Respostas novas recebidas nos cinco formulários."} />}</p></div>
-          <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={getCurrentLanguage() === 'en' ? 'Search name, WhatsApp, email, or event' : 'Buscar nome, WhatsApp, e-mail ou evento'} /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Todos os eventos"} />}</option>{data.events.map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>{<LocalizedText text={"Todas as listas"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>{<LocalizedText text={"Todos os consentimentos"} />}</option><option value='sim'>{<LocalizedText text={"Aceitou novidades"} />}</option><option value='nao'>{<LocalizedText text={"Não aceitou"} />}</option><option value='sem-resposta'>{<LocalizedText text={"Sem resposta"} />}</option></select></div>
+          <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={getCurrentLanguage() === 'en' ? 'Search name, WhatsApp, email, or event' : 'Buscar nome, WhatsApp, e-mail ou evento'} /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Todos os eventos"} />}</option>{data.events.filter((item) => item.active).map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>{<LocalizedText text={"Todas as listas"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>{<LocalizedText text={"Todos os consentimentos"} />}</option><option value='sim'>{<LocalizedText text={"Aceitou novidades"} />}</option><option value='nao'>{<LocalizedText text={"Não aceitou"} />}</option><option value='sem-resposta'>{<LocalizedText text={"Sem resposta"} />}</option></select></div>
           <div className='verdant-table-wrap'><table className='verdant-table'>
             <thead><tr>
               <SortableTableHeader label={<LocalizedText text='Nome' />} active={sortKey === 'name'} direction={sortDirection} onClick={() => toggleSort('name')} />
@@ -990,7 +991,7 @@ function RegistrationsPage({
             </tr></thead>
             <tbody>{sorted.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.sourceDetails || (row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />)}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
           </table></div>
-          {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{data.registrations.length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
+          {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{visibleRegistrations(data).length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
           <div className='verdant-table-total'>{filtered.length} inscrição(ões) exibida(s) · aniversários contam cada convidado separadamente</div>
         </CardContent>
       </Card>
@@ -1439,7 +1440,7 @@ const letterheadOptions = [
 ]
 
 function portariaSections(data: VerdantState, eventId: string): PortariaSection[] {
-  const eventRows = data.registrations.filter((row) => row.eventId === eventId)
+  const eventRows = visibleRegistrations(data).filter((row) => row.eventId === eventId)
   const definitions: { key: FormKey; title: string }[] = [
     { key: 'VIP', title: 'LISTA VIP' },
     { key: 'INFLUENCIADORES', title: 'LISTA INFLUENCERS' },
@@ -1504,7 +1505,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   const activeLetterhead = letterheadOptions.find((item) => item.id === (event?.letterheadId ?? '')) ?? letterheadOptions[0]
   const djRows = reportPeople(data, 'DJ').filter((row) => row.relatedEvent?.id === eventId)
   const influencerRows = reportPeople(data, 'INFLUENCIADORES').filter((row) => row.relatedEvent?.id === eventId)
-  const leads = data.registrations.filter((row) => row.consent && row.eventId === eventId)
+  const leads = visibleRegistrations(data).filter((row) => row.consent && row.eventId === eventId)
 
   useEffect(() => {
     if (!printReport) return
@@ -1542,7 +1543,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   return (
     <>
       {embedded ? <div className='verdant-page-heading'><div><div className='verdant-eyebrow'>{<LocalizedText text={"CENTRAL VERDANT"} />}</div><h2>{<LocalizedText text={"Relatórios"} />}</h2><p>{<LocalizedText text={"Imprima ou salve em PDF, ou exporte os dados em CSV."} />}</p></div></div> : <SectionHeading section='exportacoes' />}
-      <Card className='mb-4'><CardHeader><CardTitle>{<LocalizedText text={"Evento e timbrado"} />}</CardTitle><CardDescription>{<LocalizedText text={"Selecione uma data. A escolha aplica-se a todos os relatórios abaixo e fica salva no evento."} />}</CardDescription></CardHeader><CardContent className='grid gap-3 sm:grid-cols-2'><label className='verdant-field'>{<LocalizedText text={"Evento"} />}<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Selecione um evento"} />}</option>{data.events.map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label>{event && <label className='verdant-field'>{<LocalizedText text={"Timbrado deste evento"} />}<select value={event.letterheadId ?? ''} onChange={(e) => saveLetterhead(e.target.value)}>{letterheadOptions.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}</select></label>}</CardContent></Card>
+      <Card className='mb-4'><CardHeader><CardTitle>{<LocalizedText text={"Evento e timbrado"} />}</CardTitle><CardDescription>{<LocalizedText text={"Selecione uma data. A escolha aplica-se a todos os relatórios abaixo e fica salva no evento."} />}</CardDescription></CardHeader><CardContent className='grid gap-3 sm:grid-cols-2'><label className='verdant-field'>{<LocalizedText text={"Evento"} />}<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Selecione um evento"} />}</option>{data.events.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label>{event && <label className='verdant-field'>{<LocalizedText text={"Timbrado deste evento"} />}<select value={event.letterheadId ?? ''} onChange={(e) => saveLetterhead(e.target.value)}>{letterheadOptions.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}</select></label>}</CardContent></Card>
       <div className='verdant-export-grid'>
         <Card className='verdant-export-card'><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>{<LocalizedText text={"Lista de portaria"} />}</CardTitle><CardDescription>{<LocalizedText text={"Nomes inscritos no evento, organizados por lista e profissional."} />}</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{doorCsvRows.length}<small>{<LocalizedText text={"nomes na lista"} />}</small></div><div className='verdant-export-actions'><Button className='verdant-report-primary' onClick={() => setPrintReport('portaria')} disabled={!event}><Printer size={15} />{<LocalizedText text={"Imprimir / PDF"} leadingSpace />}</Button><Button variant='outline' onClick={() => csvDownload(`verdant-portaria-${event?.date ?? 'evento'}.csv`, [['Lista', 'Profissional / categoria', 'Nome'], ...doorCsvRows])} disabled={!event}><ArrowDownToLine size={15} />{<LocalizedText text={"Exportar CSV"} leadingSpace />}</Button></div></CardContent></Card>
         <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Leads com consentimento' description='Contatos que aceitaram novidades: nome, WhatsApp e e-mail.' count={leads.length} countLabel='contatos autorizados' onPrint={() => setPrintReport('leads')} onCsv={exportLeads} disabled={!event} />
@@ -1582,7 +1583,7 @@ function SettingsPage({ data }: { data: VerdantState }) {
       <SectionHeading section='configuracoes' />
       <div className='verdant-settings-grid'>
         <Card><CardHeader><div className='verdant-export-icon'><Clock3 size={18} /></div><CardTitle>{<LocalizedText text={"Horários e fuso"} />}</CardTitle><CardDescription>{<LocalizedText text={"Horários dos eventos e formulários são configurados por data."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p><b>{<LocalizedText text={"Fuso padrão:"} />}</b>{<LocalizedText text={"Curitiba · America/Sao_Paulo"} leadingSpace />}</p><p><b>{<LocalizedText text={"Abertura de referência:"} />}</b>{<LocalizedText text={"terça-feira às 20h"} leadingSpace />}</p><p><b>{<LocalizedText text={"Encerramento padrão:"} />}</b>{<LocalizedText text={"19h no dia do evento"} leadingSpace />}</p><p><b>{<LocalizedText text={"Aniversário:"} />}</b>{<LocalizedText text={"15h no dia do evento"} leadingSpace />}</p><p>{<LocalizedText text={"Cada regra pode ser ajustada individualmente na área Formulários."} />}</p><Button asChild variant='outline'><Link to='/verdant/formularios'><Settings2 size={15} />{<LocalizedText text={"Configurar datas e regras"} leadingSpace />}</Link></Button></CardContent></Card>
-        <Card><CardHeader><div className='verdant-export-icon'><Heart size={18} /></div><CardTitle>{<LocalizedText text={"Integração e armazenamento"} />}</CardTitle><CardDescription>{<LocalizedText text={"Estado atual da base de operação."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><div className={`verdant-connection ${serverConnected ? 'online' : ''}`}><span className='verdant-dot' />{serverConnected ? 'Servidor conectado' : 'Servidor desconectado'}</div><p>{serverConnected ? 'Alterações e inscrições são gravadas na base do servidor.' : 'Os dados não estão disponíveis agora e não podem ser editados. Verifique a implantação da API.'}</p><p><b>{count}</b>{<LocalizedText text={"configurações de formulário ·"} leadingSpace trailingSpace />}<b>{data.people.length}</b>{<LocalizedText text={"profissionais ·"} leadingSpace trailingSpace />}<b>{data.registrations.length}</b>{<LocalizedText text={"inscrições"} leadingSpace />}</p></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><Heart size={18} /></div><CardTitle>{<LocalizedText text={"Integração e armazenamento"} />}</CardTitle><CardDescription>{<LocalizedText text={"Estado atual da base de operação."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><div className={`verdant-connection ${serverConnected ? 'online' : ''}`}><span className='verdant-dot' />{serverConnected ? 'Servidor conectado' : 'Servidor desconectado'}</div><p>{serverConnected ? 'Alterações e inscrições são gravadas na base do servidor.' : 'Os dados não estão disponíveis agora e não podem ser editados. Verifique a implantação da API.'}</p><p><b>{count}</b>{<LocalizedText text={"configurações de formulário ·"} leadingSpace trailingSpace />}<b>{data.people.length}</b>{<LocalizedText text={"profissionais ·"} leadingSpace trailingSpace />}<b>{visibleRegistrations(data).length}</b>{<LocalizedText text={"inscrições"} leadingSpace />}</p></CardContent></Card>
         <Card><CardHeader><div className='verdant-export-icon'><AtSign size={18} /></div><CardTitle>{<LocalizedText text={"Tráfego do site e Meta"} />}</CardTitle><CardDescription>{<LocalizedText text={"As áreas atuais do painel foram mantidas."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p>{<LocalizedText text={"Use a navegação original para conectar ou acompanhar as fontes que já estavam no painel. A operação de listas fica separada, em"} trailingSpace />}<b>{<LocalizedText text={"Verdant · Operação"} />}</b>.</p><p>{<LocalizedText text={"Conectar Meta ou Analytics depende das credenciais e permissões configuradas na própria integração."} />}</p><Button asChild variant='outline'><Link to='/apps'>{<LocalizedText text={"Abrir Apps"} />}</Link></Button></CardContent></Card>
       </div>
     </>
