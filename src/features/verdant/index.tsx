@@ -455,14 +455,14 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
       setDraftProfessionalDetails({})
       setCopiedFormKeys([])
     }
-    setNotice('Evento salvo. As listas mantêm configurações e prazos independentes.')
+    toast.success(selected ? 'Evento atualizado.' : 'Evento criado.', { duration: 10000 })
   }
 
   async function archiveSelected() {
     if (!selected) return
     setNotice('')
     const archived = await update((state) => ({ ...state, events: state.events.map((item) => item.id === selected.id ? { ...item, active: !item.active } : item) }))
-    if (archived) setNotice(selected.active ? 'Evento arquivado.' : 'Evento reativado.')
+    if (archived) toast.success(selected.active ? 'Evento arquivado.' : 'Evento reativado.', { duration: 10000 })
   }
 
   async function deleteSelected() {
@@ -485,7 +485,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     }))
     if (!deleted) return
     setSelectedId(null)
-    setNotice('Evento excluído.')
+    toast.success('Evento excluído.', { duration: 10000 })
   }
 
   function closeEventEditor() {
@@ -863,7 +863,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
           return (
             <details key={definition.key} className='verdant-form-group-accordion'>
               <summary className='verdant-form-group-summary'>
-                <div className='verdant-form-link-title'><img src={definition.icon} width={56} height={56} loading='lazy' decoding='async' alt='' /><div><b><LocalizedText text={definition.title} /></b><span>{<LocalizedText text={definition.description} />}</span></div></div>
+                <div className='verdant-form-link-title'><img src={definition.icon} width={56} height={56} loading='lazy' decoding='async' alt='' /><div><b><LocalizedText text={definition.title} /></b><span>{data.formDescriptions?.[definition.key] ?? definition.description}</span></div></div>
                 <div className='verdant-form-group-summary-meta'>
                   <span className='verdant-counter'>{enabled} de {configs.length} datas habilitadas</span>
                   <span className='verdant-counter'>{registrationCount} <LocalizedText text='respostas' /></span>
@@ -871,7 +871,13 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
                 </div>
               </summary>
               <div className='verdant-form-group-body'>
-                <div className='verdant-form-group-linkbar'>
+              <FormDescriptionEditor
+                key={`${definition.key}-${data.formDescriptions?.[definition.key] ?? definition.description}`}
+                formKey={definition.key}
+                description={data.formDescriptions?.[definition.key] ?? definition.description}
+                update={update}
+              />
+              <div className='verdant-form-group-linkbar'>
                   <code className='verdant-public-url'>{formLink(definition.key)}</code>
                   <div className='verdant-form-group-actions'><Button type='button' variant='outline' size='sm' onClick={() => copyText(formLink(definition.key))}><Copy size={14} />{<LocalizedText text={"Copiar link"} leadingSpace />}</Button><Button asChild type='button' variant='ghost' size='sm'><a href={formLink(definition.key)} target='_blank' rel='noreferrer'><ExternalLink size={14} />{<LocalizedText text={"Abrir página"} leadingSpace />}</a></Button></div>
                 </div>
@@ -906,6 +912,38 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   )
 }
 
+function FormDescriptionEditor({ formKey, description, update }: { formKey: FormKey; description: string; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
+  const [draft, setDraft] = useState(description)
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const saved = await update((state) => ({
+      ...state,
+      formDescriptions: { ...state.formDescriptions, [formKey]: draft.trim() || FORM_DEFS.find((item) => item.key === formKey)?.description || '' },
+    }))
+    if (saved) toast.success('Texto principal salvo para este formulário.', { duration: 10000 })
+  }
+
+  return (
+    <form className='grid gap-3 rounded-lg border bg-muted/20 p-4' onSubmit={save}>
+      <div>
+        <label htmlFor={`form-description-${formKey}`} className='text-sm font-semibold'><LocalizedText text='Texto principal do formulário' /></label>
+        <p className='mt-1 text-xs text-muted-foreground'><LocalizedText text='Edite aqui a mensagem exibida no topo do formulário público. Valores, horários e prazos continuam configurados por evento abaixo.' /></p>
+      </div>
+      <textarea
+        id={`form-description-${formKey}`}
+        className='min-h-48 w-full rounded-md border bg-background p-3 text-sm leading-relaxed'
+        maxLength={3000}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <div className='flex justify-end'>
+        <Button type='submit' size='sm'><LocalizedText text='Salvar texto do formulário' /></Button>
+      </div>
+    </form>
+  )
+}
+
 function FormConfigEditor({ config, event, data, update }: { config: FormConfig; event?: VerdantEvent; data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
   const [draft, setDraft] = useState(config)
   // Keep the local editor draft in sync when the selected form configuration changes.
@@ -930,7 +968,7 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
       return
     }
     const saved = await update((state) => ({ ...state, forms: state.forms.map((item) => item.id === draft.id ? draft : item) }))
-    setMessage(saved ? 'Regras salvas para esta data.' : '')
+    if (saved) toast.success('Regras da lista salvas para esta data.', { duration: 10000 })
   }
 
   return (
@@ -1328,7 +1366,6 @@ function PeoplePage({ kind, data, update }: { kind: Person['kind']; data: Verdan
   const [filters, setFilters] = useState({ name: '', phone: '', email: '', social: '', event: '', status: '' })
   const [sortKey, setSortKey] = useState<PeopleSortKey>('name')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
-  const [notice, setNotice] = useState('')
   const activeEvents = data.events.filter((event) => event.active).sort((a, b) => a.date.localeCompare(b.date))
   const allPeople = data.people.filter((person) => person.kind === kind)
   const filteredPeople = allPeople.filter((person) => {
@@ -1357,7 +1394,6 @@ function PeoplePage({ kind, data, update }: { kind: Person['kind']; data: Verdan
 
   async function addPerson(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setNotice('')
     const form = event.currentTarget
     const values = new FormData(form)
     const name = String(values.get('name') ?? '').trim()
@@ -1366,17 +1402,16 @@ function PeoplePage({ kind, data, update }: { kind: Person['kind']; data: Verdan
     const saved = await update((state) => ({ ...state, people: [...state.people, item] }))
     if (!saved) return
     form.reset()
-    setNotice(`${singular} cadastrado. Agora marque os eventos em que participará.`)
+    toast.success(`${singular} cadastrado. Agora marque os eventos em que participará.`, { duration: 10000 })
   }
 
   return (
     <>
       <SectionHeading section={kind === 'DJ' ? 'djs' : 'influencers'} />
-      {notice && <div role='status' aria-live='polite' className='verdant-flash'>{notice}</div>}
       <div className='verdant-catalog-intro'><div className='verdant-icon-tile'>{kind === 'DJ' ? <Headphones size={19} /> : <Megaphone size={19} />}</div><div><b>{<LocalizedText text={"Cadastro mestre"} />}</b><p>{<LocalizedText text={"Desvincular de uma data não exclui o cadastro. Profissionais inativos não aparecem em novos formulários."} />}</p></div><span>{allPeople.length} cadastrados</span></div>
       <Card>
         <CardHeader><CardTitle>Novo {singular}</CardTitle><CardDescription>{<LocalizedText text={"Nome obrigatório; contato e redes sociais são opcionais."} />}</CardDescription></CardHeader>
-        <CardContent><form className='verdant-new-person' onSubmit={addPerson} onChange={() => setNotice('')}><label className='verdant-field'>{<LocalizedText text={"Nome ou nome artístico"} />}<input name='name' required maxLength={120} placeholder='Nome para exibição' /></label><label className='verdant-field'>{<LocalizedText text={"WhatsApp"} />}<input name='phone' type='tel' placeholder='Com DDD' /></label><label className='verdant-field'>{<LocalizedText text={"E-mail"} />}<input name='email' type='email' placeholder='contato@exemplo.com' /></label><label className='verdant-field'>{<LocalizedText text={"Instagram"} />}<input name='instagram' placeholder='@perfil' /></label><Button type='submit'><Plus size={15} />{<LocalizedText text={"Cadastrar"} leadingSpace />}</Button></form></CardContent>
+        <CardContent><form className='verdant-new-person' onSubmit={addPerson}><label className='verdant-field'>{<LocalizedText text={"Nome ou nome artístico"} />}<input name='name' required maxLength={120} placeholder='Nome para exibição' /></label><label className='verdant-field'>{<LocalizedText text={"WhatsApp"} />}<input name='phone' type='tel' placeholder='Com DDD' /></label><label className='verdant-field'>{<LocalizedText text={"E-mail"} />}<input name='email' type='email' placeholder='contato@exemplo.com' /></label><label className='verdant-field'>{<LocalizedText text={"Instagram"} />}<input name='instagram' placeholder='@perfil' /></label><Button type='submit'><Plus size={15} />{<LocalizedText text={"Cadastrar"} leadingSpace />}</Button></form></CardContent>
       </Card>
       <div className='verdant-list-heading'><h2>{<LocalizedText text={"Profissionais cadastrados"} />}</h2><span>{people.length} {<LocalizedText text={"exibidos"} />}</span></div>
       <div className='verdant-column-filter-bar' aria-label={getCurrentLanguage() === 'en' ? 'Filter professionals by column' : 'Filtrar profissionais por coluna'}>
@@ -1406,7 +1441,6 @@ function PeoplePage({ kind, data, update }: { kind: Person['kind']; data: Verdan
 }
 
 function PersonEditor({ person, events, people, update }: { person: Person; events: VerdantEvent[]; people: Person[]; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
-  const [notice, setNotice] = useState('')
   const [active, setActive] = useState(person.active)
   const [eventIds, setEventIds] = useState(person.eventIds)
   const [details, setDetails] = useState<Record<string, EventDetails>>(person.eventDetails ?? {})
@@ -1430,12 +1464,11 @@ function PersonEditor({ person, events, people, update }: { person: Person; even
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setNotice('')
     const saved = await update((state) => ({
       ...state,
       people: state.people.map((item) => item.id === person.id ? { ...item, ...profile, active, eventIds, eventDetails: details } : item),
     }))
-    setNotice(saved ? 'Cadastro e vínculos salvos.' : '')
+    if (saved) toast.success('Cadastro e vínculos salvos.', { duration: 10000 })
   }
 
   return (
@@ -1448,7 +1481,7 @@ function PersonEditor({ person, events, people, update }: { person: Person; even
         <span className='verdant-person-cell'>{linkedCount}</span>
         <span className={`verdant-status ${person.active ? 'is-open' : ''}`}>{person.active ? 'Ativo' : 'Inativo'}</span>
       </summary>
-      <form className='verdant-person-form' onSubmit={save} onChange={() => setNotice('')}>
+      <form className='verdant-person-form' onSubmit={save}>
         <div className='verdant-config-fields'>
           <label className='verdant-field'>{<LocalizedText text={"Nome / nome artístico"} />}<input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} required /></label>
           <label className='verdant-field'>{<LocalizedText text={"WhatsApp"} />}<input value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
@@ -1470,7 +1503,7 @@ function PersonEditor({ person, events, people, update }: { person: Person; even
             </div>
           })}
         </div>
-        <div className='verdant-config-footer'><small role='status' aria-live='polite' className={notice ? 'verdant-save-notice' : ''}>{notice}</small><Button type='submit' size='sm'>{<LocalizedText text={"Salvar cadastro e vínculos"} />}</Button></div>
+        <div className='verdant-config-footer'><span /><Button type='submit' size='sm'>{<LocalizedText text={"Salvar cadastro e vínculos"} />}</Button></div>
       </form>
     </details>
   )

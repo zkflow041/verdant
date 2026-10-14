@@ -1,6 +1,7 @@
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { SlidersHorizontal, ArrowUpAZ, ArrowDownAZ } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -67,7 +68,6 @@ export function Apps() {
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
   const [settingsError, setSettingsError] = useState('')
-  const [settingsNotice, setSettingsNotice] = useState('')
   const [gmailSecret, setGmailSecret] = useState('')
   const [telegramToken, setTelegramToken] = useState('')
   const [clearGmailSecret, setClearGmailSecret] = useState(false)
@@ -97,7 +97,6 @@ export function Apps() {
   async function saveIntegrationSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSettingsError('')
-    setSettingsNotice('')
     setSettingsSaving(true)
     try {
       const response = await fetch('/api/admin/integrations', {
@@ -123,7 +122,7 @@ export function Apps() {
       setTelegramToken('')
       setClearGmailSecret(false)
       setClearTelegramToken(false)
-      setSettingsNotice(translate('Configurações salvas.'))
+      toast.success(translate('Configurações salvas.'), { duration: 10000 })
     } catch (error) {
       setSettingsError(error instanceof Error ? translate(error.message) : translate('Não foi possível salvar as configurações.'))
     } finally {
@@ -204,7 +203,6 @@ export function Apps() {
             </div>
             <p className='text-xs text-muted-foreground'><LocalizedText text='Gmail e Telegram permanecem inativos até que os fluxos de autorização sejam implementados. Segredos informados são armazenados criptografados e não ativam sincronização nem envio de mensagens.' /></p>
             {settingsError && <p role='alert' className='text-sm text-destructive'>{settingsError}</p>}
-            {settingsNotice && <p role='status' className='text-sm text-emerald-700'>{settingsNotice}</p>}
             <Button type='submit' disabled={settingsSaving}>{settingsSaving ? translate('Salvando…') : translate('Salvar configurações')}</Button>
           </form>}
         </details>}

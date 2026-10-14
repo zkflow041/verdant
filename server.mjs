@@ -997,7 +997,7 @@ function publicFormData(state, slug) {
     eventIds: linkedEvents.filter((id) => eventIds.has(id)),
     eventDetails: Object.fromEntries(Object.entries(eventDetails || {}).filter(([id]) => eventIds.has(id))),
   })) : []
-  return { key, events, forms: configs, people }
+  return { key, description: state.formDescriptions?.[key] || '', events, forms: configs, people }
 }
 
 async function bodyJson(request, maxBytes = 1_000_000) {

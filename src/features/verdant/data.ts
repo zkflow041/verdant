@@ -89,6 +89,7 @@ export type VerdantState = {
   updatedAt: string
   events: VerdantEvent[]
   forms: FormConfig[]
+  formDescriptions?: Partial<Record<FormKey, string>>
   people: Person[]
   registrations: Registration[]
 }
@@ -142,21 +143,21 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
     icon: '/images/form-icons/lovers.webp',
     title: 'Lista Canal Lover Verdant',
     description:
-      'Garanta seu valor especial para curtir a Verdant. Selecione uma data disponível para consultar o valor, o horário e o prazo da lista. É permitido um cadastro por pessoa. Informe seu nome completo conforme o documento, WhatsApp com DDD e apresente um documento oficial com foto na entrada. A inscrição é válida somente para o evento selecionado e conforme as condições exibidas no formulário. Entrada permitida somente para maiores de 18 anos.',
+      'Sua próxima noite na Verdant começa aqui! 💚\n\nComo funciona:\n• Selecione o evento e confira as condições da lista.\n• Preencha com teu nome completinho, igual ao documento — um nome por resposta.\n• O valor da lista vira consumação para curtir a noite.\n\nNão esquece o documento com foto e fica de olho no horário, hein? 🪩\n\n🔞 Entrada somente para maiores de 18 anos.',
   },
   {
     key: 'VIP',
     icon: '/images/form-icons/vip.webp',
     title: 'Lista VIP Verdant',
     description:
-      'Pessoas trans e artistas Drag podem solicitar inclusão na Lista VIP dos eventos habilitados. A entrada VIP é gratuita e liberada após o período de open bar. Para validar a inclusão, apresente-se à equipe responsável após o encerramento desse período. Artistas Drag devem estar montadas e produzidas no momento da entrada. Selecione uma data disponível e confira as condições específicas do evento. A inscrição é individual. Entrada permitida somente para maiores de 18 anos.',
+      'Seu encontro com a Verdant tem lugar aqui! 💜\n\nEsta lista é destinada a pessoas trans e artistas Drag.\n\nComo funciona:\n• Selecione o evento e preencha seus dados.\n• A entrada gratuita é liberada após o encerramento do Open Bar.\n• Apresente-se à equipe responsável para validar sua entrada.\n\nArtistas Drag devem estar montadas e produzidas no momento da entrada.\n\nNão esquece o documento oficial com foto! ✨\n\n🔞 Entrada somente para maiores de 18 anos.',
   },
   {
     key: 'ANIVERSARIO',
     icon: '/images/form-icons/aniversario.webp',
     title: 'Lista de Aniversário Verdant',
     description:
-      'Celebre seu aniversário na Verdant! A pessoa aniversariante tem entrada VIP gratuita, conforme as condições do evento. A disponibilidade da área VIP na Pista Sky depende de ela estar aberta e da capacidade da casa. O benefício não é válido em festas especiais. Sexta-feira: até 15 convidados, que pagam o valor de portaria vigente; com 10 convidados confirmados, consulte a condição do combo B-Day; válido até 01h. Sábado: até 10 convidados, com R$ 50 de consumação por convidado; válido das 23h à 01h. Envie a lista até 15h do dia do evento. Confira os nomes antes de enviar, pois a lista não pode ser alterada depois do envio. A pessoa aniversariante deve apresentar documento oficial com foto. É permitido levar um bolo e entregá-lo a um segurança para guardar na geladeira. Entrada permitida somente para maiores de 18 anos.',
+      'Celebre seu aniversário na Verdant! 🎉💚\n\nChegou a sua vez de brilhar e reunir os amigos para uma noite especial.\n\nComo funciona:\n• Selecione o evento e confira os benefícios da data.\n• Informe seu aniversário e os nomes dos convidados.\n• Confira tudo antes de enviar: a lista não pode ser alterada depois.\n\n🎂 Pode trazer seu bolo favorito!\n\nO acesso à área VIP da SKY depende da abertura e da capacidade do espaço. Esse benefício não se aplica a festas especiais.\n\nNão esquece o documento oficial com foto! ✨\n\n🔞 Entrada somente para maiores de 18 anos.\n\nQuintas e domingos: não há lista de aniversário; o aniversariante do dia recebe entrada gratuita.',
   },
 ]
 
