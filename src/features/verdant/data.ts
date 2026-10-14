@@ -98,8 +98,10 @@ export const REGISTRATIONS_VISIBLE_FROM = '2026-10-13'
 
 export function visibleRegistrations(state: Pick<VerdantState, 'events' | 'registrations'>) {
   const activeEvents = new Set(state.events.filter((event) => event.active).map((event) => event.id))
+  const currentEvents = new Set(state.events.filter((event) => event.active && event.date >= REGISTRATIONS_VISIBLE_FROM).map((event) => event.id))
   const from = new Date(`${REGISTRATIONS_VISIBLE_FROM}T00:00:00-03:00`).getTime()
-  return state.registrations.filter((row) => activeEvents.has(row.eventId) && new Date(row.createdAt).getTime() >= from)
+  // Eventos de hoje em diante mostram todas as inscrições; eventos antigos só as recentes.
+  return state.registrations.filter((row) => activeEvents.has(row.eventId) && (currentEvents.has(row.eventId) || new Date(row.createdAt).getTime() >= from))
 }
 
 const brazilianAreaCodes = new Set([
