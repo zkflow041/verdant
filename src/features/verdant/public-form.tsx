@@ -26,6 +26,7 @@ const keyBySlug: Record<string, FormKey> = {
   djs: 'DJS',
   influencers: 'INFLUENCIADORES',
   lover: 'LISTA_LOVERS',
+  lovers: 'LISTA_LOVERS',
   vip: 'VIP',
   aniversario: 'ANIVERSARIO',
 }

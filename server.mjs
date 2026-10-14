@@ -55,7 +55,7 @@ const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
-const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
+const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -1132,7 +1132,9 @@ async function serveStatic(request, response, pathname) {
   }
   try {
     const extension = path.extname(target)
-    const formSlug = pathname.match(/^\/lista\/([^/]+)\/?$/)?.[1]?.toLowerCase()
+    const formSlug = pathname === '/lovers' || pathname === '/lovers/'
+      ? 'lovers'
+      : pathname.match(/^\/lista\/([^/]+)\/?$/)?.[1]?.toLowerCase()
     const formMeta = formSlug ? PUBLIC_FORM_META[formSlug] : undefined
     if (extension === '.html' && formMeta && target === path.join(dist, 'index.html')) {
       const html = personalizeFormShareHtml(await readFile(target, 'utf8'), formSlug, PUBLIC_BASE_URL)

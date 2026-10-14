@@ -141,7 +141,7 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
   {
     key: 'LISTA_LOVERS',
     icon: '/images/form-icons/lovers.webp',
-    title: 'Lista Canal Lover Verdant',
+    title: 'Lista Amiga',
     description:
       'Sua próxima noite na Verdant começa aqui! 💚\n\nComo funciona:\n• Selecione o evento e confira as condições da lista.\n• Preencha com teu nome completinho, igual ao documento — um nome por resposta.\n• O valor da lista vira consumação para curtir a noite.\n\nNão esquece o documento com foto e fica de olho no horário, hein? 🪩\n\n🔞 Entrada somente para maiores de 18 anos.',
   },

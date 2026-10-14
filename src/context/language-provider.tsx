@@ -198,7 +198,7 @@ const english: Record<string, string> = {
   'Abrir Apps': 'Open Apps',
   'Lista DJs Verdant': 'Verdant DJ List',
   'Lista Influencers Verdant': 'Verdant Influencer List',
-  'Lista Canal Lover Verdant': 'Verdant Lover Channel List',
+  'Lista Amiga': 'Friend List',
   'Lista VIP Verdant': 'Verdant VIP List',
   'Lista de Aniversário Verdant': 'Verdant Birthday List',
   'As inscrições abrem na terça-feira, às 20h. Selecione o evento disponível na agenda para consultar a data, o horário e o valor da lista. Depois de escolher a data, selecione o DJ associado especificamente àquele evento. Cada evento encerra as inscrições às 19h da própria data.': 'Registration opens on Tuesdays at 8:00 PM. Select an available event to see its date, time, and list price. Then choose the DJ linked to that event. Registration closes at 7:00 PM on the event date.',
