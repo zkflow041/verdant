@@ -683,13 +683,23 @@ function EventPeopleSelector({
             <input type='search' value={query} onChange={(event) => setQuery(event.target.value)} placeholder={translate('Buscar profissional')} aria-label={translate('Buscar profissional')} />
           </label>
           <div className='verdant-professional-options'>
-            {filteredPeople.map((person) => (
-              <label className='verdant-event-list-option' key={person.id}>
-                <input type='checkbox' checked={selectedIds.includes(person.id)} onChange={(event) => togglePerson(person, event.target.checked)} />
-                <span>{person.name}</span>
-                <small className='ms-auto text-muted-foreground'><LocalizedText text={person.kind === 'DJ' ? 'DJ' : 'Influencer'} /></small>
-              </label>
-            ))}
+            {(['DJ', 'INFLUENCER'] as const).map((kind) => {
+              const group = filteredPeople.filter((person) => (person.kind === 'DJ' ? 'DJ' : 'INFLUENCER') === kind)
+              if (!group.length) return null
+              return (
+                <div key={kind} role='group' aria-label={kind === 'DJ' ? 'DJs' : 'Influencers'}>
+                  <p className='px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
+                    <LocalizedText text={kind === 'DJ' ? 'DJs' : 'Influencers'} /> ({group.length})
+                  </p>
+                  {group.map((person) => (
+                    <label className='verdant-event-list-option' key={person.id}>
+                      <input type='checkbox' checked={selectedIds.includes(person.id)} onChange={(event) => togglePerson(person, event.target.checked)} />
+                      <span>{person.name}</span>
+                    </label>
+                  ))}
+                </div>
+              )
+            })}
             {!filteredPeople.length && <p className='verdant-professional-empty'><LocalizedText text={activePeople.length ? 'Nenhum profissional encontrado.' : 'Nenhum profissional ativo cadastrado.'} /></p>}
           </div>
         </PopoverContent>
