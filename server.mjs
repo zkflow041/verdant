@@ -49,6 +49,7 @@ const ROLE_CAPABILITIES = {
 }
 const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
+const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
@@ -983,14 +984,16 @@ function publicFormData(state, slug) {
   return { key, events, forms: configs, people }
 }
 
-async function bodyJson(request) {
-  let body = ''
+async function bodyJson(request, maxBytes = 1_000_000) {
+  const chunks = []
+  let bodyBytes = 0
   for await (const chunk of request) {
-    body += chunk
-    if (body.length > 1_000_000) throw requestError('A solicitação excede o limite permitido.')
+    bodyBytes += chunk.length
+    if (bodyBytes > maxBytes) throw requestError('A solicitação excede o limite permitido.')
+    chunks.push(chunk)
   }
   try {
-    return JSON.parse(body || '{}')
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
   } catch {
     throw requestError('O corpo da solicitação contém JSON inválido.')
   }
@@ -1509,7 +1512,7 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'PUT' && url.pathname === '/api/state') {
       if (!(await requireCapability(request, response, 'business:write'))) return
-      const next = await bodyJson(request)
+      const next = await bodyJson(request, STATE_BODY_LIMIT_BYTES)
       if (!Array.isArray(next.events) || !Array.isArray(next.forms) || !Array.isArray(next.people) || !Array.isArray(next.registrations)) {
         return sendJson(response, 400, { error: 'Estrutura de dados inválida.' })
       }
