@@ -413,7 +413,7 @@
 }
 
 @media print {
-  @page { size: A4; margin: 30mm 17mm 20mm; }
+  @page { size: A4; margin: 46mm 17mm 22mm; }
   html,body { height: auto !important; min-height: 0 !important; overflow: visible !important; }
   body * { visibility: hidden !important; }
   body *:not(.verdant-report-print):not(:has(.verdant-report-print)):not(.verdant-report-print *) { display: none !important; }
@@ -421,7 +421,7 @@
   .verdant-report-print[data-active='true'] { display: block !important; position: static !important; color: #111; font-family: Arial,sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .verdant-print-letterhead { position: fixed; z-index: 0; inset: 0; width: 210mm; height: 297mm; object-fit: fill; }
   .verdant-print-content { position: relative; z-index: 1; color: #111; font-family: Arial,sans-serif; font-size: 10pt; }
-  .verdant-print-content h1 { margin: 0 0 12mm; font-size: 14pt; text-align: center; break-after: avoid; }
+  .verdant-print-content h1 { margin: 0 0 8mm; font-size: 14pt; text-align: center; break-after: avoid; }
   .verdant-print-portaria { column-count: 2; column-gap: 12mm; column-fill: balance; }
   .verdant-print-section { margin: 0 0 7mm; break-inside: auto; }
   .verdant-print-section h2 { margin: 0 0 3mm; font-size: 10pt; line-height: 1.35; break-after: avoid; }
