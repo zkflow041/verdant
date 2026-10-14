@@ -547,3 +547,100 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test('Admin Master/DEV account has full access and is hidden from the team list without affecting other users', { timeout: 45000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verdant-master-test-'))
+  const port = await freePort()
+  const makeHash = (password) => {
+    const salt = randomBytes(16)
+    const derived = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+    return `scrypt$16384$8$1$${salt.toString('hex')}$${derived.toString('hex')}`
+  }
+  const masterPassword = 'master-test-password-2026'
+  const viewerPassword = 'viewer-test-password-2026'
+  const adminPassword = 'admin-test-password-2026'
+  const env = {
+    ...process.env,
+    NODE_ENV: 'test',
+    PORT: String(port),
+    TRUST_PROXY_HOPS: '0',
+    VERDANT_USERS_JSON: JSON.stringify([
+      { username: 'team-admin', email: 'admin@example.com', role: 'admin', passwordHash: makeHash(adminPassword) },
+      { username: 'master', email: 'BRN@ScopeDeal.com.br', role: 'viewer', passwordHash: makeHash(masterPassword) },
+      { username: 'viewer', email: 'viewer@example.com', role: 'viewer', passwordHash: makeHash(viewerPassword) },
+      { username: 'eibrnof', email: 'dev@example.com', role: 'viewer', passwordHash: makeHash(masterPassword) },
+    ]),
+    VERDANT_DATA_FILE: path.join(directory, 'verdant.json'),
+    VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'),
+    VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'),
+    VERDANT_PREFERENCES_FILE: path.join(directory, 'preferences.json'),
+    VERDANT_TEAM_USERS_FILE: path.join(directory, 'team-users.json'),
+    VERDANT_CHATS_FILE: path.join(directory, 'chats.json'),
+    VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'),
+    VERDANT_INTEGRATIONS_FILE: path.join(directory, 'integrations.json'),
+    VERDANT_INTEGRATION_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  }
+  for (const key of ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
+  const baseUrl = `http://127.0.0.1:${port}`
+  const login = async (username, password) => {
+    const response = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),
+    })
+    assert.equal(response.status, 200)
+    return { cookie: response.headers.get('set-cookie').split(';', 1)[0], user: (await response.json()).user }
+  }
+
+  let child
+  try {
+    child = await startServer(env, port)
+    const master = await login('master', masterPassword)
+    const viewer = await login('viewer', viewerPassword)
+    const admin = await login('team-admin', adminPassword)
+    const devByUsername = await login('eibrnof', masterPassword)
+    assert.deepEqual(master.user.role, ['admin'])
+    assert.deepEqual(devByUsername.user.role, ['admin'])
+    assert.deepEqual(viewer.user.role, ['viewer'])
+    assert.equal((await fetch(`${baseUrl}/api/team`, { headers: { Cookie: devByUsername.cookie } })).status, 200)
+    const reservedUsername = await fetch(`${baseUrl}/api/team`, {
+      method: 'POST', headers: { Cookie: admin.cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Impostor', username: 'eibrnof', email: 'other@example.com', password: 'impostor-password-2026' }),
+    })
+    assert.equal(reservedUsername.status, 409)
+
+    for (const [session, expected] of [[master, 200], [admin, 200], [viewer, 403]]) {
+      assert.equal((await fetch(`${baseUrl}/api/team`, { headers: { Cookie: session.cookie } })).status, expected)
+      assert.equal((await fetch(`${baseUrl}/api/admin/integrations`, { headers: { Cookie: session.cookie } })).status, expected)
+    }
+
+    for (const session of [master, admin]) {
+      const team = (await (await fetch(`${baseUrl}/api/team`, { headers: { Cookie: session.cookie } })).json()).users
+      assert.deepEqual(team.map((user) => user.username).sort(), ['team-admin', 'viewer'])
+      const assignees = (await (await fetch(`${baseUrl}/api/team/assignees`, { headers: { Cookie: session.cookie } })).json()).users
+      assert.equal(assignees.some((user) => user.username === 'master'), false)
+    }
+    const viewerAssignees = await fetch(`${baseUrl}/api/team/assignees`, { headers: { Cookie: viewer.cookie } })
+    assert.equal(viewerAssignees.status, 200)
+    assert.equal((await viewerAssignees.json()).users.some((user) => user.username === 'master'), false)
+
+    const editMaster = await fetch(`${baseUrl}/api/team/master`, {
+      method: 'PUT', headers: { Cookie: admin.cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Hacked', email: 'x@example.com', active: false, role: 'viewer' }),
+    })
+    assert.equal(editMaster.status, 404)
+
+    const claimEmail = await fetch(`${baseUrl}/api/team`, {
+      method: 'POST', headers: { Cookie: admin.cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Impostor', username: 'impostor', email: 'brn@scopedeal.com.br', password: 'impostor-password-2026' }),
+    })
+    assert.equal(claimEmail.status, 409)
+    const stealEmail = await fetch(`${baseUrl}/api/team/viewer`, {
+      method: 'PUT', headers: { Cookie: admin.cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: 'Viewer', email: 'brn@scopedeal.com.br', active: true, role: 'viewer' }),
+    })
+    assert.equal(stealEmail.status, 409)
+    assert.deepEqual((await login('viewer', viewerPassword)).user.role, ['viewer'])
+  } finally {
+    await stopServer(child)
+    await rm(directory, { recursive: true, force: true })
+  }
+})

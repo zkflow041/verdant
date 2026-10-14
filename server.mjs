@@ -24,6 +24,8 @@ const integrationsPath = process.env.VERDANT_INTEGRATIONS_FILE || path.join(root
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
+const MASTER_ADMIN_EMAIL = 'brn@scopedeal.com.br'
+const MASTER_ADMIN_USERNAME = 'eibrnof'
 const USER_ROLES = new Set(['admin', 'operator', 'viewer'])
 const ROLE_CAPABILITIES = {
   admin: new Set(['*']),
@@ -751,11 +753,25 @@ async function configuredUsers() {
     : users.some((user) => user.active !== false && user.role === 'admin') ? null : legacyBootstrapUser
   if (bootstrapUser) bootstrapUser.role = 'admin'
 
+  // Identidade Admin Master/DEV: só vale para uma conta já configurada (com hash de senha) no servidor.
+  for (const user of users) {
+    if (isMasterAdminAccount(user)) {
+      user.role = 'admin'
+      user.masterAdmin = true
+    }
+  }
+
   return users
 }
 
+function isMasterAdminAccount(user) {
+  const email = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : ''
+  const username = typeof user?.username === 'string' ? user.username.trim().toLowerCase() : ''
+  return email === MASTER_ADMIN_EMAIL || username === MASTER_ADMIN_USERNAME
+}
+
 function publicTeamUsers(users, includeInactive = false) {
-  return users.filter((user) => includeInactive || user.active !== false).map((user) => ({
+  return users.filter((user) => user.masterAdmin !== true && (includeInactive || user.active !== false)).map((user) => ({
     username: String(user.username || user.loginUsername || user.email?.split('@')[0] || ''),
     displayName: String(user.displayName || user.name || user.username || user.email?.split('@')[0] || ''),
     email: String(user.email || ''),
@@ -1215,6 +1231,7 @@ const server = createServer(async (request, response) => {
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(response, 400, { error: 'Informe um e-mail válido. Qualquer domínio é aceito.' })
       if (password.length < 12 || password.length > 128) return sendJson(response, 400, { error: 'A senha deve ter entre 12 e 128 caracteres.' })
       if (!USER_ROLES.has(role)) return sendJson(response, 400, { error: 'Selecione um perfil de acesso válido.' })
+      if (username === MASTER_ADMIN_USERNAME || email === MASTER_ADMIN_EMAIL) return sendJson(response, 409, { error: 'Este identificador é reservado.' })
       const hash = await passwordHash(password)
       const result = await queueTeamUserMutation(async () => {
         const users = await configuredUsers()
@@ -1259,13 +1276,23 @@ const server = createServer(async (request, response) => {
           error.status = 404
           throw error
         }
+        if (current.masterAdmin === true) {
+          const error = new Error('Este usuário não foi encontrado.')
+          error.status = 404
+          throw error
+        }
+        if (email === MASTER_ADMIN_EMAIL) {
+          const error = new Error('Este e-mail é reservado.')
+          error.status = 409
+          throw error
+        }
         const role = requestedRole === undefined ? current.role : String(requestedRole)
         if (String(process.env.VERDANT_ADMIN_USERNAME || '').trim().toLowerCase() === targetUsername && role !== 'admin') {
           const error = new Error('O perfil da conta administradora definida no servidor deve ser alterado na configuração do ambiente.')
           error.status = 409
           throw error
         }
-        if (current.role === 'admin' && (role !== 'admin' || !active) && users.filter((user) => user.role === 'admin' && user.active !== false).length <= 1) {
+        if (current.role === 'admin' && (role !== 'admin' || !active) && users.filter((user) => user.role === 'admin' && user.active !== false && user.masterAdmin !== true).length <= 1) {
           const error = new Error('Não é possível remover ou desativar a última conta administradora ativa.')
           error.status = 409
           throw error
