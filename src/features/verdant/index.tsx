@@ -28,6 +28,7 @@ import {
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Calendar } from '@/components/ui/calendar'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { Search as GlobalSearch } from '@/components/search'
@@ -87,6 +88,11 @@ const isoDate = (date: Date) => {
   const m = String(date.getMonth() + 1).padStart(2, '0')
   const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
+}
+
+const localDateFromIso = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day)
 }
 
 const compactDate = (date: string) => {
@@ -266,6 +272,8 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
   const { language, translate } = useLanguage()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [newDate, setNewDate] = useState('')
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date())
+  const [calendarDate, setCalendarDate] = useState(() => isoDate(new Date()))
   const [notice, setNotice] = useState('')
   const [draftConfigs, setDraftConfigs] = useState<FormConfig[]>([])
   const [draftProfessionalIds, setDraftProfessionalIds] = useState<string[]>([])
@@ -273,12 +281,25 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
   const [copiedFormKeys, setCopiedFormKeys] = useState<FormKey[]>([])
   const selected = data.events.find((event) => event.id === selectedId)
   const draftDate = selected?.date ?? newDate
-  const creatingEvent = !selected && !!draftDate
+  const dateEvents = data.events.filter((event) => event.date === calendarDate)
+
+  function setCalendarFocus(date: string) {
+    setCalendarDate(date)
+    const [year, month, day] = date.split('-').map(Number)
+    setCalendarMonth(new Date(year, month - 1, day))
+  }
+
+  function selectEvent(event: VerdantEvent) {
+    setSelectedId(event.id)
+    setNewDate('')
+    setCalendarFocus(event.date)
+  }
 
   function startNewEvent(date: string) {
     setNotice('')
     setSelectedId(null)
     setNewDate(date)
+    setCalendarFocus(date)
     setDraftConfigs(makeConfigs(makeEvent(date, '')))
     setDraftProfessionalIds([])
     setDraftProfessionalDetails({})
@@ -288,6 +309,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
   function changeNewEventDate(date: string) {
     const previousDefaultOpenAt = newDate ? openingDateFor(newDate) : ''
     setNewDate(date)
+    if (date) setCalendarFocus(date)
     setDraftConfigs((current) => current.map((config) => config.openAt === previousDefaultOpenAt
       ? { ...config, openAt: openingDateFor(date) }
       : config))
@@ -391,6 +413,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
       }))
     }
     if (!saved) return
+    setCalendarFocus(date)
     if (item) {
       setSelectedId(item.id)
       setNewDate('')
@@ -428,28 +451,28 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                 const opened = data.forms.filter((form) => form.eventId === event.id && isOpen(data, form.key, event.id)).length
                 const count = data.registrations.filter((row) => row.eventId === event.id).length
                 const linkedLists = FORM_DEFS.filter((form) => data.forms.some((item) => item.eventId === event.id && item.key === form.key && item.enabled)).map((form) => translate(form.title))
-                return <button type='button' className={`verdant-event-row ${selectedId === event.id ? 'selected' : ''}`} key={event.id} onClick={() => { setSelectedId(event.id); setNewDate('') }}><div className='verdant-event-datebox'><b>{event.date.slice(8, 10)}</b><small>{event.date.slice(5, 7)}</small></div><div className='verdant-event-row-name'><b>{event.name}</b><span>{weekday(event.date)} · {compactDate(event.date)}{event.eventTime ? ` · ${event.eventTime}` : ''}</span><span>{translate('Listas:')} {linkedLists.join(' · ') || translate('Nenhuma vinculada')}</span></div><span className={`verdant-status ${event.active ? 'is-open' : ''}`}>{translate(event.active ? 'Ativo' : 'Arquivado')}</span><span className='verdant-event-meta'>{language === 'en' ? `${opened} open options · ${count} registrations` : `${opened} opções abertas · ${count} inscrições`}</span></button>
+                return <button type='button' className={`verdant-event-row ${selectedId === event.id ? 'selected' : ''}`} key={event.id} onClick={() => selectEvent(event)}><div className='verdant-event-datebox'><b>{event.date.slice(8, 10)}</b><small>{event.date.slice(5, 7)}</small></div><div className='verdant-event-row-name'><b>{event.name}</b><span>{weekday(event.date)} · {compactDate(event.date)}{event.eventTime ? ` · ${event.eventTime}` : ''}</span><span>{translate('Listas:')} {linkedLists.join(' · ') || translate('Nenhuma vinculada')}</span></div><span className={`verdant-status ${event.active ? 'is-open' : ''}`}>{translate(event.active ? 'Ativo' : 'Arquivado')}</span><span className='verdant-event-meta'>{language === 'en' ? `${opened} open options · ${count} registrations` : `${opened} opções abertas · ${count} inscrições`}</span></button>
               })}
               {!data.events.length && <div className='verdant-empty-state'><CalendarDays size={26} /><p><LocalizedText text='Nenhum evento cadastrado ainda.' /></p></div>}
             </div>
           </CardContent>
         </Card>
 
-        <Card className='verdant-event-editor'>
+        <Card className={`verdant-event-editor ${!selected && !draftDate ? 'verdant-calendar-preview' : ''}`}>
+          {selected || draftDate ? <>
           <CardHeader>
             <div className='verdant-event-editor-heading'>
               <div>
                 <CardTitle>{selected ? 'Editar evento' : draftDate ? 'Novo evento' : 'Selecione um evento'}</CardTitle>
                 <CardDescription>{selected ? 'Alterar a data não apaga inscrições ou vínculos.' : <LocalizedText text={"Configure as listas e os profissionais desta data antes de criar o evento."} />}</CardDescription>
               </div>
-              {creatingEvent && <Button type='button' variant='outline' onClick={() => { setNewDate(''); setDraftConfigs([]); setDraftProfessionalIds([]); setDraftProfessionalDetails({}); setCopiedFormKeys([]) }}><ArrowLeft size={15} />{<LocalizedText text={"Voltar ao calendário"} leadingSpace />}</Button>}
+              <Button type='button' variant='outline' onClick={() => { setSelectedId(null); setNewDate(''); setDraftConfigs([]); setDraftProfessionalIds([]); setDraftProfessionalDetails({}); setCopiedFormKeys([]) }}><ArrowLeft size={15} />{<LocalizedText text={"Voltar ao calendário"} leadingSpace />}</Button>
             </div>
           </CardHeader>
           <CardContent>
-            {selected || draftDate ? (
               <form className='verdant-form-stack' onSubmit={saveEvent} onChange={() => setNotice('')} key={selected?.id ?? 'new'}>
                 <label className='verdant-field'>{<LocalizedText text={"Nome do evento"} />}<input name='name' required maxLength={120} defaultValue={selected?.name ?? ''} placeholder='Nome da festa' /></label>
-                <label className='verdant-field'>{<LocalizedText text={"Data"} />}<input name='date' type='date' required value={draftDate} onChange={(event) => !selected && changeNewEventDate(event.target.value)} /></label>
+                <label className='verdant-field'>{<LocalizedText text={"Data"} />}<input name='date' type='date' required defaultValue={selected?.date} value={selected ? undefined : draftDate} onChange={(event) => !selected && changeNewEventDate(event.target.value)} /></label>
                 <label className='verdant-field'>{<LocalizedText text={"Horário do evento"} />}<input name='eventTime' type='time' defaultValue={selected?.eventTime ?? ''} /></label>
                 <label className='verdant-field'>{<LocalizedText text={"Valor de entrada do evento"} />}<input name='entryValue' type='number' min='0' step='0.01' defaultValue={selected?.entryValue ?? ''} placeholder='A informar' /><small className='text-muted-foreground'>O valor mostrado na lista pública é configurado separadamente em Formulários.</small></label>
                 <label className='verdant-field'>{<LocalizedText text={"Timbrado dos relatórios"} />}<select name='letterheadId' defaultValue={selected?.letterheadId ?? ''}><option value=''>{<LocalizedText text={"Sem timbrado"} />}</option><option value='variacao-1'>{<LocalizedText text={"Modelo 1 · faixa superior tricolor"} />}</option><option value='variacao-2'>{<LocalizedText text={"Modelo 2 · logo central"} />}</option><option value='variacao-3'>{<LocalizedText text={"Modelo 3 · faixa compacta"} />}</option><option value='variacao-4'>{<LocalizedText text={"Modelo 4 · logo à direita"} />}</option></select></label>
@@ -504,10 +527,55 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                 <Button type='submit'>{selected ? 'Salvar evento' : 'Criar evento'}</Button>
                 {selected && <Button type='button' variant='outline' onClick={archiveSelected}><Archive size={15} />{selected.active ? 'Arquivar evento' : 'Reativar evento'}</Button>}
               </form>
-            ) : (
-              <div className='verdant-empty-state'><CalendarDays size={26} /><p>{<LocalizedText text={"Escolha uma data no calendário ou crie um evento."} />}</p></div>
-            )}
           </CardContent>
+          </> : <>
+            <CardHeader>
+              <CardTitle><LocalizedText text='Calendário mensal' /></CardTitle>
+              <CardDescription><LocalizedText text='As datas com eventos estão destacadas. Selecione uma para ver os detalhes.' /></CardDescription>
+            </CardHeader>
+            <CardContent className='verdant-month-calendar-content'>
+              <Calendar
+                mode='single'
+                month={calendarMonth}
+                onMonthChange={setCalendarMonth}
+                selected={localDateFromIso(calendarDate)}
+                onSelect={(date) => date && setCalendarDate(isoDate(date))}
+                modifiers={{
+                  hasEvents: data.events.map((event) => localDateFromIso(event.date)),
+                  hasActiveEvents: data.events.filter((event) => event.active).map((event) => localDateFromIso(event.date)),
+                }}
+                modifiersClassNames={{
+                  hasEvents: 'verdant-calendar-has-event',
+                  hasActiveEvents: 'verdant-calendar-has-active-event',
+                }}
+                className='verdant-month-calendar'
+                showOutsideDays
+              />
+              <div className='verdant-calendar-date-events'>
+                <div className='verdant-calendar-date-heading'>
+                  <div>
+                    <b>{new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric' }).format(localDateFromIso(calendarDate))}</b>
+                    <span>{weekday(calendarDate)}</span>
+                  </div>
+                    <span>{language === 'en' ? `${dateEvents.length} ${dateEvents.length === 1 ? 'event' : 'events'}` : `${dateEvents.length} ${dateEvents.length === 1 ? 'evento' : 'eventos'}`}</span>
+                  </div>
+                  {dateEvents.length ? (
+                    dateEvents.map((event) => (
+                    <button type='button' key={event.id} className='verdant-calendar-date-event' onClick={() => selectEvent(event)}>
+                      <span className={`verdant-calendar-event-marker ${event.active ? 'active' : ''}`} />
+                      <span><b>{event.name}</b><small>{event.eventTime || translate('Horário a definir')}</small></span>
+                      <span className={`verdant-status ${event.active ? 'is-open' : ''}`}>{translate(event.active ? 'Ativo' : 'Arquivado')}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className='verdant-calendar-no-events'>
+                    <span><LocalizedText text='Nenhum evento nesta data.' /></span>
+                    <Button type='button' size='sm' variant='outline' onClick={() => startNewEvent(calendarDate)}><Plus size={15} /><LocalizedText text='Criar evento nesta data' leadingSpace /></Button>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </>}
         </Card>
       </div>
     </>
