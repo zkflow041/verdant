@@ -646,16 +646,38 @@ function EventPeopleSelector({
   selectedIds: string[]
   onChange: (ids: string[]) => void
 }) {
+  return (
+    <fieldset className='verdant-event-list-selection'>
+      <legend><LocalizedText text='DJs e Influencers desta data' /></legend>
+      <p><LocalizedText text='Escolha os profissionais ativos que devem aparecer nas listas deste evento.' /></p>
+      <EventPeopleCategorySelector kind='DJ' people={people} selectedIds={selectedIds} onChange={onChange} />
+      <EventPeopleCategorySelector kind='INFLUENCER' people={people} selectedIds={selectedIds} onChange={onChange} />
+    </fieldset>
+  )
+}
+
+function EventPeopleCategorySelector({
+  kind,
+  people,
+  selectedIds,
+  onChange,
+}: {
+  kind: 'DJ' | 'INFLUENCER'
+  people: Person[]
+  selectedIds: string[]
+  onChange: (ids: string[]) => void
+}) {
   const { translate } = useLanguage()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const activePeople = people
-    .filter((person) => person.active)
+  const label = kind === 'DJ' ? 'DJs' : 'Influencers'
+  const categoryPeople = people
+    .filter((person) => person.active && (person.kind === 'DJ' ? 'DJ' : 'INFLUENCER') === kind)
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }))
-  const filteredPeople = activePeople.filter((person) =>
+  const filteredPeople = categoryPeople.filter((person) =>
     person.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   )
-  const selectedPeople = activePeople.filter((person) => selectedIds.includes(person.id))
+  const selectedPeople = categoryPeople.filter((person) => selectedIds.includes(person.id))
 
   function togglePerson(person: Person, checked: boolean) {
     onChange(checked
@@ -664,16 +686,15 @@ function EventPeopleSelector({
   }
 
   return (
-    <fieldset className='verdant-event-list-selection'>
-      <legend><LocalizedText text='DJs e Influencers desta data' /></legend>
-      <p><LocalizedText text='Escolha os profissionais ativos que devem aparecer nas listas deste evento.' /></p>
+    <div className='mt-3 grid gap-1'>
+      <b className='text-sm'><LocalizedText text={label} /></b>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button type='button' variant='outline' className='verdant-professional-select'>
             <Headphones size={15} />
             <span>{selectedPeople.length
-              ? `${selectedPeople.length} ${translate('profissionais selecionados')}`
-              : translate('Selecionar profissionais')}</span>
+              ? `${selectedPeople.length} ${translate(kind === 'DJ' ? 'DJs selecionados' : 'Influencers selecionados')}`
+              : translate(kind === 'DJ' ? 'Selecionar DJs' : 'Selecionar Influencers')}</span>
             <ChevronDown size={15} />
           </Button>
         </PopoverTrigger>
@@ -683,35 +704,20 @@ function EventPeopleSelector({
             <input type='search' value={query} onChange={(event) => setQuery(event.target.value)} placeholder={translate('Buscar profissional')} aria-label={translate('Buscar profissional')} />
           </label>
           <div className='verdant-professional-options'>
-            {(['DJ', 'INFLUENCER'] as const).map((kind) => {
-              const group = filteredPeople.filter((person) => (person.kind === 'DJ' ? 'DJ' : 'INFLUENCER') === kind)
-              if (!group.length) return null
-              return (
-                <div key={kind} role='group' aria-label={kind === 'DJ' ? 'DJs' : 'Influencers'}>
-                  <p className='px-2 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
-                    <LocalizedText text={kind === 'DJ' ? 'DJs' : 'Influencers'} /> ({group.length})
-                  </p>
-                  {group.map((person) => (
-                    <label className='verdant-event-list-option' key={person.id}>
-                      <input type='checkbox' checked={selectedIds.includes(person.id)} onChange={(event) => togglePerson(person, event.target.checked)} />
-                      <span>{person.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )
-            })}
-            {!filteredPeople.length && <p className='verdant-professional-empty'><LocalizedText text={activePeople.length ? 'Nenhum profissional encontrado.' : 'Nenhum profissional ativo cadastrado.'} /></p>}
+            {filteredPeople.map((person) => (
+              <label className='verdant-event-list-option' key={person.id}>
+                <input type='checkbox' checked={selectedIds.includes(person.id)} onChange={(event) => togglePerson(person, event.target.checked)} />
+                <span>{person.name}</span>
+              </label>
+            ))}
+            {!filteredPeople.length && <p className='verdant-professional-empty'><LocalizedText text={categoryPeople.length ? 'Nenhum profissional encontrado.' : 'Nenhum profissional ativo cadastrado.'} /></p>}
           </div>
         </PopoverContent>
       </Popover>
-      {selectedPeople.length
-        ? (['DJ', 'INFLUENCER'] as const).map((kind) => {
-          const names = selectedPeople.filter((person) => (person.kind === 'DJ' ? 'DJ' : 'INFLUENCER') === kind).map((person) => person.name)
-          if (!names.length) return null
-          return <small className='text-muted-foreground' key={kind}><b><LocalizedText text={kind === 'DJ' ? 'DJs' : 'Influencers'} /> ({names.length}):</b> {names.join(', ')}</small>
-        })
-        : <small className='text-muted-foreground'>{translate('Nenhum profissional selecionado')}</small>}
-    </fieldset>
+      <small className='text-muted-foreground'>{selectedPeople.length
+        ? selectedPeople.map((person) => person.name).join(', ')
+        : translate('Nenhum profissional selecionado')}</small>
+    </div>
   )
 }
 
