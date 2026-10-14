@@ -704,9 +704,13 @@ function EventPeopleSelector({
           </div>
         </PopoverContent>
       </Popover>
-      <small className='text-muted-foreground'>{selectedPeople.length
-        ? selectedPeople.map((person) => person.name).join(', ')
-        : translate('Nenhum profissional selecionado')}</small>
+      {selectedPeople.length
+        ? (['DJ', 'INFLUENCER'] as const).map((kind) => {
+          const names = selectedPeople.filter((person) => (person.kind === 'DJ' ? 'DJ' : 'INFLUENCER') === kind).map((person) => person.name)
+          if (!names.length) return null
+          return <small className='text-muted-foreground' key={kind}><b><LocalizedText text={kind === 'DJ' ? 'DJs' : 'Influencers'} /> ({names.length}):</b> {names.join(', ')}</small>
+        })
+        : <small className='text-muted-foreground'>{translate('Nenhum profissional selecionado')}</small>}
     </fieldset>
   )
 }
