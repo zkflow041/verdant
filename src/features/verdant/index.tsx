@@ -25,6 +25,7 @@ import {
   Printer,
   Search,
   Settings2,
+  Trash2,
   Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -464,6 +465,29 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     if (archived) setNotice(selected.active ? 'Evento arquivado.' : 'Evento reativado.')
   }
 
+  async function deleteSelected() {
+    if (!selected) return
+    const count = data.registrations.filter((row) => row.eventId === selected.id).length
+    if (!window.confirm(`Excluir definitivamente o evento "${selected.name}", suas listas e ${count} inscrição(ões)? Esta ação não pode ser desfeita.`)) return
+    setNotice('')
+    const removedId = selected.id
+    const deleted = await update((state) => ({
+      ...state,
+      events: state.events.filter((item) => item.id !== removedId),
+      forms: state.forms.filter((form) => form.eventId !== removedId),
+      registrations: state.registrations.filter((row) => row.eventId !== removedId),
+      people: state.people.map((person) => {
+        const details = person.eventDetails ?? {}
+        if (!person.eventIds.includes(removedId) && !(removedId in details)) return person
+        const { [removedId]: _removed, ...eventDetails } = details
+        return { ...person, eventIds: person.eventIds.filter((id) => id !== removedId), eventDetails }
+      }),
+    }))
+    if (!deleted) return
+    setSelectedId(null)
+    setNotice('Evento excluído.')
+  }
+
   function closeEventEditor() {
     setSelectedId(null)
     setNewDate('')
@@ -600,6 +624,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                 {selected && <div className='verdant-editor-summary'><div><b>{data.forms.filter((form) => form.eventId === selected.id && form.enabled).length}</b><span>{<LocalizedText text={"listas habilitadas"} />}</span></div><div><b>{visibleRegistrations(data).filter((row) => row.eventId === selected.id).length}</b><span>{<LocalizedText text={"inscrições"} />}</span></div></div>}
                 <Button type='submit'>{selected ? 'Salvar evento' : 'Criar evento'}</Button>
                 {selected && <Button type='button' variant='outline' onClick={archiveSelected}><Archive size={15} />{selected.active ? 'Arquivar evento' : 'Reativar evento'}</Button>}
+                {selected && <Button type='button' variant='destructive' onClick={deleteSelected}><Trash2 size={15} />Excluir evento</Button>}
               </form>
             ) : (
               <div className='verdant-empty-state'><CalendarDays size={26} /><p>{<LocalizedText text={"Escolha uma data no calendário ou crie um evento."} />}</p></div>
