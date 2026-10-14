@@ -5,7 +5,7 @@ export function SettingsDisplay() {
   return (
     <ContentSection
       title='Exibição'
-      desc='Escolha quais áreas aparecem no menu e quais módulos são exibidos no Resumo.'
+      desc='Escolha quais áreas aparecem no menu do painel.'
     >
       <DisplayForm />
     </ContentSection>

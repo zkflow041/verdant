@@ -9,9 +9,27 @@ import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { migrateVerdantState } from '../lib/verdant-state-migration.mjs'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const serverPath = path.join(projectRoot, 'server.mjs')
+
+test('state migration adds editable list copy without changing existing events or links', async () => {
+  const seed = JSON.parse(await readFile(path.join(projectRoot, 'src', 'features', 'verdant', 'seed.json'), 'utf8'))
+  const legacy = structuredClone(seed)
+  legacy.version = 3
+  legacy.formDescriptions = { LISTA_LOVERS: 'Texto personalizado já salvo.' }
+  const original = Object.fromEntries(['events', 'forms', 'people', 'registrations'].map((key) => [key, structuredClone(legacy[key])]))
+
+  const migrated = migrateVerdantState(legacy, seed)
+
+  assert.equal(migrated.changed, true)
+  assert.equal(migrated.state.version, 4)
+  assert.equal(migrated.state.formDescriptions.LISTA_LOVERS, 'Texto personalizado já salvo.')
+  assert.equal(migrated.state.formDescriptions.VIP, seed.formDescriptions.VIP)
+  assert.equal(migrated.state.formDescriptions.ANIVERSARIO, seed.formDescriptions.ANIVERSARIO)
+  for (const key of Object.keys(original)) assert.deepEqual(migrated.state[key], original[key], `${key} must remain unchanged`)
+})
 
 async function freePort() {
   const listener = createServer()
@@ -379,6 +397,7 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
     qaPeople.push({ id: 'qa-influencer', kind: 'INFLUENCIADORES', name: 'QA Influencer', phone: '', email: '', instagram: '', notes: '', active: true, eventIds: ['qa-saturday'], eventDetails: { 'qa-saturday': { track: '', time: '', order: 1 } } })
     const qaState = {
       ...saved,
+      formDescriptions: { ...saved.formDescriptions, LISTA_LOVERS: 'Texto editado no painel para validação.' },
       events: [saturdayEvent, fridayEvent],
       forms: [...formKeys.map((key) => formConfig(key, 'qa-saturday', key !== 'LISTA_LOVERS')), formConfig('DJS', 'qa-friday')],
       people: qaPeople,
@@ -396,6 +415,8 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
       assert.equal(formResponse.status, 200)
       assert.ok((await formResponse.json()).events.some((event) => event.id === 'qa-saturday'))
     }
+    const publicLover = await (await fetch(`${baseUrl}/api/public/forms/lover`)).json()
+    assert.equal(publicLover.description, 'Texto editado no painel para validação.')
     const publicDjs = await (await fetch(`${baseUrl}/api/public/forms/djs`)).json()
     assert.equal(Object.hasOwn(publicDjs.people[0], 'active'), false)
     assert.deepEqual(publicDjs.people.find((person) => person.id === 'qa-dj-friday').eventIds, ['qa-friday'])
