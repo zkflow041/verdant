@@ -93,6 +93,15 @@ export type VerdantState = {
   registrations: Registration[]
 }
 
+// Início da contagem em produção: inscrições anteriores e de eventos arquivados ficam ocultas na tela (não são apagadas).
+export const REGISTRATIONS_VISIBLE_FROM = '2026-10-13'
+
+export function visibleRegistrations(state: Pick<VerdantState, 'events' | 'registrations'>) {
+  const activeEvents = new Set(state.events.filter((event) => event.active).map((event) => event.id))
+  const from = new Date(`${REGISTRATIONS_VISIBLE_FROM}T00:00:00-03:00`).getTime()
+  return state.registrations.filter((row) => activeEvents.has(row.eventId) && new Date(row.createdAt).getTime() >= from)
+}
+
 const brazilianAreaCodes = new Set([
   '11', '12', '13', '14', '15', '16', '17', '18', '19',
   '21', '22', '24', '27', '28',
