@@ -24,6 +24,8 @@ const integrationsPath = process.env.VERDANT_INTEGRATIONS_FILE || path.join(root
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
+const MASTER_ADMIN_EMAIL = 'brn@scopedeal.com.br'
+const MASTER_ADMIN_USERNAME = 'eibrnof'
 const USER_ROLES = new Set(['admin', 'operator', 'viewer'])
 const ROLE_CAPABILITIES = {
   admin: new Set(['*']),
@@ -49,10 +51,11 @@ const ROLE_CAPABILITIES = {
 }
 const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
+const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
-const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
+const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -750,11 +753,25 @@ async function configuredUsers() {
     : users.some((user) => user.active !== false && user.role === 'admin') ? null : legacyBootstrapUser
   if (bootstrapUser) bootstrapUser.role = 'admin'
 
+  // Identidade Admin Master/DEV: só vale para uma conta já configurada (com hash de senha) no servidor.
+  for (const user of users) {
+    if (isMasterAdminAccount(user)) {
+      user.role = 'admin'
+      user.masterAdmin = true
+    }
+  }
+
   return users
 }
 
+function isMasterAdminAccount(user) {
+  const email = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : ''
+  const username = typeof user?.username === 'string' ? user.username.trim().toLowerCase() : ''
+  return email === MASTER_ADMIN_EMAIL || username === MASTER_ADMIN_USERNAME
+}
+
 function publicTeamUsers(users, includeInactive = false) {
-  return users.filter((user) => includeInactive || user.active !== false).map((user) => ({
+  return users.filter((user) => user.masterAdmin !== true && (includeInactive || user.active !== false)).map((user) => ({
     username: String(user.username || user.loginUsername || user.email?.split('@')[0] || ''),
     displayName: String(user.displayName || user.name || user.username || user.email?.split('@')[0] || ''),
     email: String(user.email || ''),
@@ -980,17 +997,19 @@ function publicFormData(state, slug) {
     eventIds: linkedEvents.filter((id) => eventIds.has(id)),
     eventDetails: Object.fromEntries(Object.entries(eventDetails || {}).filter(([id]) => eventIds.has(id))),
   })) : []
-  return { key, events, forms: configs, people }
+  return { key, description: state.formDescriptions?.[key] || '', events, forms: configs, people }
 }
 
-async function bodyJson(request) {
-  let body = ''
+async function bodyJson(request, maxBytes = 1_000_000) {
+  const chunks = []
+  let bodyBytes = 0
   for await (const chunk of request) {
-    body += chunk
-    if (body.length > 1_000_000) throw requestError('A solicitação excede o limite permitido.')
+    bodyBytes += chunk.length
+    if (bodyBytes > maxBytes) throw requestError('A solicitação excede o limite permitido.')
+    chunks.push(chunk)
   }
   try {
-    return JSON.parse(body || '{}')
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
   } catch {
     throw requestError('O corpo da solicitação contém JSON inválido.')
   }
@@ -1034,7 +1053,7 @@ function validateSubmission(state, value) {
   const phoneInput = String(value.whatsapp || '').trim()
   const phone = phoneInput ? normalizeBrazilWhatsapp(phoneInput) : ''
   const email = String(value.email || '').trim()
-  const requiredFields = { name: true, whatsapp: true, email: true, consent: true, ...(config.requiredFields || {}) }
+  const requiredFields = { name: true, whatsapp: true, email: false, consent: true, ...(config.requiredFields || {}) }
   if ((requiredFields.name || name) && name.length < 3) throw requestError('Informe seu nome completo.')
   if ((requiredFields.whatsapp || phoneInput) && !phone) throw requestError('Informe um WhatsApp brasileiro válido com DDD.')
   if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw requestError('Informe um e-mail válido.')
@@ -1113,7 +1132,9 @@ async function serveStatic(request, response, pathname) {
   }
   try {
     const extension = path.extname(target)
-    const formSlug = pathname.match(/^\/lista\/([^/]+)\/?$/)?.[1]?.toLowerCase()
+    const formSlug = pathname === '/lovers' || pathname === '/lovers/'
+      ? 'lovers'
+      : pathname.match(/^\/lista\/([^/]+)\/?$/)?.[1]?.toLowerCase()
     const formMeta = formSlug ? PUBLIC_FORM_META[formSlug] : undefined
     if (extension === '.html' && formMeta && target === path.join(dist, 'index.html')) {
       const html = personalizeFormShareHtml(await readFile(target, 'utf8'), formSlug, PUBLIC_BASE_URL)
@@ -1212,6 +1233,7 @@ const server = createServer(async (request, response) => {
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(response, 400, { error: 'Informe um e-mail válido. Qualquer domínio é aceito.' })
       if (password.length < 12 || password.length > 128) return sendJson(response, 400, { error: 'A senha deve ter entre 12 e 128 caracteres.' })
       if (!USER_ROLES.has(role)) return sendJson(response, 400, { error: 'Selecione um perfil de acesso válido.' })
+      if (username === MASTER_ADMIN_USERNAME || email === MASTER_ADMIN_EMAIL) return sendJson(response, 409, { error: 'Este identificador é reservado.' })
       const hash = await passwordHash(password)
       const result = await queueTeamUserMutation(async () => {
         const users = await configuredUsers()
@@ -1256,13 +1278,23 @@ const server = createServer(async (request, response) => {
           error.status = 404
           throw error
         }
+        if (current.masterAdmin === true) {
+          const error = new Error('Este usuário não foi encontrado.')
+          error.status = 404
+          throw error
+        }
+        if (email === MASTER_ADMIN_EMAIL) {
+          const error = new Error('Este e-mail é reservado.')
+          error.status = 409
+          throw error
+        }
         const role = requestedRole === undefined ? current.role : String(requestedRole)
         if (String(process.env.VERDANT_ADMIN_USERNAME || '').trim().toLowerCase() === targetUsername && role !== 'admin') {
           const error = new Error('O perfil da conta administradora definida no servidor deve ser alterado na configuração do ambiente.')
           error.status = 409
           throw error
         }
-        if (current.role === 'admin' && (role !== 'admin' || !active) && users.filter((user) => user.role === 'admin' && user.active !== false).length <= 1) {
+        if (current.role === 'admin' && (role !== 'admin' || !active) && users.filter((user) => user.role === 'admin' && user.active !== false && user.masterAdmin !== true).length <= 1) {
           const error = new Error('Não é possível remover ou desativar a última conta administradora ativa.')
           error.status = 409
           throw error
@@ -1466,7 +1498,12 @@ const server = createServer(async (request, response) => {
       response.setHeader('Cache-Control', 'no-store')
       return sendJson(response, 200, { settings: integrationSettingsForAdmin(settings) })
     }
-    if (['/api/integrations/shortcuts', '/api/public/meta-pixel'].includes(url.pathname) && request.method === 'GET') {
+    if (url.pathname === '/api/public/meta-pixel' && request.method === 'GET') {
+      const pixelId = String((await readJsonFile(integrationsPath, {}))?.metaPixelId || '')
+      response.setHeader('Cache-Control', 'no-store')
+      return sendJson(response, 200, { pixelId: /^\d{5,30}$/.test(pixelId) ? pixelId : '' })
+    }
+    if (url.pathname === '/api/integrations/shortcuts' && request.method === 'GET') {
       return sendJson(response, 404, { error: 'Integração indisponível nesta versão.' })
     }
     if (request.method === 'GET' && url.pathname.startsWith('/api/public/forms/')) {
@@ -1509,7 +1546,7 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'PUT' && url.pathname === '/api/state') {
       if (!(await requireCapability(request, response, 'business:write'))) return
-      const next = await bodyJson(request)
+      const next = await bodyJson(request, STATE_BODY_LIMIT_BYTES)
       if (!Array.isArray(next.events) || !Array.isArray(next.forms) || !Array.isArray(next.people) || !Array.isArray(next.registrations)) {
         return sendJson(response, 400, { error: 'Estrutura de dados inválida.' })
       }

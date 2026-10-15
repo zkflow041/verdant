@@ -9,7 +9,20 @@ import {
   openingDateFor,
   publicProfessionalsForEvent,
   sortRows,
+  visibleRegistrations,
 } from './data'
+
+describe('inscrições visíveis', () => {
+  it('oculta eventos arquivados e inscrições anteriores ao início da contagem, sem apagá-las', () => {
+    const row = (id: string, eventId: string, createdAt: string) => ({ id, eventId, createdAt }) as never
+    const state = {
+      events: [{ id: 'a', active: true, date: '2026-10-10' }, { id: 'b', active: false, date: '2026-10-10' }, { id: 'c', active: true, date: '2026-10-15' }] as never[],
+      registrations: [row('1', 'a', '2026-10-13T12:00:00-03:00'), row('2', 'a', '2026-10-12T12:00:00-03:00'), row('3', 'b', '2026-10-13T12:00:00-03:00'), row('4', 'c', '2026-10-11T12:00:00-03:00')],
+    }
+    expect(visibleRegistrations(state).map((item: { id: string }) => item.id)).toEqual(['1', '4'])
+    expect(state.registrations).toHaveLength(4)
+  })
+})
 
 describe('regras de formulário por evento', () => {
   afterEach(() => vi.useRealTimers())

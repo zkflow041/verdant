@@ -20,11 +20,13 @@ import {
   type VerdantEvent,
 } from './data'
 import './verdant.css'
+import { loadMetaPixel, trackPixelEvent } from './meta-pixel'
 
 const keyBySlug: Record<string, FormKey> = {
   djs: 'DJS',
   influencers: 'INFLUENCIADORES',
   lover: 'LISTA_LOVERS',
+  lovers: 'LISTA_LOVERS',
   vip: 'VIP',
   aniversario: 'ANIVERSARIO',
 }
@@ -49,10 +51,19 @@ function formatRegistrationOpen(value: string) {
   return new Intl.DateTimeFormat(getCurrentLanguage(), { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).format(parsed)
 }
 
+function RequiredFieldLabel({ text, required }: { text: string; required: boolean }) {
+  return (
+    <span>
+      <LocalizedText text={text} />
+      {required && <><span aria-hidden='true' className='text-destructive'> *</span><span className='sr-only'><LocalizedText text='obrigatório' /></span></>}
+    </span>
+  )
+}
+
 export function VerdantPublicForm({ slug }: { slug: string }) {
   const { translate, language } = useLanguage()
   const key = keyBySlug[slug.toLowerCase()]
-  const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[] }>({ events: [], forms: [], people: [] })
+  const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[]; description?: string }>({ events: [], forms: [], people: [] })
   const [ready, setReady] = useState(false)
   const [serverConnected, setServerConnected] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -68,8 +79,10 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     if (!definition) return
     document.title = translate(definition.title)
     const description = document.querySelector('meta[name="description"]')
-    if (description) description.setAttribute('content', translate(definition.description))
-  }, [definition, translate])
+    if (description) description.setAttribute('content', data.description || definition.description)
+  }, [data.description, definition, translate])
+
+  useEffect(() => { void loadMetaPixel() }, [])
 
   useEffect(() => {
     let mounted = true
@@ -78,7 +91,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       try {
         const response = await fetch(`/api/public/forms/${slug.toLowerCase()}`, { cache: 'no-store' })
         if (!response.ok) throw new Error('Serviço indisponível')
-        const result = await response.json() as { events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[] }
+        const result = await response.json() as { events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[]; description?: string }
         if (mounted) {
           setData(result)
           setServerConnected(true)
@@ -190,6 +203,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
         : optionName || translate(profileType) || (key === 'LISTA_LOVERS' ? (language === 'en' ? 'Lover list' : 'Lista Lover') : key)
       setSubmissionSummary({ eventName: currentEvent.name, eventDate: currentEvent.date, selection })
       setSavedOnServer(true)
+      trackPixelEvent('Lead', { content_name: key })
       setComplete(true)
       form.reset()
       setEventId('')
@@ -211,38 +225,38 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       <div className='verdant-public-card'>
         <div className='verdant-pride-rule' />
         <div className='verdant-public-form-title'><h1>{translate(definition.title)}</h1></div>
-        <p className='verdant-public-description'>{translate(definition.description)}</p>
+        <p className='verdant-public-description'>{data.description || definition.description}</p>
+        <p className='mb-3 text-xs text-muted-foreground'><span aria-hidden='true' className='text-destructive'>*</span> <LocalizedText text='Campo obrigatório' /></p>
         {complete ? (
           <div className='verdant-public-complete'><span className='check'><Check size={26} /></span><h2>{<LocalizedText text={"Inscrição recebida"} />}</h2><p><LocalizedText text={savedOnServer ? 'Sua resposta foi salva com segurança.' : 'Não foi possível confirmar o envio.'} /></p>{submissionSummary && <dl className='verdant-submission-summary'><div><dt><LocalizedText text='Evento' /></dt><dd>{submissionSummary.eventName}</dd></div><div><dt><LocalizedText text='Data' /></dt><dd>{formatDate(submissionSummary.eventDate, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</dd></div><div><dt><LocalizedText text='Opção escolhida' /></dt><dd>{submissionSummary.selection}</dd></div></dl>}<Button className='verdant-public-primary' onClick={() => { setComplete(false); setMessage('') }}>{<LocalizedText text={"Enviar outra resposta"} />}</Button></div>
         ) : (
           <form className='verdant-public-form' onSubmit={onSubmit}>
             {!serverConnected && ready && <div role='alert' className='verdant-public-alert'>{<LocalizedText text={"Formulário temporariamente indisponível. Tente novamente em alguns instantes."} />}</div>}
-            <label className='verdant-field'>{<LocalizedText text={"Nome completo"} />}<input name='name' autoComplete='name' maxLength={160} required={requiredFieldsFor(config).name} placeholder={translate('Seu nome completo')} /></label>
-            <label className='verdant-field'>{<LocalizedText text={"WhatsApp com DDD"} />}<input name='whatsapp' type='tel' autoComplete='tel' inputMode='tel' maxLength={22} required={requiredFieldsFor(config).whatsapp} placeholder='(41) 99999-9999' /></label>
-            <label className='verdant-field'>{<LocalizedText text={"E-mail"} />}<input name='email' type='email' autoComplete='email' required={requiredFieldsFor(config).email} placeholder={translate('voce@exemplo.com')} /></label>
-            <label className='verdant-field'>{<LocalizedText text={"Selecione o evento"} />}<select name='eventId' required value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Escolha uma data aberta"} />}</option>{availableEvents.map((item) => <option key={item.id} value={item.id}>{formatDate(item.date, { weekday: 'long' })} · {item.name} · {compact(item.date)}</option>)}</select></label>
+            <label className='verdant-field'><RequiredFieldLabel text='Nome completo' required={requiredFieldsFor(config).name} /><input name='name' autoComplete='name' maxLength={160} required={requiredFieldsFor(config).name} placeholder={translate('Seu nome completo')} /></label>
+            <label className='verdant-field'><RequiredFieldLabel text='WhatsApp com DDD' required={requiredFieldsFor(config).whatsapp} /><input name='whatsapp' type='tel' autoComplete='tel' inputMode='tel' maxLength={22} required={requiredFieldsFor(config).whatsapp} placeholder='(41) 99999-9999' /></label>
+            <label className='verdant-field'><RequiredFieldLabel text='E-mail' required={requiredFieldsFor(config).email} /><input name='email' type='email' autoComplete='email' required={requiredFieldsFor(config).email} placeholder={translate('voce@exemplo.com')} /></label>
+            <label className='verdant-field'><RequiredFieldLabel text='Selecione o evento' required /><select name='eventId' required value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Escolha uma data aberta"} />}</option>{availableEvents.map((item) => <option key={item.id} value={item.id}>{formatDate(item.date, { weekday: 'long' })} · {item.name} · {compact(item.date)}</option>)}</select></label>
             {!ready && <div role='status' className='verdant-public-alert'>{<LocalizedText text={"Carregando datas disponíveis…"} />}</div>}
             {ready && serverConnected && !availableEvents.length && <div role='status' className='verdant-public-alert'>{<LocalizedText text={"Não há datas com inscrições abertas neste formulário agora. As demais listas e datas têm prazos independentes."} />}</div>}
             {event && config && <div className='verdant-event-info' aria-live='polite'>
               <div><span>{<LocalizedText text={"Data"} />}</span><b>{formatDate(event.date, { weekday: 'long', year: 'numeric' })}</b></div>
-              <div><span><LocalizedText text='Valor' /></span><b>{key === 'VIP' || key === 'ANIVERSARIO' ? translate('Entrada gratuita') : money(config.price)}{config.consumption ? ` ${translate('em consumação')}` : ''}</b></div>
-              <div><span>{<LocalizedText text={"Entrada permitida"} />}</span><b>{config.start && config.end ? `${config.start} ${language === 'en' ? 'to' : 'às'} ${config.end}` : translate('Conforme condição do evento')}</b></div>
+              <div><span><LocalizedText text='Valor da lista' /></span><b>{key === 'VIP' ? <LocalizedText text='Gratuito — VIP' /> : key === 'ANIVERSARIO' ? <LocalizedText text='Gratuito — aniversariante' /> : money(config.price)}{config.consumption ? ` ${translate('em consumação')}` : ''}</b></div>
+              <div><span><LocalizedText text='Entrada pela lista' /></span><b>{key === 'VIP' ? config.openBarTime || translate('Após o Open Bar') : config.start && config.end ? `${config.start} ${language === 'en' ? 'to' : 'às'} ${config.end}` : translate('Conforme condição do evento')}</b></div>
               <div><span>{<LocalizedText text={"Inscrições abrem"} />}</span><b>{formatRegistrationOpen(config.openAt)}</b></div>
               <div><span>{<LocalizedText text={"Inscrições encerram"} />}</span><b>{formatDeadline(event.date, config.cutoff)}</b></div>
-              {key === 'VIP' && <div><span><LocalizedText text='Liberação' /></span><b>{config.openBarTime || translate('Após o Open Bar')}</b></div>}
-              {key === 'ANIVERSARIO' && <div><span>{<LocalizedText text={"Convidados"} />}</span><b>{language === 'en' ? `Up to ${config.maxGuests} · ` : `Até ${config.maxGuests} · `}{config.guestPriceMode === 'PORTARIA' ? translate('valor de portaria') : `${money(config.guestPrice)} ${translate('em consumação')}`}</b></div>}
+              {key === 'ANIVERSARIO' && <><div><span><LocalizedText text='Entrada do aniversariante' /></span><b><LocalizedText text='Gratuita, sem fila' /></b></div><div><span>{<LocalizedText text={"Convidados"} />}</span><b>{language === 'en' ? `Up to ${config.maxGuests} · ` : `Até ${config.maxGuests} · `}{config.guestPriceMode === 'PORTARIA' ? translate('valor de portaria') : `${money(config.guestPrice)} ${translate('em consumação')}`}</b></div></>}
               {event.eventTime && <div><span>{<LocalizedText text={"Evento"} />}</span><b>{event.eventTime}</b></div>}
             </div>}
-            {key === 'DJS' && event && <label className='verdant-field'>{<LocalizedText text={"Selecione o DJ"} />}<select name='optionId' required defaultValue=''><option value=''>{<LocalizedText text={"Escolha o DJ desta data"} />}</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}{person.eventDetails[event.id]?.track ? ` · ${person.eventDetails[event.id].track}` : ''}</option>)}</select></label>}
-            {key === 'INFLUENCIADORES' && event && <label className='verdant-field'>{<LocalizedText text={"Selecione o Influencer"} />}<select name='optionId' required defaultValue=''><option value=''>{<LocalizedText text={"Escolha o Influencer desta data"} />}</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
+            {key === 'DJS' && event && <label className='verdant-field'><RequiredFieldLabel text='Selecione o DJ' required /><select name='optionId' required defaultValue=''><option value=''>{<LocalizedText text={"Escolha o DJ desta data"} />}</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}{person.eventDetails[event.id]?.track ? ` · ${person.eventDetails[event.id].track}` : ''}</option>)}</select></label>}
+            {key === 'INFLUENCIADORES' && event && <label className='verdant-field'><RequiredFieldLabel text='Selecione o Influencer' required /><select name='optionId' required defaultValue=''><option value=''>{<LocalizedText text={"Escolha o Influencer desta data"} />}</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
             {key === 'INFLUENCIADORES' && event && !options.length && <div className='verdant-public-alert'>{<LocalizedText text={"A equipe ainda não vinculou Influencers a esta data."} />}</div>}
             {key === 'DJS' && event && !options.length && <div className='verdant-public-alert'>{<LocalizedText text={"A equipe ainda não vinculou DJs a esta data."} />}</div>}
-            {key === 'VIP' && event && <label className='verdant-field'>{<LocalizedText text={"Tipo de inclusão"} />}<select name='profileType' required defaultValue=''><option value=''>{<LocalizedText text={"Selecione"} />}</option><option value='Pessoa trans'>{<LocalizedText text={"Pessoa trans"} />}</option><option value='Artista Drag'>{<LocalizedText text={"Artista Drag"} />}</option></select></label>}
-            {key === 'ANIVERSARIO' && event && config && <><label className='verdant-field'>{<LocalizedText text={"Data do aniversário"} />}<input type='date' name='birthdayDate' required /></label><label className='verdant-field'>{<LocalizedText text={"Nome dos convidados · um nome por linha"} />}<textarea name='guestNames' rows={5} maxLength={5000} required placeholder={language === 'en' ? `Up to ${config.maxGuests} names` : `Até ${config.maxGuests} nomes`} /></label>{config.guestPriceMode === 'PORTARIA' && config.birthdayRule && <div className='verdant-public-alert'>{config.birthdayRule}</div>}{config.skyConditions && <div className='verdant-public-alert'>{config.skyConditions}</div>}{config.acceptsCake && <div className='verdant-public-alert'>{<LocalizedText text={"Você pode levar um bolo e entregá-lo a um segurança para guardar na geladeira."} />}</div>}</>}
+            {key === 'VIP' && event && <label className='verdant-field'><RequiredFieldLabel text='Tipo de inclusão' required /><select name='profileType' required defaultValue=''><option value=''>{<LocalizedText text={"Selecione"} />}</option><option value='Pessoa trans'>{<LocalizedText text={"Pessoa trans"} />}</option><option value='Artista Drag'>{<LocalizedText text={"Artista Drag"} />}</option></select></label>}
+            {key === 'ANIVERSARIO' && event && config && <><label className='verdant-field'><RequiredFieldLabel text='Data do aniversário' required /><input type='date' name='birthdayDate' required /></label><label className='verdant-field'><RequiredFieldLabel text='Nome dos convidados · um nome por linha' required /><textarea name='guestNames' rows={5} maxLength={5000} required placeholder={language === 'en' ? `Up to ${config.maxGuests} names` : `Até ${config.maxGuests} nomes`} /></label>{config.guestPriceMode === 'PORTARIA' && config.birthdayRule && <div className='verdant-public-alert'>{config.birthdayRule}</div>}{config.skyConditions && <div className='verdant-public-alert'>{config.skyConditions}</div>}{config.acceptsCake && <div className='verdant-public-alert'>{<LocalizedText text={"Você pode levar um bolo e entregá-lo a um segurança para guardar na geladeira."} />}</div>}</>}
             {key === 'VIP' && event && <div className='verdant-public-alert'>{<LocalizedText text={"Artistas Drag devem estar montadas e produzidas no momento da entrada. A inclusão será validada pela equipe responsável."} />}</div>}
             {config?.extra && <div className='verdant-public-alert'>{config.extra}</div>}
             {config?.publicText && <div className='verdant-public-alert'>{config.publicText}</div>}
-            <div className='verdant-field'><span>{<LocalizedText text={"Aceita receber novidades?"} />}</span><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required={requiredFieldsFor(config).consent} />{<LocalizedText text={"Sim"} leadingSpace />}</label><label><input type='radio' name='consent' value='nao' required={requiredFieldsFor(config).consent} />{<LocalizedText text={"Não"} leadingSpace />}</label></div></div>
+            <div className='verdant-field'><RequiredFieldLabel text='Aceita receber novidades?' required={requiredFieldsFor(config).consent} /><div className='verdant-consent-options'><label><input type='radio' name='consent' value='sim' required={requiredFieldsFor(config).consent} />{<LocalizedText text={"Sim"} leadingSpace />}</label><label><input type='radio' name='consent' value='nao' required={requiredFieldsFor(config).consent} />{<LocalizedText text={"Não"} leadingSpace />}</label></div></div>
             {message && <div role='alert' className='verdant-public-alert'>{translate(message)}</div>}
             <Button type='submit' className='w-full verdant-public-primary' disabled={saving || !ready || !serverConnected || (!!event && !isOpen(data, key, event.id))}>{saving ? <LocalizedText text='Enviando…' /> : <LocalizedText text='Enviar inscrição' />}</Button>
           </form>

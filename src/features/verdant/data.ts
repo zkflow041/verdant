@@ -62,6 +62,9 @@ export type FormConfig = {
 
 export type Registration = {
   id: string
+  sourceSystem?: string
+  sourceId?: string
+  sourceDetails?: string
   formKey: FormKey
   eventId: string
   eventName: string
@@ -86,8 +89,20 @@ export type VerdantState = {
   updatedAt: string
   events: VerdantEvent[]
   forms: FormConfig[]
+  formDescriptions?: Partial<Record<FormKey, string>>
   people: Person[]
   registrations: Registration[]
+}
+
+// Início da contagem em produção: inscrições anteriores e de eventos arquivados ficam ocultas na tela (não são apagadas).
+export const REGISTRATIONS_VISIBLE_FROM = '2026-10-13'
+
+export function visibleRegistrations(state: Pick<VerdantState, 'events' | 'registrations'>) {
+  const activeEvents = new Set(state.events.filter((event) => event.active).map((event) => event.id))
+  const currentEvents = new Set(state.events.filter((event) => event.active && event.date >= REGISTRATIONS_VISIBLE_FROM).map((event) => event.id))
+  const from = new Date(`${REGISTRATIONS_VISIBLE_FROM}T00:00:00-03:00`).getTime()
+  // Eventos de hoje em diante mostram todas as inscrições; eventos antigos só as recentes.
+  return state.registrations.filter((row) => activeEvents.has(row.eventId) && (currentEvents.has(row.eventId) || new Date(row.createdAt).getTime() >= from))
 }
 
 const brazilianAreaCodes = new Set([
@@ -114,42 +129,42 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
     icon: '/images/form-icons/djs.webp',
     title: 'Lista DJs Verdant',
     description:
-      'Selecione uma data disponível para consultar os horários, o prazo e o valor configurados para aquele evento. Depois escolha um DJ vinculado especificamente à data selecionada.',
+      'Lista destinada aos DJs vinculados aos eventos habilitados. Selecione a data para consultar as condições e, em seguida, escolha seu nome artístico entre as opções associadas àquela programação. Preencha um cadastro por pessoa com seu nome completo e WhatsApp com DDD. O valor, o horário e o prazo da lista serão exibidos conforme o evento selecionado. Apresente documento oficial com foto na entrada. Entrada permitida somente para maiores de 18 anos.',
   },
   {
     key: 'INFLUENCIADORES',
     icon: '/images/form-icons/influencers.webp',
     title: 'Lista Influencers Verdant',
     description:
-      'Selecione uma data disponível para consultar os horários, o prazo e o valor configurados para aquele evento. Depois escolha um Influencer vinculado especificamente à data selecionada.',
+      'Lista destinada aos influenciadores vinculados aos eventos habilitados. Selecione a data para consultar as condições e, em seguida, escolha seu nome entre as opções associadas àquele evento. Preencha um cadastro por pessoa com seu nome completo e WhatsApp com DDD. O valor, o horário e o prazo da lista serão exibidos conforme o evento selecionado. Apresente documento oficial com foto na entrada. Entrada permitida somente para maiores de 18 anos.',
   },
   {
     key: 'LISTA_LOVERS',
     icon: '/images/form-icons/lovers.webp',
-    title: 'Lista Canal Lover Verdant',
+    title: 'Lista Amiga',
     description:
-      'Não perca a chance de garantir sua presença em uma noite incrível com a gente! Selecione uma data disponível para consultar o valor, o horário e o prazo da lista. É permitido um nome por resposta. Não esqueça seu RG e chegue dentro do horário informado.',
+      'Sua próxima noite na Verdant começa aqui! 💚\n\nComo funciona:\n• Selecione o evento e confira as condições da lista.\n• Preencha com teu nome completinho, igual ao documento — um nome por resposta.\n• O valor da lista vira consumação para curtir a noite.\n\nNão esquece o documento com foto e fica de olho no horário, hein? 🪩\n\n🔞 Entrada somente para maiores de 18 anos.',
   },
   {
     key: 'VIP',
     icon: '/images/form-icons/vip.webp',
     title: 'Lista VIP Verdant',
     description:
-      'Pessoas trans e artistas Drag podem solicitar inclusão na Lista VIP dos eventos habilitados. A entrada VIP é gratuita e liberada após o horário de Open Bar. Para validar a inclusão, apresente-se à equipe responsável depois do encerramento desse período. Artistas Drag devem estar montadas e produzidas no momento da entrada.',
+      'Seu encontro com a Verdant tem lugar aqui! 💜\n\nEsta lista é destinada a pessoas trans e artistas Drag.\n\nComo funciona:\n• Selecione o evento e preencha seus dados.\n• A entrada gratuita é liberada após o encerramento do Open Bar.\n• Apresente-se à equipe responsável para validar sua entrada.\n\nArtistas Drag devem estar montadas e produzidas no momento da entrada.\n\nNão esquece o documento oficial com foto! ✨\n\n🔞 Entrada somente para maiores de 18 anos.',
   },
   {
     key: 'ANIVERSARIO',
     icon: '/images/form-icons/aniversario.webp',
     title: 'Lista de Aniversário Verdant',
     description:
-      'Celebre seu aniversário em grande estilo na Verdant! O aniversariante tem entrada VIP gratuita. A disponibilidade da área VIP na pista SKY depende de ela estar aberta e da capacidade do local. O benefício não é válido em festas especiais. Você pode trazer um bolo e entregá-lo a um segurança para guardar na geladeira. Confira o prazo exibido para a data e revise os nomes antes de enviar: a lista não pode ser alterada depois do envio.',
+      'Celebre seu aniversário na Verdant! 🎉💚\n\nChegou a sua vez de brilhar e reunir os amigos para uma noite especial.\n\nComo funciona:\n• Selecione o evento e confira os benefícios da data.\n• Informe seu aniversário e os nomes dos convidados.\n• Confira tudo antes de enviar: a lista não pode ser alterada depois.\n\n🎂 Pode trazer seu bolo favorito!\n\nO acesso à área VIP da SKY depende da abertura e da capacidade do espaço. Esse benefício não se aplica a festas especiais.\n\nNão esquece o documento oficial com foto! ✨\n\n🔞 Entrada somente para maiores de 18 anos.\n\nQuintas e domingos: não há lista de aniversário; o aniversariante do dia recebe entrada gratuita.',
   },
 ]
 
 export const requiredFieldsFor = (config?: Pick<FormConfig, 'requiredFields'> | null): FormRequiredFields => ({
   name: config?.requiredFields?.name ?? true,
   whatsapp: config?.requiredFields?.whatsapp ?? true,
-  email: config?.requiredFields?.email ?? true,
+  email: config?.requiredFields?.email ?? false,
   consent: config?.requiredFields?.consent ?? true,
 })
 

@@ -43,7 +43,7 @@ const sections = [
   {
     title: 'Configurar e testar formulários', icon: ClipboardList, where: 'Menu Verdant · Operação → Formulários',
     steps: [
-      'Há cinco links fixos: /lista/djs, /lista/influencers, /lista/lover, /lista/vip e /lista/aniversario. Cada link é uma página própria; eventos habilitados aparecem como opções dentro dela.',
+      'Há cinco links fixos: /lista/djs, /lista/influencers, /lovers, /lista/vip e /lista/aniversario. O endereço antigo /lista/lover continua funcionando. Cada link é uma página própria; eventos habilitados aparecem como opções dentro dela.',
       'Expanda a linha do evento no formulário desejado e marque Incluir esta data como opção. As linhas começam recolhidas. Ao criar um evento, marque Copiar configurações do formulário anterior somente nas listas que devem receber uma cópia; depois, cada lista pode ser editada independentemente.',
       'A abertura padrão é terça às 20h. O encerramento padrão é 19h na data do evento; Aniversário usa 15h como padrão. A equipe pode ajustar os horários no próprio evento.',
       'Salve a configuração, use Copiar link ou Abrir página e confira o resultado no celular. Repita para cada combinação de formulário e data que pretende divulgar.',
@@ -68,7 +68,7 @@ const sections = [
       'Todos pedem nome completo, WhatsApp com DDD, e-mail, aceite ou não de novidades e evento. O envio só é aceito se a inscrição estiver aberta naquele momento.',
       'DJs: a pessoa escolhe um DJ vinculado à data. A seleção e os dados de pista, horário e ordem são próprios de cada evento.',
       'Influencers: a pessoa escolhe um Influencer vinculado à data. O cadastro geral não aparece automaticamente no formulário; é necessário associar o profissional ao evento.',
-      'Canal Lover: um nome por resposta. Configure valor, consumação e início/fim do acesso para cada evento.',
+      'Lista Amiga: um nome por resposta. Configure valor, consumação e início/fim do acesso para cada evento.',
       'VIP: a pessoa escolhe Pessoa trans ou Artista Drag. Configure o horário de liberação após o Open Bar e as condições específicas no texto do evento.',
       'Aniversário: configure limite de convidados, regra de preço, condição B-Day e condições SKY. A equipe registra a data de nascimento e os convidados, um nome por linha. A data do aniversário precisa estar na mesma semana do evento; revise antes, pois a lista enviada não tem edição na tela Clientes.',
     ],

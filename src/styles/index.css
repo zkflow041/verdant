@@ -52,6 +52,23 @@
     textarea {
       font-size: 16px !important;
     }
+
+    [data-slot='button'] {
+      min-height: 40px;
+    }
+
+    [data-slot='button'].size-9 {
+      min-width: 40px;
+    }
+
+    header[data-app-header] > div {
+      min-width: 0;
+    }
+
+    header[data-app-header] [data-slot='button'] {
+      min-width: 40px;
+      min-height: 40px;
+    }
   }
 }
 

@@ -1,6 +1,7 @@
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
 import { SlidersHorizontal, ArrowUpAZ, ArrowDownAZ } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -67,7 +68,6 @@ export function Apps() {
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [settingsSaving, setSettingsSaving] = useState(false)
   const [settingsError, setSettingsError] = useState('')
-  const [settingsNotice, setSettingsNotice] = useState('')
   const [gmailSecret, setGmailSecret] = useState('')
   const [telegramToken, setTelegramToken] = useState('')
   const [clearGmailSecret, setClearGmailSecret] = useState(false)
@@ -97,7 +97,6 @@ export function Apps() {
   async function saveIntegrationSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSettingsError('')
-    setSettingsNotice('')
     setSettingsSaving(true)
     try {
       const response = await fetch('/api/admin/integrations', {
@@ -123,7 +122,7 @@ export function Apps() {
       setTelegramToken('')
       setClearGmailSecret(false)
       setClearTelegramToken(false)
-      setSettingsNotice(translate('Configurações salvas.'))
+      toast.success(translate('Configurações salvas.'), { duration: 10000 })
     } catch (error) {
       setSettingsError(error instanceof Error ? translate(error.message) : translate('Não foi possível salvar as configurações.'))
     } finally {
@@ -188,13 +187,13 @@ export function Apps() {
           <h1 className='text-2xl font-bold tracking-tight'>{<LocalizedText text="Integrações de apps" leadingSpace trailingSpace />}</h1>
           <p className='text-muted-foreground'>{<LocalizedText text="Catálogo de serviços. A conexão OAuth/API ainda precisa ser configurada para cada serviço." leadingSpace trailingSpace />}</p>
         </div>
-        <div role='status' className='rounded-lg border border-amber-300/60 bg-amber-50/70 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100'>{<LocalizedText text="Esses serviços estão em implantação: as configurações podem ser salvas por administradores, mas nenhuma integração ou atalho está ativo nesta versão." />}</div>
-        {isAdmin && <details className='rounded-lg border p-4'>
+        <div role='status' className='rounded-lg border border-amber-300/60 bg-amber-50/70 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100'>{<LocalizedText text="Esses serviços estão em implantação: as configurações podem ser salvas por administradores. Somente o Meta Pixel está ativo nesta versão; os demais atalhos ainda não." />}</div>
+        {isAdmin && <details id='integracoes' open className='rounded-lg border p-4'>
           <summary className='cursor-pointer font-semibold'>{<LocalizedText text='Configurações administrativas de integrações' />}</summary>
           {settingsLoading ? <p className='pt-4 text-sm text-muted-foreground'>{<LocalizedText text='Carregando configurações…' />}</p> : !settingsLoaded ? <p role='alert' className='pt-4 text-sm text-destructive'>{settingsError || translate('Não foi possível carregar as configurações.')}</p> : <form onSubmit={saveIntegrationSettings} className='mt-4 space-y-4'>
-            <p className='text-sm text-muted-foreground'>{<LocalizedText text='As configurações ficam no servidor. Segredos nunca são devolvidos à interface; campos vazios preservam credenciais salvas. Salvar não ativa conexões, rastreamento ou atalhos nesta versão.' />}</p>
+            <p className='text-sm text-muted-foreground'>{<LocalizedText text='As configurações ficam no servidor. Segredos nunca são devolvidos à interface; campos vazios preservam credenciais salvas. O Meta Pixel é o único item ativo: ao salvar o ID, os formulários públicos passam a registrar visualização e envio.' />}</p>
             <div className='grid gap-4 md:grid-cols-2'>
-              <label className='space-y-1.5 text-sm font-medium'>{<LocalizedText text='ID do Meta Pixel' />}<Input value={settings.metaPixelId} onChange={(event) => setSettings((current) => ({ ...current, metaPixelId: event.target.value }))} inputMode='numeric' maxLength={30} placeholder='Somente números' /><span className='block text-xs font-normal text-muted-foreground'><LocalizedText text='O ID será guardado para configuração futura; o Pixel não é carregado nem envia eventos nesta versão.' /></span></label>
+              <label className='space-y-1.5 text-sm font-medium'>{<LocalizedText text='ID do Meta Pixel' />}<Input value={settings.metaPixelId} onChange={(event) => setSettings((current) => ({ ...current, metaPixelId: event.target.value }))} inputMode='numeric' maxLength={30} placeholder='Somente números' /><span className='block text-xs font-normal text-muted-foreground'><LocalizedText text='Ativo nos formulários públicos: envia PageView ao abrir e Lead após inscrição concluída, sem dados pessoais. Deixe vazio para desativar.' /></span></label>
               <label className='space-y-1.5 text-sm font-medium'>{<LocalizedText text='WhatsApp: telefone ou link wa.me' />}<Input value={settings.whatsappTarget} onChange={(event) => setSettings((current) => ({ ...current, whatsappTarget: event.target.value }))} maxLength={254} placeholder='+55 41 99999-9999 ou https://wa.me/...' /></label>
               <label className='space-y-1.5 text-sm font-medium'>{<LocalizedText text='Gmail: e-mail de contato' />}<Input value={settings.gmailTarget} onChange={(event) => setSettings((current) => ({ ...current, gmailTarget: event.target.value }))} type='email' maxLength={254} placeholder='contato@exemplo.com' /></label>
               <label className='space-y-1.5 text-sm font-medium'>{<LocalizedText text='Gmail OAuth Client ID (opcional)' />}<Input value={settings.gmailClientId} onChange={(event) => setSettings((current) => ({ ...current, gmailClientId: event.target.value }))} maxLength={512} /></label>
@@ -204,7 +203,6 @@ export function Apps() {
             </div>
             <p className='text-xs text-muted-foreground'><LocalizedText text='Gmail e Telegram permanecem inativos até que os fluxos de autorização sejam implementados. Segredos informados são armazenados criptografados e não ativam sincronização nem envio de mensagens.' /></p>
             {settingsError && <p role='alert' className='text-sm text-destructive'>{settingsError}</p>}
-            {settingsNotice && <p role='status' className='text-sm text-emerald-700'>{settingsNotice}</p>}
             <Button type='submit' disabled={settingsSaving}>{settingsSaving ? translate('Salvando…') : translate('Salvar configurações')}</Button>
           </form>}
         </details>}

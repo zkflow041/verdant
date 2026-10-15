@@ -107,7 +107,7 @@ export function buildBuckets(registrations: Registration[], events: VerdantEvent
 export function Overview({ registrations, events = [] }: { registrations: Registration[]; events?: VerdantEvent[] }) {
   const { language, translate } = useLanguage()
   const [period, setPeriod] = useState<Period>('month')
-  const [mode, setMode] = useState<ChartMode>('registrations')
+  const [mode, setMode] = useState<ChartMode>('lists')
   const [anchor, setAnchor] = useState(() => new Date())
   const buckets = useMemo(() => buildBuckets(registrations, events, anchor, period, mode), [registrations, events, anchor, period, mode])
   const chartBuckets = useMemo(() => buckets.map((bucket) => ({
@@ -142,20 +142,15 @@ export function Overview({ registrations, events = [] }: { registrations: Regist
         <Button size='icon' variant='ghost' aria-label={translate('Próximo período')} onClick={() => setAnchor((date) => moveDate(date, period, 1))}><ChevronRight /></Button>
       </div>
       <p className='px-2 text-xs text-muted-foreground'>{mode === 'agenda' ? (language === 'en' ? `${total} active events in this period` : `${total} eventos ativos neste período`) : (language === 'en' ? `${total} registrations received in this period` : `${total} inscrições recebidas neste período`)}</p>
-      <ResponsiveContainer width='100%' height={310}>
-        <BarChart data={chartBuckets} layout={mode === 'lists' ? 'vertical' : 'horizontal'} margin={{ top: 8, right: mode === 'lists' ? 16 : 8, left: mode === 'lists' ? 0 : -18, bottom: 0 }}>
+      <ResponsiveContainer width='100%' height={Math.max(240, Math.min(900, chartBuckets.length * 30))}>
+        <BarChart data={chartBuckets} layout='vertical' margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray='3 3' className='stroke-border' />
-          {mode === 'lists' ? <>
-            <XAxis type='number' allowDecimals={false} stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-            <YAxis type='category' dataKey='name' width={104} stroke='#888888' fontSize={11} tickLine={false} axisLine={false} />
-            <Tooltip formatter={(value) => [value, translate('Inscrições')]} />
-            <Bar dataKey='total' radius={[0, 4, 4, 0]}>{translatedFormSeries.map(({ key, color }) => <Cell key={key} fill={color} />)}</Bar>
-          </> : <>
-            <XAxis dataKey='name' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-            <YAxis allowDecimals={false} direction='ltr' stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
-            <Tooltip formatter={(value) => [value, translate(mode === 'agenda' ? 'Eventos' : 'Inscrições')]} />
-            <Bar dataKey='total' fill={mode === 'agenda' ? '#58a27a' : '#775ac9'} radius={[4, 4, 0, 0]} />
-          </>}
+          <XAxis type='number' allowDecimals={false} stroke='#888888' fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis type='category' dataKey='name' width={104} interval={0} stroke='#888888' fontSize={11} tickLine={false} axisLine={false} />
+          <Tooltip formatter={(value) => [value, translate(mode === 'agenda' ? 'Eventos' : 'Inscrições')]} />
+          <Bar dataKey='total' radius={[0, 4, 4, 0]} fill={mode === 'agenda' ? '#58a27a' : '#775ac9'}>
+            {mode === 'lists' && translatedFormSeries.map(({ key, color }) => <Cell key={key} fill={color} />)}
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>
