@@ -441,12 +441,15 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
       { ...baseRegistration('INFLUENCIADORES', 'Influencer', '98765-0002'), optionId: 'qa-influencer' },
       { ...baseRegistration('LISTA_LOVERS', 'Lover', '98765-0003'), consent: false, consentAnswered: false },
       { ...baseRegistration('VIP', 'VIP', '98765-0004'), profileType: 'Pessoa trans' },
-      { ...baseRegistration('ANIVERSARIO', 'Birthday', '98765-0005'), birthdayDate: saturday, guestNames: 'Convidado QA 1\nConvidado QA 2' },
+      { ...baseRegistration('ANIVERSARIO', 'Birthday', '98765-0005'), birthdayDate: `1990${saturday.slice(4)}`, guestNames: ['Convidado QA 1', 'Convidado QA 2'] },
     ]
     for (const submission of submissions) assert.equal((await postRegistration(submission)).status, 201)
     assert.equal((await postRegistration(submissions[0])).status, 409)
     assert.equal((await postRegistration({ ...submissions[0], name: 'QA Outra pessoa', email: 'outra@example.com' })).status, 201)
     assert.equal((await postRegistration({ ...submissions[0], name: 'QA Invalid phone', whatsapp: '119999999' })).status, 400)
+    assert.equal((await postRegistration({ ...submissions[4], name: 'QA Birthday outside week', whatsapp: '+55 (41) 98765-0007', birthdayDate: `1990${addUtcDays(saturday, 30).slice(4)}` })).status, 400)
+    assert.equal((await postRegistration({ ...submissions[4], name: 'QA Invalid birthday date', whatsapp: '+55 (41) 98765-0008', birthdayDate: '1990-02-30' })).status, 400)
+    assert.equal((await postRegistration({ ...submissions[4], name: 'QA Too many birthday guests', whatsapp: '+55 (41) 98765-0009', guestNames: ['A', 'B', 'C', 'D', 'E'] })).status, 400)
     assert.equal((await postRegistration({ ...submissions[4], name: 'QA Invalid guest', guestNames: `${'A'.repeat(121)}` })).status, 400)
     assert.equal((await postRegistration({ ...submissions[0], name: 'QA Fifth DJ', whatsapp: '+55 (41) 98765-0006', optionId: 'qa-dj-5' })).status, 201)
 
