@@ -245,6 +245,10 @@
 .verdant-public-form .verdant-field { color: rgb(250 248 255 / 88%); font-size: 12px; }
 .verdant-public-form .verdant-field input,.verdant-public-form .verdant-field select,.verdant-public-form .verdant-field textarea { min-height: 44px; border-color: rgb(255 255 255 / 13%); border-radius: 10px; background: rgb(5 7 13 / 36%); color: #fff; }
 .verdant-public-form .verdant-field input::placeholder,.verdant-public-form .verdant-field textarea::placeholder { color: rgb(236 233 244 / 45%); }
+.verdant-guest-fields { display: grid; gap: 8px; }
+.verdant-guest-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: rgb(250 248 255 / 88%); font-size: 12px; font-weight: 600; }
+.verdant-guest-heading small { color: rgb(236 233 244 / 62%); font-size: 11px; font-weight: 400; }
+.verdant-guest-inputs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .verdant-event-info { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; border: 1px solid rgb(255 255 255 / 9%); border-radius: 12px; padding: 12px; background: rgb(5 7 13 / 22%); }
 .verdant-event-info div { display: grid; gap: 3px; }
 .verdant-event-info span { color: rgb(241 239 249 / 48%); font-size: 10px; }
@@ -294,6 +298,8 @@
 .verdant-public-light .verdant-public-form .verdant-field { color: rgb(39 38 55 / 88%); }
 .verdant-public-light .verdant-public-form .verdant-field input,.verdant-public-light .verdant-public-form .verdant-field select,.verdant-public-light .verdant-public-form .verdant-field textarea { border-color: rgb(48 45 68 / 16%); background: rgb(255 255 255 / 62%); color: #282638; }
 .verdant-public-light .verdant-public-form .verdant-field input::placeholder,.verdant-public-light .verdant-public-form .verdant-field textarea::placeholder { color: rgb(61 58 79 / 48%); }
+.verdant-public-light .verdant-guest-heading { color: rgb(39 38 55 / 88%); }
+.verdant-public-light .verdant-guest-heading small { color: rgb(61 58 79 / 65%); }
 .verdant-public-light .verdant-public-form .verdant-field option { color: #282638; background: #fff; }
 .verdant-public-light .verdant-event-info { border-color: rgb(48 45 68 / 12%); background: rgb(255 255 255 / 40%); }
 .verdant-public-light .verdant-event-info span { color: rgb(54 51 70 / 58%); }

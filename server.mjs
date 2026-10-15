@@ -1042,6 +1042,21 @@ function weekStart(date) {
   return value.toISOString().slice(0, 10)
 }
 
+function birthdayInEventWeek(birthday, eventDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return false
+  const [birthYear, birthMonth, birthDay] = birthday.split('-').map(Number)
+  const birthDate = new Date(Date.UTC(birthYear, birthMonth - 1, birthDay, 12))
+  if (birthDate.toISOString().slice(0, 10) !== birthday) return false
+  const eventYear = Number(String(eventDate).slice(0, 4))
+  const monthDay = birthday.slice(4)
+  return [eventYear - 1, eventYear, eventYear + 1].some((year) => {
+    const candidate = String(year) + monthDay
+    const [candidateYear, candidateMonth, candidateDay] = candidate.split('-').map(Number)
+    const candidateDate = new Date(Date.UTC(candidateYear, candidateMonth - 1, candidateDay, 12))
+    return candidateDate.toISOString().slice(0, 10) === candidate && weekStart(candidate) === weekStart(eventDate)
+  })
+}
+
 function validateSubmission(state, value) {
   const key = String(value.formKey || '')
   const event = state.events.find((item) => item.id === String(value.eventId || '') && item.active)
@@ -1089,8 +1104,10 @@ function validateSubmission(state, value) {
   }
   if (key === 'ANIVERSARIO') {
     birthdayDate = String(value.birthdayDate || '')
-    guestNames = String(value.guestNames || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
-    if (!birthdayDate || weekStart(birthdayDate) !== weekStart(event.date)) throw requestError('A data do aniversário precisa estar na mesma semana do evento.')
+    guestNames = Array.isArray(value.guestNames)
+      ? value.guestNames.map((item) => String(item).trim()).filter(Boolean)
+      : String(value.guestNames || '').split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+    if (!birthdayInEventWeek(birthdayDate, event.date)) throw requestError('O dia e mês do aniversário precisam cair na mesma semana do evento, de segunda a domingo.')
     if (!guestNames.length || guestNames.length > Number(config.maxGuests || 0)) throw requestError(`Esta data aceita até ${Number(config.maxGuests || 0)} convidados.`)
     if (guestNames.some((item) => item.length > 120)) throw requestError('Cada nome de convidado deve ter até 120 caracteres.')
   }

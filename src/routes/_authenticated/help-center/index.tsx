@@ -70,7 +70,7 @@ const sections = [
       'Influencers: a pessoa escolhe um Influencer vinculado à data. O cadastro geral não aparece automaticamente no formulário; é necessário associar o profissional ao evento.',
       'Lista Amiga: um nome por resposta. Configure valor, consumação e início/fim do acesso para cada evento.',
       'VIP: a pessoa escolhe Pessoa trans ou Artista Drag. Configure o horário de liberação após o Open Bar e as condições específicas no texto do evento.',
-      'Aniversário: configure limite de convidados, regra de preço, condição B-Day e condições SKY. A equipe registra a data de nascimento e os convidados, um nome por linha. A data do aniversário precisa estar na mesma semana do evento; revise antes, pois a lista enviada não tem edição na tela Clientes.',
+      'Aniversário: configure limite de convidados, regra de preço, condição B-Day e condições SKY. A equipe registra a data de nascimento e informa cada convidado em um campo separado; a quantidade de campos segue o limite configurado para cada evento. O dia e mês do aniversário precisam cair na mesma semana do evento; revise antes, pois a lista enviada não tem edição na tela Clientes.',
     ],
     note: 'A tela pública mostra os valores e horários configurados para a data selecionada. Verifique preço, consumação e condições antes de divulgar o link.',
   },

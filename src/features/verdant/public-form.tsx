@@ -38,6 +38,21 @@ function mondayOf(date: string) {
   return value.toISOString().slice(0, 10)
 }
 
+function birthdayInEventWeek(birthday: string, eventDate: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return false
+  const [birthYear, birthMonth, birthDay] = birthday.split('-').map(Number)
+  const birthDate = new Date(Date.UTC(birthYear, birthMonth - 1, birthDay, 12))
+  if (birthDate.toISOString().slice(0, 10) !== birthday) return false
+  const eventYear = Number(eventDate.slice(0, 4))
+  const monthDay = birthday.slice(4)
+  return [eventYear - 1, eventYear, eventYear + 1].some((year) => {
+    const candidate = String(year) + monthDay
+    const [candidateYear, candidateMonth, candidateDay] = candidate.split('-').map(Number)
+    const candidateDate = new Date(Date.UTC(candidateYear, candidateMonth - 1, candidateDay, 12))
+    return candidateDate.toISOString().slice(0, 10) === candidate && mondayOf(candidate) === mondayOf(eventDate)
+  })
+}
+
 function formatDeadline(date: string, cutoff: string) {
   if (!date || !cutoff) return 'A informar'
   return getCurrentLanguage() === 'en'
@@ -162,9 +177,9 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     }
     if (key === 'ANIVERSARIO') {
       birthdayDate = String(values.get('birthdayDate') ?? '')
-      guestNames = String(values.get('guestNames') ?? '').split(/\r?\n/).map((value) => value.trim()).filter(Boolean)
-      if (!birthdayDate || mondayOf(birthdayDate) !== mondayOf(currentEvent.date)) return setMessage('A data do aniversário precisa estar na mesma semana do evento, de segunda a domingo.')
-      if (!guestNames.length) return setMessage('Informe os nomes dos convidados, um por linha.')
+      guestNames = values.getAll('guestNames').map((value) => String(value).trim()).filter(Boolean)
+      if (!birthdayInEventWeek(birthdayDate, currentEvent.date)) return setMessage('O dia e mês do aniversário precisam cair na mesma semana do evento, de segunda a domingo.')
+      if (!guestNames.length) return setMessage('Informe pelo menos um nome de convidado.')
       if (guestNames.length > (currentConfig?.maxGuests ?? 0)) return setMessage(language === 'en'
         ? `This form allows up to ${currentConfig?.maxGuests ?? 0} guests on this date.`
         : `Esta lista aceita até ${currentConfig?.maxGuests ?? 0} convidados nesta data.`)
@@ -252,7 +267,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             {key === 'INFLUENCIADORES' && event && !options.length && <div className='verdant-public-alert'>{<LocalizedText text={"A equipe ainda não vinculou Influencers a esta data."} />}</div>}
             {key === 'DJS' && event && !options.length && <div className='verdant-public-alert'>{<LocalizedText text={"A equipe ainda não vinculou DJs a esta data."} />}</div>}
             {key === 'VIP' && event && <label className='verdant-field'><RequiredFieldLabel text='Tipo de inclusão' required /><select name='profileType' required defaultValue=''><option value=''>{<LocalizedText text={"Selecione"} />}</option><option value='Pessoa trans'>{<LocalizedText text={"Pessoa trans"} />}</option><option value='Artista Drag'>{<LocalizedText text={"Artista Drag"} />}</option></select></label>}
-            {key === 'ANIVERSARIO' && event && config && <><label className='verdant-field'><RequiredFieldLabel text='Data do aniversário' required /><input type='date' name='birthdayDate' required /></label><label className='verdant-field'><RequiredFieldLabel text='Nome dos convidados · um nome por linha' required /><textarea name='guestNames' rows={5} maxLength={5000} required placeholder={language === 'en' ? `Up to ${config.maxGuests} names` : `Até ${config.maxGuests} nomes`} /></label>{config.guestPriceMode === 'PORTARIA' && config.birthdayRule && <div className='verdant-public-alert'>{config.birthdayRule}</div>}{config.skyConditions && <div className='verdant-public-alert'>{config.skyConditions}</div>}{config.acceptsCake && <div className='verdant-public-alert'>{<LocalizedText text={"Você pode levar um bolo e entregá-lo a um segurança para guardar na geladeira."} />}</div>}</>}
+            {key === 'ANIVERSARIO' && event && config && <><label className='verdant-field'><RequiredFieldLabel text='Data do aniversário' required /><input type='date' name='birthdayDate' required /></label><div className='verdant-guest-fields'><div className='verdant-guest-heading'><RequiredFieldLabel text='Nomes dos convidados' required /><small>{language === 'en' ? `Up to ${config.maxGuests} guests` : `Até ${config.maxGuests} convidados`}</small></div><div className='verdant-guest-inputs'>{Array.from({ length: config.maxGuests }, (_, index) => <label className='verdant-field' key={index}><span>{language === 'en' ? `Guest ${index + 1}` : `Convidado ${index + 1}`}</span><input type='text' name='guestNames' maxLength={120} aria-label={language === 'en' ? `Guest ${index + 1} name` : `Nome do convidado ${index + 1}`} /></label>)}</div></div>{config.guestPriceMode === 'PORTARIA' && config.birthdayRule && <div className='verdant-public-alert'>{config.birthdayRule}</div>}{config.skyConditions && <div className='verdant-public-alert'>{config.skyConditions}</div>}{config.acceptsCake && <div className='verdant-public-alert'>{<LocalizedText text={"Você pode levar um bolo e entregá-lo a um segurança para guardar na geladeira."} />}</div>}</>}
             {key === 'VIP' && event && <div className='verdant-public-alert'>{<LocalizedText text={"Artistas Drag devem estar montadas e produzidas no momento da entrada. A inclusão será validada pela equipe responsável."} />}</div>}
             {config?.extra && <div className='verdant-public-alert'>{config.extra}</div>}
             {config?.publicText && <div className='verdant-public-alert'>{config.publicText}</div>}
