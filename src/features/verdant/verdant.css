@@ -439,3 +439,22 @@
   .verdant-print-content th,.verdant-print-content td { padding: 2mm 1.5mm; border-bottom: 1px solid #aaa; text-align: left; vertical-align: top; }
   .verdant-print-content th { border-bottom: 1.5px solid #333; }
 }
+
+
+/* Work opportunities use the same shell as the public event forms. */
+.verdant-jobs-fields { display: grid; gap: 22px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.verdant-jobs-fields > label { display: grid; gap: 8px; font-size: 14px; font-weight: 500; }
+.verdant-jobs-fields > label > input,.verdant-jobs-fields textarea { width: 100%; min-height: 48px; padding: 12px; border: 1px solid rgb(255 255 255 / 18%); border-radius: 10px; background: rgb(5 7 13 / 36%); color: inherit; font: inherit; }
+.verdant-jobs-fields textarea { resize: vertical; }
+.verdant-jobs-fields input::placeholder,.verdant-jobs-fields textarea::placeholder { color: inherit; opacity: .55; }
+.verdant-jobs-fields input:focus-visible,.verdant-jobs-fields textarea:focus-visible { outline: 2px solid #a78bfa; outline-offset: 3px; }
+.verdant-jobs-fields:disabled { opacity: .65; }
+.verdant-jobs-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.verdant-jobs-choices legend { font-size: 14px; font-weight: 600; }
+.verdant-jobs-choices p,.verdant-jobs-disclaimer { font-size: 12px; opacity: .75; line-height: 1.6; }
+.verdant-jobs-choices > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 10px; }
+.verdant-jobs-choices label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; border: 1px solid rgb(128 128 160 / 30%); border-radius: 10px; cursor: pointer; font-size: 14px; }
+.verdant-jobs-choices label:has(input:checked) { border-color: #a78bfa; background: rgb(167 139 250 / 12%); }
+.verdant-jobs-choices input { width: 18px; height: 18px; accent-color: #8b5cf6; flex: 0 0 auto; }
+.verdant-public-light .verdant-jobs-fields > label > input,.verdant-public-light .verdant-jobs-fields textarea { background: rgb(255 255 255 / 65%); border-color: rgb(48 45 68 / 20%); }
+@media(max-width: 340px) { .verdant-jobs-choices > div { grid-template-columns: 1fr; } }

@@ -1,3 +1,4 @@
+import { JobApplicationsPanel } from './job-applications-panel'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -852,6 +853,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   return (
     <>
       <SectionHeading section='formularios' />
+      <JobApplicationsPanel />
       <div className='verdant-note'><Clock3 size={16} /><span>{<LocalizedText text="A abertura padrão é terça-feira, às 20h. O encerramento é independente para cada evento: 19h na data, ou 15h para Aniversário. Datas novas podem ser escolhidas livremente, inclusive feriados." />}</span></div>
       <div className='verdant-filter-bar'><ListFilter size={17} /><select aria-label='Filtrar formulário' value={filter} onChange={(event) => setFilter(event.target.value as FormKey | 'TODOS')}><option value='TODOS'>{<LocalizedText text={"Todos os formulários"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select></div>
       <div className='verdant-form-groups'>
@@ -1682,3 +1684,4 @@ function SettingsPage({ data }: { data: VerdantState }) {
     </>
   )
 }
+

@@ -72,3 +72,14 @@ npm run lint
 ```
 
 `npm test` executa os testes de interface em navegador; `npm run test:server` executa os testes Node da API e dos metadados públicos. O workflow de GitHub Actions executa as verificações configuradas em cada pull request e em atualizações da branch principal.
+
+
+## Trabalhe conosco
+
+O formulário público está disponível em `/trabalhe-conosco`, sem login e independente das datas das listas de eventos. Somente nome e telefone com DDD são obrigatórios. Funções e disponibilidade aceitam múltiplas opções; experiência profissional é opcional.
+
+O envio usa `POST /api/public/job-applications`. As candidaturas ficam separadas de clientes, profissionais e inscrições de eventos. A consulta interna está em **Formulários → Trabalhe conosco**, com paginação, e usa `GET /api/job-applications`, protegido pela permissão `business:read`.
+
+Em MySQL, o servidor cria automaticamente a tabela `verdant_job_applications`. Em modo JSON, grava em `storage/job-applications.json`; `VERDANT_JOB_APPLICATIONS_FILE` permite mudar esse caminho. Preserve esse arquivo em volume persistente quando não houver MySQL.
+
+Para divulgar `https://verdantcwb.com/trabalhe-conosco`, o domínio principal precisa encaminhar essa rota para a aplicação Node. Se o painel continuar em `central.verdantcwb.com`, configure no site principal um redirecionamento para `https://central.verdantcwb.com/trabalhe-conosco`, ou um proxy que também encaminhe os recursos e a API. A alteração deste repositório não configura a hospedagem do domínio principal.
