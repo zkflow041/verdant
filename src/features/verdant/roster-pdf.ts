@@ -178,14 +178,57 @@ export async function createRosterPdf(roster: Roster) {
     subtitleLines.forEach((s, i) =>
       center(H - 162 - i * 12, s, 9, regular, model === 2 ? green : ink)
     )
-    center(
-      H - 190 - (subtitleLines.length - 1) * 12,
-      `${roster.entries.length} ${roster.entries.length === 1 ? 'profissional' : 'profissionais'} / ${groups.size} ${groups.size === 1 ? 'bloco' : 'blocos'} / ${roster.status === 'draft' ? 'RASCUNHO' : 'FINALIZADA'}`,
-      7.5,
-      regular,
-      muted
-    )
-    y = H - 222 - (subtitleLines.length - 1) * 12
+    const summary = `${roster.entries.length} ${roster.entries.length === 1 ? 'profissional' : 'profissionais'} / ${groups.size} ${groups.size === 1 ? 'bloco' : 'blocos'} / ${roster.status === 'draft' ? 'RASCUNHO' : 'FINALIZADA'}`
+    const offset = (subtitleLines.length - 1) * 12
+    if (model === 1) {
+      const exitDates = [
+        ...new Set(
+          roster.entries
+            .filter((entry) => entry.entry && entry.exit)
+            .map(
+              (entry) =>
+                entry.exitDate ||
+                (entry.exit < entry.entry
+                  ? new Date(Date.parse(roster.date + 'T12:00:00Z') + 86400000)
+                      .toISOString()
+                      .slice(0, 10)
+                  : roster.date)
+            )
+        ),
+      ]
+      const cards = [
+        [String(roster.entries.length), 'PROFISSIONAIS'],
+        [String(groups.size).padStart(2, '0'), 'BLOCOS'],
+        [
+          exitDates.length === 1 ? displayDate(exitDates[0]).slice(0, 5) : '—',
+          'DATA DA SAÍDA',
+        ],
+      ]
+      cards.forEach(([number, label], index) => {
+        const width = (U - 14) / 3,
+          x = L + index * (width + 7)
+        page.drawRectangle({
+          x,
+          y: H - 209 - offset,
+          width,
+          height: 34,
+          color: color('EFF5F7'),
+        })
+        text(x + 10, H - 196 - offset, number, 14, bold)
+        text(x + 61, H - 195 - offset, label, 6.2, bold, muted)
+      })
+    } else {
+      if (model === 2)
+        page.drawRectangle({
+          x: L,
+          y: H - 197 - offset,
+          width: U,
+          height: 20,
+          color: color('F0F5EE'),
+        })
+      center(H - 190 - offset, summary, 7.5, regular, muted)
+    }
+    y = top()
     line(L, 58, U)
     text(
       L,
@@ -207,7 +250,7 @@ export async function createRosterPdf(roster: Roster) {
   }
   const top = () =>
     H -
-    222 -
+    (model === 1 || model === 4 ? 229 : model === 3 ? 217 : 222) -
     (wrap(`${displayDate(roster.date)} | ${roster.eventName}`, regular, 9, U)
       .length -
       1) *
