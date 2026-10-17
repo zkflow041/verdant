@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ClerkRouteRouteImport } from './routes/clerk/route'
+import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as LoversRouteImport } from './routes/lovers'
 import { Route as TrabalheConoscoRouteImport } from './routes/trabalhe-conosco'
 import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
@@ -57,6 +58,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const ClerkRouteRoute = ClerkRouteRouteImport.update({
   id: '/clerk',
   path: '/clerk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EquipeRoute = EquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoversRoute = LoversRouteImport.update({
@@ -266,6 +272,7 @@ const ClerkAuthenticatedUserManagementRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/clerk': typeof ClerkauthRouteRouteWithChildren
+  '/equipe': typeof EquipeRoute
   '/lovers': typeof LoversRoute
   '/trabalhe-conosco': typeof TrabalheConoscoRoute
   '/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
@@ -304,6 +311,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/clerk': typeof ClerkauthRouteRouteWithChildren
+  '/equipe': typeof EquipeRoute
   '/lovers': typeof LoversRoute
   '/trabalhe-conosco': typeof TrabalheConoscoRoute
   '/forgot-password': typeof authForgotPasswordRoute
@@ -344,6 +352,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/clerk': typeof ClerkRouteRouteWithChildren
+  '/equipe': typeof EquipeRoute
   '/lovers': typeof LoversRoute
   '/trabalhe-conosco': typeof TrabalheConoscoRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRouteRouteWithChildren
@@ -388,6 +397,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/clerk'
+    | '/equipe'
     | '/lovers'
     | '/trabalhe-conosco'
     | '/settings'
@@ -426,6 +436,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/clerk'
+    | '/equipe'
     | '/lovers'
     | '/trabalhe-conosco'
     | '/forgot-password'
@@ -465,6 +476,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/clerk'
+    | '/equipe'
     | '/lovers'
     | '/trabalhe-conosco'
     | '/_authenticated/settings'
@@ -508,6 +520,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ClerkRouteRoute: typeof ClerkRouteRouteWithChildren
+  EquipeRoute: typeof EquipeRoute
   LoversRoute: typeof LoversRoute
   TrabalheConoscoRoute: typeof TrabalheConoscoRoute
   authForgotPasswordRoute: typeof authForgotPasswordRoute
@@ -537,6 +550,13 @@ declare module '@tanstack/react-router' {
       path: '/clerk'
       fullPath: '/clerk'
       preLoaderRoute: typeof ClerkRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/equipe': {
+      id: '/equipe'
+      path: '/equipe'
+      fullPath: '/equipe'
+      preLoaderRoute: typeof EquipeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovers': {
@@ -917,6 +937,7 @@ const ClerkRouteRouteWithChildren = ClerkRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ClerkRouteRoute: ClerkRouteRouteWithChildren,
+  EquipeRoute: EquipeRoute,
   LoversRoute: LoversRoute,
   TrabalheConoscoRoute: TrabalheConoscoRoute,
   authForgotPasswordRoute: authForgotPasswordRoute,

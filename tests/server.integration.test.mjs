@@ -723,3 +723,57 @@ test('work applications validate optional choices, remain private and survive a 
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test('team updates require Pix, isolate records and restrict payment data to administrators', { timeout: 30000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verdant-team-updates-'))
+  const port = await freePort()
+  const base = `http://127.0.0.1:${port}`
+  const salt = randomBytes(16)
+  const passwordHash = `scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync('test-password', salt, 64).toString('hex')}`
+  const env = { ...process.env, NODE_ENV: 'test', PORT: String(port), VERDANT_TEAM_REGISTRATIONS_FILE: path.join(directory, 'team-updates.json'), VERDANT_JOB_APPLICATIONS_FILE: path.join(directory, 'applications.json'), VERDANT_DATA_FILE: path.join(directory, 'state.json'), VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'), VERDANT_TEAM_USERS_FILE: path.join(directory, 'users.json'), VERDANT_USERS_JSON: JSON.stringify([{ username: 'updates-admin', passwordHash, role: 'admin', active: true }, { username: 'updates-operator', passwordHash, role: 'operator', active: true }]) }
+  for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
+  const submit = (value) => fetch(`${base}/api/public/team-registrations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })
+  const login = async (username) => {
+    const response = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: 'test-password' }) })
+    assert.equal(response.status, 200)
+    return response.headers.get('set-cookie').split(';')[0]
+  }
+  let child
+  try {
+    child = await startServer(env, port)
+    assert.equal((await fetch(`${base}/api/team-registrations`)).status, 401)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '41999999999' })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '41999999999', pixKey: '   ' })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '41999999999', pixKey: 'x'.repeat(255) })).status, 400)
+    assert.equal((await submit({ name: ' ', whatsapp: '41999999999', pixKey: 'teste@example.com' })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '123', pixKey: 'teste@example.com' })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '41999999999', pixKey: 'teste@example.com', roles: ['Inválida'] })).status, 400)
+    const value = { name: '  Nome Completo  ', whatsapp: '+55 (41) 99999-9999', pixKey: '  teste@example.com  ' }
+    const response = await submit(value)
+    assert.equal(response.status, 201)
+    assert.deepEqual(await response.json(), { ok: true })
+    const results = await Promise.all([submit({ ...value, name: 'Outra Pessoa', roles: ['Caixa', 'Bar'], availability: ['Quinta-feira', 'Domingo'] }), submit({ ...value, name: 'Terceira Pessoa' })])
+    for (const result of results) assert.equal(result.status, 201)
+    const adminCookie = await login('updates-admin')
+    const operatorCookie = await login('updates-operator')
+    assert.equal((await fetch(`${base}/api/team-registrations`, { headers: { Cookie: operatorCookie } })).status, 403)
+    const list = await fetch(`${base}/api/team-registrations`, { headers: { Cookie: adminCookie } })
+    assert.equal(list.status, 200)
+    assert.equal(list.headers.get('cache-control'), 'no-store')
+    const saved = await list.json()
+    assert.equal(saved.total, 3)
+    const record = saved.applications.find((row) => row.name === 'Nome Completo')
+    assert.equal(record.pixKey, 'teste@example.com')
+    assert.equal(record.whatsapp, '41999999999')
+    assert.deepEqual(record.roles, [])
+    const applications = await fetch(`${base}/api/job-applications`, { headers: { Cookie: adminCookie } })
+    assert.equal((await applications.json()).total, 0)
+    await stopServer(child)
+    child = await startServer(env, port)
+    const refreshed = await fetch(`${base}/api/team-registrations`, { headers: { Cookie: adminCookie } })
+    assert.equal((await refreshed.json()).total, 3)
+  } finally {
+    await stopServer(child)
+    await rm(directory, { recursive: true, force: true })
+  }
+})

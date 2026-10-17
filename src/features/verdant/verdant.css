@@ -458,3 +458,5 @@
 .verdant-jobs-choices input { width: 18px; height: 18px; accent-color: #8b5cf6; flex: 0 0 auto; }
 .verdant-public-light .verdant-jobs-fields > label > input,.verdant-public-light .verdant-jobs-fields textarea { background: rgb(255 255 255 / 65%); border-color: rgb(48 45 68 / 20%); }
 @media(max-width: 340px) { .verdant-jobs-choices > div { grid-template-columns: 1fr; } }
+
+.verdant-public-brand .verdant-public-official-logo { width: min(180px,48vw); height: auto; object-fit: contain; opacity: 1; }

@@ -38,3 +38,4 @@ dist-ssr
 
 # Candidaturas locais contêm dados pessoais.
 /storage/job-applications.json
+/storage/team-registrations.json
