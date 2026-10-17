@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { VerdantState } from './data'
 import {
   baseRole,
+  moveRosterEntry,
   dayAvailable,
   displayDate,
   posts,
@@ -215,14 +216,17 @@ export function RostersPage({
       ? ['Segurança', 'Bombeiro'].includes(r)
       : !['Segurança', 'Bombeiro'].includes(r)
   )
-  const candidates = team.filter(
-    (person) =>
-      person.status === 'active' &&
-      person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
-      !draft?.entries.some((entry) => entry.memberId === person.id) &&
-      person.roles.some((r) => allowed.some((a) => baseRole(a) === r)) &&
-      (!role || person.roles.includes(baseRole(role)))
-  )
+  const candidates = team
+    .filter(
+      (person) =>
+        person.status === 'active' &&
+        person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
+        !draft?.entries.some((entry) => entry.memberId === person.id) &&
+        person.roles.some((r) => allowed.some((a) => baseRole(a) === r)) &&
+        Boolean(role) &&
+        person.roles.includes(baseRole(role))
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))
   const shown = rosters.filter(
     (row) =>
       (!filter || row.kind === filter) &&
@@ -463,7 +467,7 @@ export function RostersPage({
               <label>
                 Função
                 <select value={role} onChange={(e) => setRole(e.target.value)}>
-                  <option value=''>Todas as funções</option>
+                  <option value=''>Selecione a função</option>
                   {allowed.map((item) => (
                     <option key={item}>{item}</option>
                   ))}
@@ -483,7 +487,7 @@ export function RostersPage({
                 <select
                   aria-label='Profissional'
                   value=''
-                  disabled={!draft.date || busy}
+                  disabled={!draft.date || !role || busy}
                   onChange={(e) => {
                     const person = team.find((row) => row.id === e.target.value)
                     if (person) add(person)
@@ -492,7 +496,9 @@ export function RostersPage({
                   <option value=''>
                     {!draft.date
                       ? 'Selecione a data primeiro'
-                      : `${candidates.length} profissionais ativos encontrados`}
+                      : !role
+                        ? 'Selecione a função primeiro'
+                        : `${candidates.length} profissionais ativos encontrados`}
                   </option>
                   {candidates.map((person) => (
                     <option key={person.id} value={person.id}>
@@ -514,24 +520,60 @@ export function RostersPage({
               ? ` · ${weekday(draft.date)} · ${displayDate(draft.date)}`
               : ''}
           </p>
+          <p className='text-xs text-muted-foreground'>
+            Adicione na ordem desejada ou use as setas para reorganizar. O PDF
+            segue essa sequência: coluna esquerda, depois direita.
+          </p>
           <div className='roster-entries'>
             {draft.entries.map((entry, index) => (
               <article key={entry.memberId} className='roster-entry'>
                 <div className='roster-entry-title'>
-                  <b>{entry.name}</b>
-                  <Button
-                    type='button'
-                    size='sm'
-                    variant='ghost'
-                    disabled={busy}
-                    onClick={() =>
-                      change({
-                        entries: draft.entries.filter((_, i) => i !== index),
-                      })
-                    }
-                  >
-                    Remover
-                  </Button>
+                  <b>
+                    {index + 1}. {entry.name}
+                  </b>
+                  <div className='roster-actions'>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      aria-label={`Subir ${entry.name}`}
+                      disabled={busy || index === 0}
+                      onClick={() =>
+                        change({
+                          entries: moveRosterEntry(draft.entries, index, -1),
+                        })
+                      }
+                    >
+                      ↑
+                    </Button>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      aria-label={`Descer ${entry.name}`}
+                      disabled={busy || index === draft.entries.length - 1}
+                      onClick={() =>
+                        change({
+                          entries: moveRosterEntry(draft.entries, index, 1),
+                        })
+                      }
+                    >
+                      ↓
+                    </Button>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='ghost'
+                      disabled={busy}
+                      onClick={() =>
+                        change({
+                          entries: draft.entries.filter((_, i) => i !== index),
+                        })
+                      }
+                    >
+                      Remover
+                    </Button>
+                  </div>
                 </div>
                 <p
                   className={`text-xs ${dayAvailable(entry, draft.date) ? 'text-emerald-600' : 'text-amber-600'}`}

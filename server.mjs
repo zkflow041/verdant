@@ -1,4 +1,4 @@
-import { missingTestStaff } from './lib/test-staff.mjs'
+import { testStaffChanges } from './lib/test-staff.mjs'
 import { validateRoster, teamStatus } from './lib/rosters.mjs'
 import { applicationStatuses, registryIdentity, registryPhone, groupRegistryClients, latestTeam, promotedTeam } from './lib/registry.mjs'
 import { createServer } from 'node:http'
@@ -296,22 +296,21 @@ async function initializeMySql() {
 async function seedRequestedTestStaff() {
   if (process.env.NODE_ENV === 'test' && process.env.VERDANT_SEED_TEST_STAFF !== 'true') return
   if (mysqlPool) {
-    // Deterministic IDs + INSERT IGNORE make repeated/concurrent deploys safe.
-    const [rows] = await mysqlPool.query('SELECT id FROM verdant_team_registrations')
-    const missing = missingTestStaff(rows)
-    if (!missing.length) return
     const connection = await mysqlPool.getConnection()
     try {
       await connection.beginTransaction()
-      for (const member of missing) await connection.execute('INSERT IGNORE INTO verdant_team_registrations (id,created_at,payload) VALUES (?,?,?)',[member.id,member.createdAt,JSON.stringify(member)])
+      const [rows] = await connection.query('SELECT payload FROM verdant_team_registrations ORDER BY id FOR UPDATE')
+      const changes = testStaffChanges(rows.map(row=>JSON.parse(row.payload)))
+      for (const member of changes.insert) await connection.execute('INSERT IGNORE INTO verdant_team_registrations (id,created_at,payload) VALUES (?,?,?)',[member.id,member.createdAt,JSON.stringify(member)])
+      for (const member of changes.update) await connection.execute('UPDATE verdant_team_registrations SET payload = ? WHERE id = ?',[JSON.stringify(member),member.id])
       await connection.commit()
     } catch(error) { await connection.rollback(); throw error } finally { connection.release() }
-    console.log('Cadastros de teste da equipe disponíveis: 01 a 50.')
   } else {
     const operation = teamRegistrationQueue.then(async()=>{
       const existing = await readJsonFile(teamRegistrationsPath,[])
-      const missing = missingTestStaff(existing)
-      if (missing.length) await writeJsonFile(teamRegistrationsPath,[...missing,...existing])
+      const changes = testStaffChanges(existing)
+      const updates = new Map(changes.update.map(row=>[row.id,row]))
+      if (changes.insert.length || changes.update.length) await writeJsonFile(teamRegistrationsPath,[...changes.insert,...existing.map(row=>updates.get(row.id)||row)])
     })
     teamRegistrationQueue = operation.catch(()=>{})
     await operation
