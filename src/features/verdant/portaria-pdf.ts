@@ -48,14 +48,16 @@ export async function createPortariaPdf({
   eventDate,
   sections,
   letterhead,
+  reportLabel = 'Lista de portaria',
 }: {
   eventName: string
   eventDate: string
   sections: PortariaSection[]
   letterhead?: Uint8Array
+  reportLabel?: string
 }) {
   const pdf = await PDFDocument.create()
-  pdf.setTitle(`Lista de portaria - ${eventName} - ${eventDate}`)
+  pdf.setTitle(`${reportLabel} - ${eventName} - ${eventDate}`)
   pdf.setAuthor('Verdant')
   const regular = await pdf.embedFont(StandardFonts.Helvetica)
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold)
@@ -75,7 +77,7 @@ export async function createPortariaPdf({
     if (background) page.drawImage(background, { x: 0, y: 0, width, height })
     let headingY = top
     for (const text of lines(
-      `${eventName} - ${eventDate}`,
+      [eventName, eventDate].filter(Boolean).join(' - '),
       bold,
       11,
       width - 2 * left
@@ -91,7 +93,7 @@ export async function createPortariaPdf({
     contentTop = headingY - 12
     y = contentTop
     column = 0
-    page.drawText(`Lista de portaria · Página ${pdf.getPageCount()}`, {
+    page.drawText(`${reportLabel} · Página ${pdf.getPageCount()}`, {
       x: left,
       y: mm(18),
       font: regular,
