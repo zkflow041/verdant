@@ -79,6 +79,7 @@ export const sidebarData: SidebarData = {
       title: 'Verdant · Operação',
       items: [
         { title: 'Agenda de eventos', url: '/verdant/agenda', icon: CalendarDays },
+        { title: 'Escalas', url: '/verdant/escalas', icon: ClipboardList },
         { title: 'Formulários', url: '/verdant/formularios', icon: ClipboardList },
         { title: 'Cadastros', url: '/verdant/cadastros', icon: Users },
         { title: 'Configurações Verdant', url: '/verdant/configuracoes', icon: Settings },

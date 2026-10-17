@@ -730,7 +730,7 @@ test('team updates require Pix, isolate records and restrict payment data to adm
   const base = `http://127.0.0.1:${port}`
   const salt = randomBytes(16)
   const passwordHash = `scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync('test-password', salt, 64).toString('hex')}`
-  const env = { ...process.env, NODE_ENV: 'test', PORT: String(port), VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'), VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'), VERDANT_TEAM_REGISTRATIONS_FILE: path.join(directory, 'team-updates.json'), VERDANT_JOB_APPLICATIONS_FILE: path.join(directory, 'applications.json'), VERDANT_DATA_FILE: path.join(directory, 'state.json'), VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'), VERDANT_TEAM_USERS_FILE: path.join(directory, 'users.json'), VERDANT_USERS_JSON: JSON.stringify([{ username: 'updates-admin', passwordHash, role: 'admin', active: true }, { username: 'updates-operator', passwordHash, role: 'operator', active: true }]) }
+  const env = { ...process.env, NODE_ENV: 'test', PORT: String(port), VERDANT_CUSTOMERS_FILE: path.join(directory, 'customers.json'), VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'), VERDANT_TEAM_REGISTRATIONS_FILE: path.join(directory, 'team-updates.json'), VERDANT_OPERATIONS_FILE: path.join(directory,'operations.json'), VERDANT_JOB_APPLICATIONS_FILE: path.join(directory, 'applications.json'), VERDANT_DATA_FILE: path.join(directory, 'state.json'), VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'), VERDANT_TEAM_USERS_FILE: path.join(directory, 'users.json'), VERDANT_USERS_JSON: JSON.stringify([{ username: 'updates-admin', passwordHash, role: 'admin', active: true }, { username: 'updates-operator', passwordHash, role: 'operator', active: true }]) }
   for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
   const submit = (value) => fetch(`${base}/api/public/team-registrations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })
   const login = async (username) => {
@@ -806,6 +806,35 @@ test('team updates require Pix, isolate records and restrict payment data to adm
     assert.equal(roster.records[0].pixKey,'')
     assert.deepEqual(roster.records[0].roles,['Bar'])
     assert.equal((await review('PATCH','',adminCookie,{status:'rejected'})).status,409)
+    // Roster authorization, activation, overnight dates, snapshots and concurrent edits.
+    assert.equal((await fetch(`${base}/api/rosters`)).status,401)
+    assert.equal((await fetch(`${base}/api/rosters`,{headers:{Cookie:operatorCookie}})).status,403)
+    const rosterRequest = (method,suffix,value,cookie=adminCookie) => fetch(`${base}/api/rosters${suffix}`,{method,headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(value)})
+    const scale = {date:'2026-10-18',eventId:'',kind:'staff',status:'finalized',template:4,entries:[{memberId:ids[0],name:'Forged name',role:'Bar',posts:['Terraço','Apoio'],availability:['Domingo'],entry:'18:00',exit:'04:00'}]}
+    assert.equal((await rosterRequest('POST','',scale)).status,409,'Pending team cannot be scheduled')
+    const setTeamStatus = (status,cookie=adminCookie) => fetch(`${base}/api/registry/team/${ids[0]}/status`,{method:'PATCH',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({status})})
+    assert.equal((await setTeamStatus('active',operatorCookie)).status,403)
+    assert.equal((await setTeamStatus('invalid')).status,400)
+    assert.equal((await setTeamStatus('active')).status,200)
+    assert.equal((await rosterRequest('POST','',{...scale,date:'2026-02-30'})).status,400)
+    assert.equal((await rosterRequest('POST','',{...scale,entries:[...scale.entries,...scale.entries]})).status,400)
+    assert.equal((await rosterRequest('POST','',{...scale,entries:[{...scale.entries[0],role:'Segurança'}]})).status,400)
+    assert.equal((await rosterRequest('POST','',{...scale,entries:[{...scale.entries[0],exit:'18:00'}]})).status,400)
+    const createdScale = await rosterRequest('POST','',scale)
+    assert.equal(createdScale.status,201)
+    const storedScale = (await createdScale.json()).roster
+    assert.equal(storedScale.entries[0].exitDate,'2026-10-19')
+    assert.equal(storedScale.entries[0].name,'Candidato Teste')
+    assert.deepEqual(storedScale.entries[0].availability,['Sábado'])
+    const concurrent = await Promise.all([rosterRequest('PUT',`/${storedScale.id}`,{...storedScale,template:1}),rosterRequest('PUT',`/${storedScale.id}`,{...storedScale,template:2})])
+    assert.deepEqual(concurrent.map(row=>row.status).sort(),[200,409])
+    const rosterData = await (await fetch(`${base}/api/rosters`,{headers:{Cookie:adminCookie}})).json()
+    assert.equal(rosterData.rosters.length,1)
+    assert.equal(JSON.stringify(rosterData).includes('pixKey'),false)
+    assert.equal((await setTeamStatus('inactive')).status,200)
+    assert.equal((await rosterRequest('POST','',scale)).status,409)
+    assert.equal((await setTeamStatus('active')).status,200)
+
     assert.equal((await fetch(`${base}/api/registry/clients`)).status,401)
     assert.equal((await fetch(`${base}/api/registry/clients`,{headers:{Cookie:operatorCookie}})).status,200)
     const clientState = await (await fetch(`${base}/api/state`,{headers:{Cookie:adminCookie}})).json()
@@ -829,6 +858,9 @@ test('team updates require Pix, isolate records and restrict payment data to adm
     child = await startServer(env, port)
     const refreshed = await fetch(`${base}/api/team-registrations`, { headers: { Cookie: adminCookie } })
     assert.equal((await refreshed.json()).total, 4)
+    const restoredScale = await (await fetch(`${base}/api/rosters`,{headers:{Cookie:adminCookie}})).json()
+    assert.equal(restoredScale.rosters.length,1)
+    assert.equal(restoredScale.team.find(row=>row.id===ids[0]).status,'active')
   } finally {
     await stopServer(child)
     await rm(directory, { recursive: true, force: true })

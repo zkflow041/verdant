@@ -48,6 +48,7 @@ const statuses = {
   approved: 'Aprovado',
   rejected: 'Não selecionado',
 }
+const teamStatuses = {pending:'Pendente de avaliação',active:'Ativo',inactive:'Inativo'}
 const roles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro']
 const date = (value?: string) =>
   value && !Number.isNaN(Date.parse(value))
@@ -108,7 +109,7 @@ export function RegistryPage({
         const params = new URLSearchParams({
           q: query,
           offset: String(page * 50),
-          status: category === 'candidates' ? status : '',
+          status: category !== 'clients' ? status : '',
           role: category === 'clients' ? '' : role,
           event: category === 'clients' ? event : '',
         })
@@ -188,6 +189,19 @@ export function RegistryPage({
     } finally {
       setBusy(false)
     }
+  }
+  async function updateTeamStatus(row: RecordRow, status: string) {
+    setBusy(true);setError('')
+    try {
+      const response = await fetch(`/api/registry/team/${encodeURIComponent(row.id)}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})})
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível atualizar o status.')
+      setSelected(current=>current?.id===row.id ? {...current,...payload.record} : current)
+      setRevision(value=>value+1)
+    } catch(cause) {setError((cause as Error).message)} finally {setBusy(false)}
+  }
+  function teamActions(row: RecordRow) {
+    return <select aria-label={`Status de ${row.name}`} value={row.status || 'pending'} disabled={busy || !admin} onChange={e=>void updateTeamStatus(row,e.target.value)}>{Object.entries(teamStatuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
   }
   function candidateActions(row: RecordRow) {
     return (
@@ -309,7 +323,7 @@ export function RegistryPage({
                 ))}
               </select>
             )}
-            {category === 'candidates' && (
+            {(category === 'candidates' || category === 'team') && (
               <select
                 aria-label='Filtrar avaliação'
                 value={status}
@@ -319,7 +333,7 @@ export function RegistryPage({
                 }}
               >
                 <option value=''>Todos os status</option>
-                {Object.entries(statuses).map(([value, text]) => (
+                {Object.entries(category === 'team' ? teamStatuses : statuses).map(([value, text]) => (
                   <option key={value} value={value}>
                     {text}
                   </option>
@@ -373,7 +387,7 @@ export function RegistryPage({
                         : 'Funções / disponibilidade'}
                     </th>
                     <th>
-                      {category === 'candidates' ? 'Avaliação' : 'Origem'}
+                      {category === 'candidates' ? 'Avaliação' : category === 'team' ? 'Status da equipe' : 'Origem'}
                     </th>
                     <th>Ações</th>
                   </tr>
@@ -410,7 +424,7 @@ export function RegistryPage({
                         {category === 'candidates'
                           ? candidateActions(row)
                           : category === 'team'
-                            ? `${row.source === 'candidate' ? 'Candidato aprovado' : 'Atualização cadastral'} · ${date(row.createdAt)}`
+                            ? teamActions(row)
                             : row.sourceSystem || 'Formulários de eventos'}
                       </td>
                       <td>
@@ -517,6 +531,7 @@ export function RegistryPage({
                 )}
               </dl>
               {category === 'candidates' && candidateActions(selected)}
+              {category === 'team' && teamActions(selected)}
               {category === 'clients' && (
                 <div>
                   <h3 className='font-semibold'>Histórico de inscrições</h3>

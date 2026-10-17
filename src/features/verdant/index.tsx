@@ -1,3 +1,4 @@
+import { RostersPage } from './rosters'
 import { birthdayDoorGroup, birthdayGuestNames } from './birthday-guests'
 import { professionalDoorList } from './professional-door-list'
 import type { PortariaSection } from './portaria-pdf'
@@ -73,7 +74,7 @@ import { getCurrentLanguage, LocalizedText, useLanguage } from '@/context/langua
 import { getCalendarDays } from './calendar-utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-type Section = 'cadastros' | 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
+type Section = 'escalas' | 'cadastros' | 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
 
 const slugByForm: Record<FormKey, string> = {
   DJS: 'djs',
@@ -84,6 +85,7 @@ const slugByForm: Record<FormKey, string> = {
 }
 
 const sectionInfo: Record<Section, { title: string; description: string }> = {
+  escalas: {title:'Escalas',description:'Equipe, postos e jornadas por data.'},
   cadastros: { title: 'Cadastros', description: 'Pessoas, contatos e histórico da operação.' },
   agenda: { title: 'Agenda de eventos', description: 'Cadastre qualquer data, inclusive feriados, e configure suas listas por evento.' },
   formularios: { title: 'Formulários públicos', description: 'Cada lista tem seu link fixo; novas datas entram como opções no mesmo formulário.' },
@@ -260,6 +262,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
           {translate(serverConnected ? 'Sincronização com servidor ativa' : 'Servidor desconectado · alterações indisponíveis')}
           {!ready && <span className='ms-2'>{<LocalizedText text={"· carregando"} />}</span>}
         </div>
+        {section === 'escalas' && <RostersPage data={data} />}
         {section === 'agenda' && <AgendaPage data={data} update={update} />}
         {section === 'formularios' && <FormsPage data={data} update={update} />}
         {['cadastros','clientes','djs','influencers'].includes(section) && <RegistryPage key={section} initialCategory={section === 'djs' ? 'djs' : section === 'influencers' ? 'influencers' : 'clients'} data={data} renderPeople={kind => <PeoplePage key={kind} kind={kind} data={data} update={update} />} tools={<RegistrationsPage data={data} update={update} serverConnected={serverConnected} />} />}
@@ -1662,6 +1665,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
     <>
       {embedded ? <div className='verdant-page-heading'><div><div className='verdant-eyebrow'>{<LocalizedText text={"CENTRAL VERDANT"} />}</div><h2>{<LocalizedText text={"Relatórios"} />}</h2><p>{<LocalizedText text={"Imprima ou salve em PDF, ou exporte os dados em CSV."} />}</p></div></div> : <SectionHeading section='exportacoes' />}
       <Card className='mb-4'><CardHeader><CardTitle>{<LocalizedText text={"Evento e timbrado"} />}</CardTitle><CardDescription>{<LocalizedText text={"Selecione uma data. A escolha aplica-se a todos os relatórios abaixo e fica salva no evento."} />}</CardDescription></CardHeader><CardContent className='grid gap-3 sm:grid-cols-2'><label className='verdant-field'>{<LocalizedText text={"Evento"} />}<select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Selecione um evento"} />}</option>{data.events.filter((item) => item.active).sort((a, b) => a.date.localeCompare(b.date)).map((item) => <option key={item.id} value={item.id}>{compactDate(item.date)} · {item.name}</option>)}</select></label>{event && <label className='verdant-field'>{<LocalizedText text={"Timbrado deste evento"} />}<select value={event.letterheadId ?? ''} onChange={(e) => saveLetterhead(e.target.value)}>{letterheadOptions.map((item) => <option key={item.id || 'none'} value={item.id}>{item.label}</option>)}</select></label>}</CardContent></Card>
+      <details className='mb-4 rounded-lg border p-4'><summary className='cursor-pointer font-semibold'>Histórico e PDFs de escalas</summary><div className='mt-4'><RostersPage data={data} historyOnly /></div></details>
       <div className='verdant-export-grid'>
         <Card className='verdant-export-card'><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>{<LocalizedText text={"Lista de portaria"} />}</CardTitle><CardDescription>{<LocalizedText text={"Nomes inscritos no evento, organizados por lista e profissional."} />}</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{doorCsvRows.length}<small>{<LocalizedText text={"nomes na lista"} />}</small></div><div className='verdant-export-actions'><Button className='verdant-report-primary' onClick={() => { void downloadReportPdf() }} disabled={!event || pdfBusy}><Printer size={15} />{<LocalizedText text={pdfBusy ? "Gerando PDF…" : "Gerar PDF"} leadingSpace />}</Button><Button variant='outline' onClick={() => csvDownload(`verdant-portaria-${event?.date ?? 'evento'}.csv`, [['Lista', 'Profissional / categoria', 'Nome'], ...doorCsvRows])} disabled={!event}><ArrowDownToLine size={15} />{<LocalizedText text={"Exportar CSV"} leadingSpace />}</Button></div></CardContent></Card>
         <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Lista geral (todos os eventos)' description='Todas as inscrições de todos os eventos ativos, em um único CSV.' count={visibleRegistrations(data).length} countLabel='inscrições'         onPrint={() => { void downloadReportPdf('geral') }} disabled={pdfBusy} onCsv={exportGeneral} />

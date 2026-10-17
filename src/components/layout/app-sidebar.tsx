@@ -55,7 +55,7 @@ export function AppSidebar() {
         })
         return children.length ? [{ ...item, items: children }] : []
       }
-      return item.url && (String(item.url) !== '/users' || isAdmin) && (String(item.url) !== '/chats' || canChat) ? [item] : []
+      return item.url && (String(item.url) !== '/users' || isAdmin) && (String(item.url) !== '/verdant/escalas' || isAdmin) && (String(item.url) !== '/chats' || canChat) ? [item] : []
     })
     return items.length ? [{ ...group, items }] : []
   })
@@ -66,7 +66,7 @@ export function AppSidebar() {
           const children = item.items.filter((child) => navigation.includes(String(child.url)))
           return children.length ? [{ ...item, items: children }] : []
         }
-        return item.url && navigation.includes(String(item.url)) ? [item] : []
+        return item.url && (navigation.includes(String(item.url)) || (String(item.url)==='/verdant/escalas' && navigation.includes('/verdant/agenda'))) ? [item] : []
       })
       return items.length ? [{ ...group, items }] : []
     })
@@ -92,3 +92,4 @@ export function AppSidebar() {
     </Sidebar>
   )
 }
+

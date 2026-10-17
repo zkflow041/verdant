@@ -1,3 +1,4 @@
+import { validateRoster, teamStatus } from './lib/rosters.mjs'
 import { applicationStatuses, registryIdentity, registryPhone, groupRegistryClients, latestTeam, promotedTeam } from './lib/registry.mjs'
 import { createServer } from 'node:http'
 import { createCipheriv, createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
@@ -28,6 +29,8 @@ const jobApplicationsPath = process.env.VERDANT_JOB_APPLICATIONS_FILE || path.jo
 let jobApplicationQueue = Promise.resolve()
 const teamRegistrationsPath = process.env.VERDANT_TEAM_REGISTRATIONS_FILE || path.join(root, 'storage', 'team-registrations.json')
 let teamRegistrationQueue = Promise.resolve()
+const operationsPath = process.env.VERDANT_OPERATIONS_FILE || path.join(root,'storage','operations.json')
+let operationsQueue = Promise.resolve()
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
@@ -83,6 +86,7 @@ let mysqlStartupState = mysqlConfigured ? 'starting' : 'json'
 
 function jsonStoreKey(filePath) {
   const resolved = path.resolve(filePath)
+  if (resolved === path.resolve(operationsPath)) return 'operations'
   if (resolved === path.resolve(dataPath)) return 'verdant_state'
   if (resolved === path.resolve(tasksPath)) return 'tasks'
   if (resolved === path.resolve(preferencesPath)) return 'preferences'
@@ -258,6 +262,7 @@ async function initializeMySql() {
     ['team_users', teamUsersPath, []],
     ['team_chats', chatsPath, []],
     ['integrations', integrationsPath, {}],
+    ['operations', operationsPath, {teamStatuses:{},rosters:[]}],
   ]
   for (const [key, filePath, fallback] of stores) {
     const [existing] = await mysqlPool.execute('SELECT store_key FROM verdant_app_data WHERE store_key = ?', [key])
@@ -285,6 +290,35 @@ async function initializeMySql() {
     }
   }
   await mysqlPool.query('SELECT 1')
+}
+
+// One locked document keeps team status and roster edits consistent across processes.
+async function readOperations() { return readJsonFile(operationsPath,{teamStatuses:{},rosters:[]}) }
+async function readRosterTeam() {
+  if (mysqlPool) { const [rows] = await mysqlPool.query('SELECT payload FROM verdant_team_registrations ORDER BY created_at DESC, id DESC'); return latestTeam(rows.map(row=>JSON.parse(row.payload))) }
+  return latestTeam(await readJsonFile(teamRegistrationsPath,[]))
+}
+async function changeOperations(change) {
+  if (mysqlPool) {
+    const connection = await mysqlPool.getConnection()
+    try {
+      await connection.beginTransaction()
+      const [rows] = await connection.execute('SELECT payload FROM verdant_app_data WHERE store_key = ? FOR UPDATE',['operations'])
+      const document = rows.length ? JSON.parse(rows[0].payload) : {teamStatuses:{},rosters:[]}
+      const result = await change(document)
+      await connection.execute('UPDATE verdant_app_data SET payload = ?, updated_at = CURRENT_TIMESTAMP WHERE store_key = ?',[JSON.stringify(document),'operations'])
+      await connection.commit()
+      return result
+    } catch(error) { await connection.rollback(); throw error } finally { connection.release() }
+  }
+  const operation = operationsQueue.then(async()=>{
+    const document = await readOperations()
+    const result = await change(document)
+    await writeJsonFile(operationsPath,document)
+    return result
+  })
+  operationsQueue = operation.catch(()=>{})
+  return operation
 }
 
 async function saveCustomerRecord(connection, customer) {
@@ -1476,7 +1510,7 @@ const server = createServer(async (request, response) => {
       const user = await requireCapability(request, response, 'preferences:write')
       if (!user) return
       const value = await bodyJson(request)
-      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
+      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/escalas', '/verdant/cadastros', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
       const allowedDashboardWidgets = new Set(['registration-count', 'active-events', 'enabled-forms', 'professionals', 'period-chart', 'recent-registrations', 'list-operation'])
       const hasNavigation = Array.isArray(value?.navigation)
       const hasDashboardWidgets = Array.isArray(value?.dashboardWidgets)
@@ -1618,6 +1652,43 @@ const server = createServer(async (request, response) => {
       response.setHeader('Cache-Control', 'no-store')
       return sendJson(response,200,{ clients, total: orphan.length + base.total })
     }
+    const rosterMatch = url.pathname.match(/^\/api\/rosters(?:\/([a-zA-Z0-9-]+))?$/)
+    if (rosterMatch && ['GET','POST','PUT'].includes(request.method)) {
+      const user = await requireCapability(request,response,'team:manage')
+      if (!user) return
+      response.setHeader('Cache-Control','no-store')
+      if (request.method==='GET') {
+        const [operations,team] = await Promise.all([readOperations(),readRosterTeam()])
+        return sendJson(response,200,{rosters:operations.rosters,team:team.map(row=>({id:row.id,name:row.name,roles:row.roles,availability:row.availability,status:teamStatus(row,operations)}))})
+      }
+      if ((request.method==='POST' && rosterMatch[1]) || (request.method==='PUT' && !rosterMatch[1])) return sendJson(response,405,{error:'Método inválido.'})
+      const payload = await bodyJson(request,262144)
+      const result = await changeOperations(async document=>{
+        const previous = rosterMatch[1] ? document.rosters.find(row=>row.id===rosterMatch[1]) : null
+        if (rosterMatch[1] && !previous) throw requestError('Escala não encontrada.',404)
+        if (previous && previous.version!==payload.version) throw requestError('A escala foi alterada por outra pessoa. Reabra antes de salvar.',409)
+        const fields = validateRoster(payload,await readRosterTeam(),document,(await readState()).events)
+        const roster = {...fields,id:previous?.id || `roster-${randomBytes(16).toString('hex')}`,version:(previous?.version || 0)+1,createdAt:previous?.createdAt || new Date().toISOString(),updatedAt:new Date().toISOString(),updatedBy:user.username}
+        document.rosters = [roster,...document.rosters.filter(row=>row.id!==roster.id)]
+        return roster
+      })
+      return sendJson(response,request.method==='POST'?201:200,{roster:result})
+    }
+    const memberMatch = url.pathname.match(/^\/api\/registry\/team\/([a-zA-Z0-9-]+)\/status$/)
+    if (memberMatch && request.method==='PATCH') {
+      const user = await requireCapability(request,response,'team:manage')
+      if (!user) return
+      const payload = await bodyJson(request,4096)
+      if (!['pending','active','inactive'].includes(payload.status)) return sendJson(response,400,{error:'Status inválido.'})
+      const record = await changeOperations(async document=>{
+        const person = (await readRosterTeam()).find(row=>row.id===memberMatch[1])
+        if (!person) throw requestError('Cadastro atualizado. Recarregue a equipe.',409)
+        document.teamStatuses[registryIdentity(person)] = {status:payload.status,updatedAt:new Date().toISOString(),updatedBy:user.username}
+        return {...person,status:payload.status}
+      })
+      response.setHeader('Cache-Control','no-store')
+      return sendJson(response,200,{record})
+    }
     if (request.method === 'GET' && ['/api/registry/candidates','/api/registry/team'].includes(url.pathname)) {
       const team = url.pathname.endsWith('/team')
       if (!(await requireCapability(request,response,team ? 'team:manage' : 'business:read'))) return
@@ -1626,7 +1697,7 @@ const server = createServer(async (request, response) => {
       let records
       if (mysqlPool) { const [rows] = await mysqlPool.query(`SELECT payload FROM ${table} ORDER BY created_at DESC, id DESC`); records = rows.map(row=>JSON.parse(row.payload)) }
       else records = await readJsonFile(file,[])
-      if (team) records = latestTeam(records)
+      if (team) { const operations = await readOperations(); records = latestTeam(records).map(row=>({...row,status:teamStatus(row,operations)})) }
       const q = String(url.searchParams.get('q') || '').trim().toLowerCase().slice(0,100)
       const status = String(url.searchParams.get('status') || '')
       const role = String(url.searchParams.get('role') || '')
