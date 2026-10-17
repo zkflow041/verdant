@@ -673,3 +673,53 @@ test('Admin Master/DEV account has full access and is hidden from the team list 
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+
+test('work applications validate optional choices, remain private and survive a server restart', { timeout: 30000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verdant-jobs-'))
+  const port = await freePort()
+  const base = `http://127.0.0.1:${port}`
+  const env = { ...process.env, NODE_ENV: 'test', PORT: String(port), VERDANT_JOB_APPLICATIONS_FILE: path.join(directory, 'applications.json'), VERDANT_DATA_FILE: path.join(directory, 'state.json'), VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'), VERDANT_TEAM_USERS_FILE: path.join(directory, 'users.json') }
+  for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
+  const salt = randomBytes(16)
+  env.VERDANT_USERS_JSON = JSON.stringify([{ username: 'jobs-admin', passwordHash: `scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync('test-password', salt, 64).toString('hex')}`, role: 'admin', active: true }])
+  const submit = (value) => fetch(`${base}/api/public/job-applications`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })
+  let child
+  try {
+    child = await startServer(env, port)
+    assert.equal((await fetch(`${base}/api/job-applications`)).status, 401)
+    assert.equal((await submit({ name: ' ', whatsapp: '41999999999' })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '123' })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '41999999999', roles: ['Inválida'] })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '41999999999', availability: ['Segunda-feira'] })).status, 400)
+    assert.equal((await submit({ name: 'Pessoa', whatsapp: '41999999999', experience: 'x'.repeat(4001) })).status, 400)
+    assert.equal((await submit(null)).status, 400)
+    const minimal = await submit({ name: '  Nome Completo  ', whatsapp: '+55 (41) 99999-9999' })
+    assert.equal(minimal.status, 201)
+    assert.deepEqual(await minimal.json(), { ok: true })
+    const full = { name: 'Outra Pessoa', whatsapp: '41988888888', roles: ['Caixa', 'Bar'], availability: ['Quinta-feira', 'Domingo'], experience: 'Atendimento e bar.' }
+    const results = await Promise.all([submit(full), submit({ ...full, name: 'Terceira Pessoa' })])
+    for (const result of results) assert.equal(result.status, 201)
+    const disk = JSON.parse(await readFile(env.VERDANT_JOB_APPLICATIONS_FILE, 'utf8'))
+    assert.equal(disk.length, 3)
+    assert.equal(disk.find((row) => row.name === 'Nome Completo').whatsapp, '41999999999')
+    assert.deepEqual(disk.find((row) => row.name === 'Nome Completo').roles, [])
+    assert.deepEqual(disk.find((row) => row.name === full.name).availability, full.availability)
+    await stopServer(child)
+    child = await startServer(env, port)
+    const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'jobs-admin', password: 'test-password' }) })
+    assert.equal(login.status, 200)
+    const cookie = login.headers.get('set-cookie').split(';')[0]
+    const list = await fetch(`${base}/api/job-applications`, { headers: { Cookie: cookie } })
+    assert.equal(list.status, 200)
+    assert.equal(list.headers.get('cache-control'), 'no-store')
+    const saved = await list.json()
+    assert.equal(saved.total, 3)
+    assert.equal(saved.applications.length, 3)
+    const next = await fetch(`${base}/api/job-applications?offset=50`, { headers: { Cookie: cookie } })
+    assert.deepEqual((await next.json()).applications, [])
+  } finally {
+    await stopServer(child)
+    await rm(directory, { recursive: true, force: true })
+  }
+})

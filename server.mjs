@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import mysql from 'mysql2/promise'
+import { validateJobApplication } from './lib/job-applications.mjs'
 import { migrateVerdantState } from './lib/verdant-state-migration.mjs'
 import { PUBLIC_FORM_META, personalizeFormShareHtml } from './lib/public-form-meta.mjs'
 
@@ -21,6 +22,8 @@ const chatsPath = process.env.VERDANT_CHATS_FILE || path.join(root, 'storage', '
 const customersPath = process.env.VERDANT_CUSTOMERS_FILE || path.join(root, 'storage', 'customers.json')
 const sessionsPath = process.env.VERDANT_SESSIONS_FILE || path.join(root, 'storage', 'sessions.json')
 const integrationsPath = process.env.VERDANT_INTEGRATIONS_FILE || path.join(root, 'storage', 'integrations.json')
+const jobApplicationsPath = process.env.VERDANT_JOB_APPLICATIONS_FILE || path.join(root, 'storage', 'job-applications.json')
+let jobApplicationQueue = Promise.resolve()
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
@@ -225,6 +228,14 @@ async function initializeMySql() {
       email VARCHAR(254) NOT NULL DEFAULT '',
       expires_at BIGINT NOT NULL,
       INDEX idx_verdant_sessions_expiration (expires_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+
+  await mysqlPool.query(`
+    CREATE TABLE IF NOT EXISTS verdant_job_applications (
+      id VARCHAR(80) PRIMARY KEY,
+      created_at VARCHAR(30) NOT NULL,
+      payload LONGTEXT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `)
 
@@ -1149,7 +1160,7 @@ async function serveStatic(request, response, pathname) {
   }
   try {
     const extension = path.extname(target)
-    const formSlug = pathname === '/lovers' || pathname === '/lovers/'
+    const formSlug = /^\/trabalhe-conosco\/?$/.test(pathname) ? 'trabalhe-conosco' : pathname === '/lovers' || pathname === '/lovers/'
       ? 'lovers'
       : pathname.match(/^\/lista\/([^/]+)\/?$/)?.[1]?.toLowerCase()
     const formMeta = formSlug ? PUBLIC_FORM_META[formSlug] : undefined
@@ -1523,6 +1534,39 @@ const server = createServer(async (request, response) => {
     if (url.pathname === '/api/integrations/shortcuts' && request.method === 'GET') {
       return sendJson(response, 404, { error: 'Integração indisponível nesta versão.' })
     }
+    if (request.method === 'POST' && url.pathname === '/api/public/job-applications') {
+      const ip = requestIp(request)
+      if (submissionIsLimited(ip)) return sendJson(response, 429, { error: 'Muitos cadastros foram enviados deste acesso. Tente novamente mais tarde.' })
+      recordSubmission(ip)
+      const payload = await bodyJson(request, 16_384)
+      const fields = validateJobApplication(payload, normalizeBrazilWhatsapp)
+      const application = { id: `job-${randomBytes(16).toString('hex')}`, ...fields, createdAt: new Date().toISOString() }
+      if (mysqlPool) {
+        await mysqlPool.execute('INSERT INTO verdant_job_applications (id, created_at, payload) VALUES (?, ?, ?)', [application.id, application.createdAt, JSON.stringify(application)])
+      } else {
+        const operation = jobApplicationQueue.then(async () => {
+          const applications = await readJsonFile(jobApplicationsPath, [])
+          await writeJsonFile(jobApplicationsPath, [application, ...applications])
+        })
+        jobApplicationQueue = operation.catch(() => {})
+        await operation
+      }
+      return sendJson(response, 201, { ok: true })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/job-applications') {
+      if (!(await requireCapability(request, response, 'business:read'))) return
+      response.setHeader('Cache-Control', 'no-store')
+      const requestedOffset = Number(url.searchParams.get('offset') || 0)
+      const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0
+      const limit = 50
+      if (mysqlPool) {
+        const [[{ total }]] = await mysqlPool.query('SELECT COUNT(*) AS total FROM verdant_job_applications')
+        const [rows] = await mysqlPool.execute('SELECT payload FROM verdant_job_applications ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?', [limit, offset])
+        return sendJson(response, 200, { applications: rows.map((row) => JSON.parse(row.payload)), total, offset, limit })
+      }
+      const applications = await readJsonFile(jobApplicationsPath, [])
+      return sendJson(response, 200, { applications: applications.slice(offset, offset + limit), total: applications.length, offset, limit })
+    }
     if (request.method === 'GET' && url.pathname.startsWith('/api/public/forms/')) {
       const slug = decodeURIComponent(url.pathname.slice('/api/public/forms/'.length)).toLowerCase()
       const publicData = publicFormData(await readState(), slug)
@@ -1629,3 +1673,4 @@ initializeMySql().then(() => {
   mysqlStartupState = 'unavailable'
   console.error('Falha ao inicializar MySQL; o servidor HTTP continuará disponível:', error)
 })
+
