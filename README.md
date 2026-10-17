@@ -83,3 +83,11 @@ O envio usa `POST /api/public/job-applications`. As candidaturas ficam separadas
 Em MySQL, o servidor cria automaticamente a tabela `verdant_job_applications`. Em modo JSON, grava em `storage/job-applications.json`; `VERDANT_JOB_APPLICATIONS_FILE` permite mudar esse caminho. Preserve esse arquivo em volume persistente quando não houver MySQL.
 
 Para divulgar `https://verdantcwb.com/trabalhe-conosco`, o domínio principal precisa encaminhar essa rota para a aplicação Node. Se o painel continuar em `central.verdantcwb.com`, configure no site principal um redirecionamento para `https://central.verdantcwb.com/trabalhe-conosco`, ou um proxy que também encaminhe os recursos e a API. A alteração deste repositório não configura a hospedagem do domínio principal.
+
+## Equipe — atualização cadastral
+
+`/equipe` recebe atualizações de quem já presta serviços à Verdant, com nome, telefone e chave Pix obrigatórios; funções e disponibilidade são opcionais e aceitam múltiplas opções. O cadastro não confirma escala ou convocação.
+
+`POST /api/public/team-registrations` recebe os dados e confirma somente após a gravação. Os registros ficam separados das candidaturas em `verdant_team_registrations` no MySQL ou `storage/team-registrations.json` no modo JSON. O caminho local pode ser alterado com `VERDANT_TEAM_REGISTRATIONS_FILE` e precisa de armazenamento persistente.
+
+A consulta com Pix está disponível apenas para administradores, em **Formulários → Equipe — Atualização cadastral**, e em `GET /api/team-registrations`, protegido por `team:manage`, sem cache. O envio público não retorna dados cadastrais nem permite consultar ou sobrescrever registros de outras pessoas.

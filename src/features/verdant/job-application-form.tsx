@@ -74,7 +74,7 @@ export function JobApplicationForm() {
   }
 
   return (
-    <PublicShell>
+    <PublicShell officialLogo>
       <div className='verdant-public-card'>
         <div className='verdant-pride-rule' />
         {complete ? (

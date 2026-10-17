@@ -290,7 +290,7 @@ function compact(date: string) {
   return `${day}/${month}`
 }
 
-export function PublicShell({ children, listIcon }: { children: React.ReactNode; listIcon?: string }) {
+export function PublicShell({ children, listIcon, officialLogo = false }: { children: React.ReactNode; listIcon?: string; officialLogo?: boolean }) {
   const { translate } = useLanguage()
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -309,6 +309,6 @@ export function PublicShell({ children, listIcon }: { children: React.ReactNode;
   const themeAction = translate(light ? 'Ativar tema escuro' : 'Ativar tema claro')
   const themeLabel = translate(light ? 'Tema escuro' : 'Tema claro')
 
-  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} decoding='async' alt='' />}<img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} fetchPriority='high' decoding='async' alt='Verdant' /><small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} decoding='async' alt='' />}{officialLogo ? <img className='verdant-public-official-logo' src={light ? '/images/verdant-official-black.png' : '/images/verdant-official-white.png'} width={2048} height={1170} fetchPriority='high' decoding='async' alt='Verdant' /> : <img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} fetchPriority='high' decoding='async' alt='Verdant' />}<small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
 }
 
