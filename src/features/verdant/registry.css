@@ -162,3 +162,9 @@
     margin-bottom: 10px;
   }
 }
+
+@media (max-width: 639px) {
+  .verdant-workspace-header [aria-keyshortcuts] { width: 44px; min-width: 44px; height: 44px; padding: 0; }
+  .verdant-workspace-header [aria-keyshortcuts] > span { display: none; }
+  .verdant-workspace-header [aria-keyshortcuts] svg { left: 50%; transform: translate(-50%,-50%); }
+}

@@ -242,15 +242,15 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
 
   return (
     <>
-      <Header fixed className='bg-background/95 backdrop-blur'>
-        <div className='flex min-w-0 flex-1 items-center gap-3'>
+      <Header fixed className='verdant-workspace-header bg-background/95 backdrop-blur'>
+        <div className='hidden min-w-0 flex-1 items-center gap-3 sm:flex'>
           <img className='verdant-header-logo' src='/images/verdant-heart.webp' width={256} height={256} alt='Verdant' />
           <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>{<LocalizedText text={"Operação"} />}</span>
         </div>
         <div className='min-w-0 flex-1 sm:flex-none'><GlobalSearch /></div>
         <div className='flex shrink-0 items-center gap-0.5'>
           <ThemeSwitch />
-          <ConfigDrawer />
+          <div className='hidden sm:block'><ConfigDrawer /></div>
           <ProfileDropdown />
         </div>
       </Header>
