@@ -460,3 +460,19 @@
 @media(max-width: 340px) { .verdant-jobs-choices > div { grid-template-columns: 1fr; } }
 
 .verdant-public-brand .verdant-public-official-logo { width: min(180px,48vw); height: auto; object-fit: contain; opacity: 1; }
+/* Compact public forms: related fields share rows on desktop; touch targets remain accessible. */
+.verdant-public-form {gap:14px;min-width:0}
+.verdant-public-form > * {min-width:0}
+.verdant-jobs-fields {gap:16px}
+.verdant-jobs-fields > label {gap:6px}
+.verdant-jobs-choices label {min-height:44px;padding:8px 10px;font-size:13px}
+.verdant-jobs-choices > div {gap:8px;margin-top:8px}
+.verdant-jobs-choices p {margin:4px 0}
+@media(min-width:640px) {
+ .verdant-public-form {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .verdant-public-form > :not(.verdant-field) {grid-column:1/-1}
+ .verdant-public-form > .verdant-field:has(.verdant-consent-options) {grid-column:1/-1}
+ .verdant-jobs-fields {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .verdant-jobs-fields > label:has(textarea),.verdant-jobs-fields > label:has(input[name=pixKey]) {grid-column:1/-1}
+ .verdant-guest-inputs {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

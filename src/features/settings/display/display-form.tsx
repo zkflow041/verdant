@@ -10,6 +10,8 @@ const navigationOptions = [
   { id: '/chats', label: 'Conversas' },
   { id: '/users', label: 'Equipe' },
   { id: '/verdant/agenda', label: 'Agenda de eventos' },
+  { id: '/verdant/escalas', label: 'Escalas' },
+  { id: '/verdant/cadastros', label: 'Cadastros' },
   { id: '/verdant/formularios', label: 'Formulários' },
   { id: '/verdant/inscricoes', label: 'Clientes' },
   { id: '/verdant/djs', label: 'Cadastro de DJs' },
@@ -68,3 +70,4 @@ export function DisplayForm() {
     <Button type='button' disabled={loading || saving} onClick={() => void save()}>{saving ? translate('Salvando…') : translate('Salvar exibição')}</Button>
   </div>
 }
+
