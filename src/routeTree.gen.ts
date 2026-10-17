@@ -41,6 +41,7 @@ import { Route as AuthenticatedSettingsNotificationsRouteImport } from './routes
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks/index'
 import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authenticated/users/index'
 import { Route as AuthenticatedVerdantAgendaRouteImport } from './routes/_authenticated/verdant/agenda'
+import { Route as AuthenticatedVerdantCadastrosRouteImport } from './routes/_authenticated/verdant/cadastros'
 import { Route as AuthenticatedVerdantConfiguracoesRouteImport } from './routes/_authenticated/verdant/configuracoes'
 import { Route as AuthenticatedVerdantDjsRouteImport } from './routes/_authenticated/verdant/djs'
 import { Route as AuthenticatedVerdantExportacoesRouteImport } from './routes/_authenticated/verdant/exportacoes'
@@ -217,6 +218,12 @@ const AuthenticatedVerdantAgendaRoute =
     path: '/verdant/agenda',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVerdantCadastrosRoute =
+  AuthenticatedVerdantCadastrosRouteImport.update({
+    id: '/verdant/cadastros',
+    path: '/verdant/cadastros',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVerdantConfiguracoesRoute =
   AuthenticatedVerdantConfiguracoesRouteImport.update({
     id: '/verdant/configuracoes',
@@ -293,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/verdant/agenda': typeof AuthenticatedVerdantAgendaRoute
+  '/verdant/cadastros': typeof AuthenticatedVerdantCadastrosRoute
   '/verdant/configuracoes': typeof AuthenticatedVerdantConfiguracoesRoute
   '/verdant/djs': typeof AuthenticatedVerdantDjsRoute
   '/verdant/exportacoes': typeof AuthenticatedVerdantExportacoesRoute
@@ -332,6 +340,7 @@ export interface FileRoutesByTo {
   '/settings/display': typeof AuthenticatedSettingsDisplayRoute
   '/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/verdant/agenda': typeof AuthenticatedVerdantAgendaRoute
+  '/verdant/cadastros': typeof AuthenticatedVerdantCadastrosRoute
   '/verdant/configuracoes': typeof AuthenticatedVerdantConfiguracoesRoute
   '/verdant/djs': typeof AuthenticatedVerdantDjsRoute
   '/verdant/exportacoes': typeof AuthenticatedVerdantExportacoesRoute
@@ -376,6 +385,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/display': typeof AuthenticatedSettingsDisplayRoute
   '/_authenticated/settings/notifications': typeof AuthenticatedSettingsNotificationsRoute
   '/_authenticated/verdant/agenda': typeof AuthenticatedVerdantAgendaRoute
+  '/_authenticated/verdant/cadastros': typeof AuthenticatedVerdantCadastrosRoute
   '/_authenticated/verdant/configuracoes': typeof AuthenticatedVerdantConfiguracoesRoute
   '/_authenticated/verdant/djs': typeof AuthenticatedVerdantDjsRoute
   '/_authenticated/verdant/exportacoes': typeof AuthenticatedVerdantExportacoesRoute
@@ -418,6 +428,7 @@ export interface FileRouteTypes {
     | '/settings/display'
     | '/settings/notifications'
     | '/verdant/agenda'
+    | '/verdant/cadastros'
     | '/verdant/configuracoes'
     | '/verdant/djs'
     | '/verdant/exportacoes'
@@ -457,6 +468,7 @@ export interface FileRouteTypes {
     | '/settings/display'
     | '/settings/notifications'
     | '/verdant/agenda'
+    | '/verdant/cadastros'
     | '/verdant/configuracoes'
     | '/verdant/djs'
     | '/verdant/exportacoes'
@@ -500,6 +512,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/display'
     | '/_authenticated/settings/notifications'
     | '/_authenticated/verdant/agenda'
+    | '/_authenticated/verdant/cadastros'
     | '/_authenticated/verdant/configuracoes'
     | '/_authenticated/verdant/djs'
     | '/_authenticated/verdant/exportacoes'
@@ -762,6 +775,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVerdantAgendaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/verdant/cadastros': {
+      id: '/_authenticated/verdant/cadastros'
+      path: '/verdant/cadastros'
+      fullPath: '/verdant/cadastros'
+      preLoaderRoute: typeof AuthenticatedVerdantCadastrosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/verdant/configuracoes': {
       id: '/_authenticated/verdant/configuracoes'
       path: '/verdant/configuracoes'
@@ -856,6 +876,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedVerdantAgendaRoute: typeof AuthenticatedVerdantAgendaRoute
+  AuthenticatedVerdantCadastrosRoute: typeof AuthenticatedVerdantCadastrosRoute
   AuthenticatedVerdantConfiguracoesRoute: typeof AuthenticatedVerdantConfiguracoesRoute
   AuthenticatedVerdantDjsRoute: typeof AuthenticatedVerdantDjsRoute
   AuthenticatedVerdantExportacoesRoute: typeof AuthenticatedVerdantExportacoesRoute
@@ -874,6 +895,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedVerdantAgendaRoute: AuthenticatedVerdantAgendaRoute,
+  AuthenticatedVerdantCadastrosRoute: AuthenticatedVerdantCadastrosRoute,
   AuthenticatedVerdantConfiguracoesRoute:
     AuthenticatedVerdantConfiguracoesRoute,
   AuthenticatedVerdantDjsRoute: AuthenticatedVerdantDjsRoute,

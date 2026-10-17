@@ -510,7 +510,7 @@ export function Dashboard() {
               <CardContent className='space-y-2'>
                 <a
                   className='flex items-center justify-between gap-2 rounded-lg border p-3 hover:bg-muted/40'
-                  href='/verdant/formularios#vagas'
+                  href='/verdant/cadastros?category=candidates'
                 >
                   <span className='text-sm'>
                     <LocalizedText text='Candidaturas de trabalho' />
@@ -521,7 +521,7 @@ export function Dashboard() {
                 {extra && extra.teamRegistrations !== null && (
                   <a
                     className='flex items-center justify-between gap-2 rounded-lg border p-3 hover:bg-muted/40'
-                    href='/verdant/formularios#equipe'
+                    href='/verdant/cadastros?category=team'
                   >
                     <span className='text-sm'>
                       <LocalizedText text='Atualizações cadastrais da equipe' />

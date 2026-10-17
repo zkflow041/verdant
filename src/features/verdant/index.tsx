@@ -1,8 +1,7 @@
 import { birthdayDoorGroup, birthdayGuestNames } from './birthday-guests'
 import { professionalDoorList } from './professional-door-list'
 import type { PortariaSection } from './portaria-pdf'
-import { TeamRegistrationsPanel } from './team-registrations-panel'
-import { JobApplicationsPanel } from './job-applications-panel'
+import { RegistryPage } from './registry'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
@@ -74,7 +73,7 @@ import { getCurrentLanguage, LocalizedText, useLanguage } from '@/context/langua
 import { getCalendarDays } from './calendar-utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-type Section = 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
+type Section = 'cadastros' | 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
 
 const slugByForm: Record<FormKey, string> = {
   DJS: 'djs',
@@ -85,6 +84,7 @@ const slugByForm: Record<FormKey, string> = {
 }
 
 const sectionInfo: Record<Section, { title: string; description: string }> = {
+  cadastros: { title: 'Cadastros', description: 'Pessoas, contatos e histórico da operação.' },
   agenda: { title: 'Agenda de eventos', description: 'Cadastre qualquer data, inclusive feriados, e configure suas listas por evento.' },
   formularios: { title: 'Formulários públicos', description: 'Cada lista tem seu link fixo; novas datas entram como opções no mesmo formulário.' },
   clientes: { title: 'Clientes', description: 'Consulte as inscrições dos formulários e importe a base histórica de clientes para cruzamentos futuros.' },
@@ -242,15 +242,15 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
 
   return (
     <>
-      <Header fixed className='bg-background/95 backdrop-blur'>
-        <div className='flex min-w-0 flex-1 items-center gap-3'>
+      <Header fixed className='verdant-workspace-header bg-background/95 backdrop-blur'>
+        <div className='hidden min-w-0 flex-1 items-center gap-3 sm:flex'>
           <img className='verdant-header-logo' src='/images/verdant-heart.webp' width={256} height={256} alt='Verdant' />
           <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>{<LocalizedText text={"Operação"} />}</span>
         </div>
         <div className='min-w-0 flex-1 sm:flex-none'><GlobalSearch /></div>
         <div className='flex shrink-0 items-center gap-0.5'>
           <ThemeSwitch />
-          <ConfigDrawer />
+          <div className='hidden sm:block'><ConfigDrawer /></div>
           <ProfileDropdown />
         </div>
       </Header>
@@ -262,9 +262,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
         </div>
         {section === 'agenda' && <AgendaPage data={data} update={update} />}
         {section === 'formularios' && <FormsPage data={data} update={update} />}
-        {section === 'clientes' && <RegistrationsPage data={data} update={update} serverConnected={serverConnected} />}
-        {section === 'djs' && <PeoplePage kind='DJ' data={data} update={update} />}
-        {section === 'influencers' && <PeoplePage kind='INFLUENCIADORES' data={data} update={update} />}
+        {['cadastros','clientes','djs','influencers'].includes(section) && <RegistryPage key={section} initialCategory={section === 'djs' ? 'djs' : section === 'influencers' ? 'influencers' : 'clients'} data={data} renderPeople={kind => <PeoplePage key={kind} kind={kind} data={data} update={update} />} tools={<RegistrationsPage data={data} update={update} serverConnected={serverConnected} />} />}
         {section === 'exportacoes' && <ExportsPage data={data} />}
         {section === 'configuracoes' && <SettingsPage data={data} />}
       </Main>
@@ -857,8 +855,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   return (
     <>
       <SectionHeading section='formularios' />
-      <JobApplicationsPanel />
-      <TeamRegistrationsPanel />
+      <div className='mb-5 grid gap-3 sm:grid-cols-2'>{[{ title:'Trabalhe conosco',href:'/trabalhe-conosco',category:'candidates' },{ title:'Equipe — atualização cadastral',href:'/equipe',category:'team' }].map(item=><Card key={item.href}><CardHeader><CardTitle>{item.title}</CardTitle><CardDescription>Link público de cadastro.</CardDescription></CardHeader><CardContent className='flex flex-wrap gap-2'><Button asChild variant='outline'><a href={item.href} target='_blank' rel='noreferrer'>Abrir formulário</a></Button><Button asChild><a href={`/verdant/cadastros?category=${item.category}`}>Consultar cadastros</a></Button></CardContent></Card>)}</div>
       <div className='verdant-note'><Clock3 size={16} /><span>{<LocalizedText text="A abertura padrão é terça-feira, às 20h. O encerramento é independente para cada evento: 19h na data, ou 15h para Aniversário. Datas novas podem ser escolhidas livremente, inclusive feriados." />}</span></div>
       <div className='verdant-filter-bar'><ListFilter size={17} /><select aria-label='Filtrar formulário' value={filter} onChange={(event) => setFilter(event.target.value as FormKey | 'TODOS')}><option value='TODOS'>{<LocalizedText text={"Todos os formulários"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select></div>
       <div className='verdant-form-groups'>
