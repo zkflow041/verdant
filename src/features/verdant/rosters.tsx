@@ -103,11 +103,13 @@ export function RostersPage({
     }
   }
   function change(patch: Partial<Roster>) {
+    if (busy) return
     setDirty(true)
     setDraft((current) => (current ? { ...current, ...patch } : current))
     setNotice('')
   }
   function start(roster: Roster) {
+    if (busy) return
     if (dirty && !window.confirm('Descartar as alterações não salvas?')) return
     setDirty(false)
     setDraft(structuredClone(roster))
@@ -243,7 +245,9 @@ export function RostersPage({
             Atualizar equipe
           </Button>
           {!historyOnly && (
-            <Button onClick={() => start(blank())}>Nova escala</Button>
+            <Button disabled={busy} onClick={() => start(blank())}>
+              Nova escala
+            </Button>
           )}
         </div>
       </div>
@@ -477,6 +481,7 @@ export function RostersPage({
               <label>
                 Profissional
                 <select
+                  aria-label='Profissional'
                   value=''
                   disabled={!draft.date || busy}
                   onChange={(e) => {
@@ -561,8 +566,8 @@ export function RostersPage({
                         ))}
                     </select>
                   </label>
-                  <label>
-                    Postos · múltipla seleção
+                  <div className='roster-post-field'>
+                    <span>Postos · múltipla seleção</span>
                     <details className='roster-posts'>
                       <summary>
                         {entry.posts.join(', ') || 'Selecionar postos'}
@@ -572,6 +577,7 @@ export function RostersPage({
                           <label key={post}>
                             <input
                               type='checkbox'
+                              aria-label={post}
                               checked={entry.posts.includes(post)}
                               disabled={busy}
                               onChange={(e) =>
@@ -587,7 +593,7 @@ export function RostersPage({
                         ))}
                       </div>
                     </details>
-                  </label>
+                  </div>
                   <label>
                     Entrada
                     <input
