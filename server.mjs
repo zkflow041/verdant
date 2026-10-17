@@ -64,7 +64,6 @@ const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
 const loginAttempts = new Map()
-const submissionAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
 const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
 const mime = {
@@ -1041,20 +1040,6 @@ function recordFailedLogin(ip) {
   else current.count += 1
 }
 
-function submissionIsLimited(ip) {
-  const current = submissionAttempts.get(ip)
-  if (!current || current.resetAt <= Date.now()) {
-    submissionAttempts.set(ip, { count: 0, resetAt: Date.now() + 60 * 60 * 1000 })
-    return false
-  }
-  return current.count >= 30
-}
-
-function recordSubmission(ip) {
-  const current = submissionAttempts.get(ip)
-  if (current) current.count += 1
-}
-
 function secureCookie(request) {
   const trustsProxy = Number(process.env.TRUST_PROXY_HOPS || 0) > 0
   return process.env.NODE_ENV === 'production' || (trustsProxy && String(request.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') ? '; Secure' : ''
@@ -1606,9 +1591,6 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 404, { error: 'Integração indisponível nesta versão.' })
     }
     if (request.method === 'POST' && url.pathname === '/api/public/job-applications') {
-      const ip = requestIp(request)
-      if (submissionIsLimited(ip)) return sendJson(response, 429, { error: 'Muitos cadastros foram enviados deste acesso. Tente novamente mais tarde.' })
-      recordSubmission(ip)
       const payload = await bodyJson(request, 16_384)
       const fields = validateJobApplication(payload, normalizeBrazilWhatsapp)
       const application = { id: `job-${randomBytes(16).toString('hex')}`, ...fields, createdAt: new Date().toISOString() }
@@ -1792,9 +1774,6 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, { applications: applications.slice(offset, offset + limit), total: applications.length, offset, limit })
     }
     if (request.method === 'POST' && url.pathname === '/api/public/team-registrations') {
-      const ip = requestIp(request)
-      if (submissionIsLimited(ip)) return sendJson(response, 429, { error: 'Muitos cadastros foram enviados deste acesso. Tente novamente mais tarde.' })
-      recordSubmission(ip)
       const payload = await bodyJson(request, 16_384)
       const fields = validateTeamRegistration(payload, normalizeBrazilWhatsapp)
       const application = { id: `team-${randomBytes(16).toString('hex')}`, ...fields, createdAt: new Date().toISOString() }
@@ -1889,8 +1868,6 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 200, result.state)
     }
     if (request.method === 'POST' && url.pathname === '/api/registrations') {
-      const ip = requestIp(request)
-      if (submissionIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas inscrições foram enviadas deste acesso. Tente novamente mais tarde.' })
       const payload = await bodyJson(request)
       const registration = await queueStateMutation(async () => {
         for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -1907,7 +1884,6 @@ const server = createServer(async (request, response) => {
         }
         throw requestError('O estado foi atualizado por outra gravação. Tente enviar a inscrição novamente.', 409)
       })
-      recordSubmission(ip)
       return sendJson(response, 201, { ok: true })
     }
     if (request.method === 'GET') return serveStatic(request, response, url.pathname)
