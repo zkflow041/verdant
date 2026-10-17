@@ -14,13 +14,14 @@ declare global {
 }
 
 let startedPixelId = ''
+let lastTrackedPage = ''
 
 export function isValidPixelId(value: unknown): value is string {
   return typeof value === 'string' && /^\d{5,30}$/.test(value)
 }
 
 export function startMetaPixel(pixelId: string) {
-  if (typeof window === 'undefined' || !isValidPixelId(pixelId) || startedPixelId === pixelId) return
+  if (typeof window === 'undefined' || !isValidPixelId(pixelId)) return
   if (!window.fbq) {
     const fbq = function (...args: unknown[]) {
       if (fbq.callMethod) fbq.callMethod(...args)
@@ -37,20 +38,42 @@ export function startMetaPixel(pixelId: string) {
     script.src = 'https://connect.facebook.net/en_US/fbevents.js'
     document.head.appendChild(script)
   }
-  startedPixelId = pixelId
-  window.fbq?.('init', pixelId)
-  window.fbq?.('track', 'PageView')
+  if (startedPixelId !== pixelId) {
+    startedPixelId = pixelId
+    window.fbq?.('init', pixelId)
+  }
+  const page = `${pixelId}:${window.location.pathname}`
+  if (lastTrackedPage !== page) {
+    lastTrackedPage = page
+    window.fbq?.('track', 'PageView')
+  }
 }
 
 export function trackPixelEvent(name: 'Lead', params?: Record<string, string>) {
-  if (startedPixelId && window.fbq) window.fbq('track', name, params)
+  try {
+    if (startedPixelId && window.fbq) window.fbq('track', name, params)
+  } catch {
+    // Falhas de medição não podem interromper um cadastro salvo.
+  }
+}
+
+export function trackTeamUpdate() {
+  try {
+    if (startedPixelId && window.fbq) {
+      window.fbq('trackCustom', 'TeamRegistrationUpdated')
+    }
+  } catch {
+    // Falhas de medição não podem interromper uma atualização salva.
+  }
 }
 
 export async function loadMetaPixel() {
   try {
-    const response = await fetch('/api/public/meta-pixel', { cache: 'no-store' })
+    const response = await fetch('/api/public/meta-pixel', {
+      cache: 'no-store',
+    })
     if (!response.ok) return
-    const result = await response.json() as { pixelId?: string }
+    const result = (await response.json()) as { pixelId?: string }
     if (isValidPixelId(result.pixelId)) startMetaPixel(result.pixelId)
   } catch {
     // O Pixel é opcional; falhas não podem afetar a inscrição.

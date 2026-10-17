@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { normalizeBrazilWhatsapp } from './data'
+import { loadMetaPixel, trackPixelEvent } from './meta-pixel'
 import { PublicShell } from './public-form'
 import './verdant.css'
 
@@ -14,6 +15,8 @@ export function JobApplicationForm() {
   const [error, setError] = useState('')
   const submitting = useRef(false)
   const success = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => { void loadMetaPixel() }, [])
 
   useEffect(() => {
     document.title = 'Faça parte da equipe Verdant'
@@ -60,6 +63,7 @@ export function JobApplicationForm() {
           result.error ||
             'Não foi possível enviar seu cadastro. Tente novamente.'
         )
+      trackPixelEvent('Lead', { content_name: 'trabalhe-conosco' })
       setComplete(true)
     } catch (cause) {
       setError(

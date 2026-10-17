@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { normalizeBrazilWhatsapp } from './data'
+import { loadMetaPixel, trackTeamUpdate } from './meta-pixel'
 import { PublicShell } from './public-form'
 import './verdant.css'
 
@@ -14,6 +15,8 @@ export function TeamRegistrationForm() {
   const [error, setError] = useState('')
   const submitting = useRef(false)
   const success = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => { void loadMetaPixel() }, [])
 
   useEffect(() => {
     document.title = 'Equipe Verdant — Atualização cadastral'
@@ -62,6 +65,7 @@ export function TeamRegistrationForm() {
           result.error ||
             'Não foi possível enviar seu cadastro. Tente novamente.'
         )
+      trackTeamUpdate()
       setComplete(true)
     } catch (cause) {
       setError(
