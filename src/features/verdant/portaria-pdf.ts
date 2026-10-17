@@ -75,23 +75,28 @@ export async function createPortariaPdf({
     if (background) page.drawImage(background, { x: 0, y: 0, width, height })
     let headingY = top
     for (const text of lines(
-      `LISTA DE PORTARIA - ${eventName} - ${eventDate}`,
+      `${eventName} - ${eventDate}`,
       bold,
       11,
       width - 2 * left
     )) {
-      page.drawText(text, { x: left, y: headingY, size: 11, font: bold })
+      page.drawText(text, {
+        x: (width - bold.widthOfTextAtSize(text, 11)) / 2,
+        y: headingY,
+        size: 11,
+        font: bold,
+      })
       headingY -= 14
     }
     contentTop = headingY - 12
     y = contentTop
     column = 0
-    page.drawText(`Página ${pdf.getPageCount()}`, {
+    page.drawText(`Lista de portaria · Página ${pdf.getPageCount()}`, {
       x: left,
       y: mm(18),
       font: regular,
-      size: 8,
-      color: rgb(0.35, 0.35, 0.35),
+      size: 7,
+      color: rgb(0.5, 0.5, 0.5),
     })
   }
   newPage(true)
