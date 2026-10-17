@@ -64,7 +64,7 @@ export async function createPortariaPdf({
     height = mm(297),
     left = mm(19),
     bottom = mm(23)
-  const top = height - mm(background ? 44 : 18)
+  const top = height - mm(background ? 50 : 18)
   const columnWidth = (width - 2 * left - mm(10)) / 2
   let page = pdf.addPage([width, height]),
     column = 0,
