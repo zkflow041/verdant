@@ -97,3 +97,14 @@ A consulta com Pix está disponível apenas para administradores, em **Formulár
 O Resumo apresenta o próximo evento por padrão, com seleção de evento e período (hoje, semana ou mês). Os indicadores e o gráfico contam inscrições pela data de envio no fuso `America/Sao_Paulo`; o total do evento conta cadastros, sem somar convidados. As listas mostram abertura, encerramento, datas futuras e configurações incompletas. Os atalhos para inscrições e portaria mantêm o evento selecionado.
 
 `GET /api/dashboard-summary` exige `business:read` e retorna apenas contagens de candidaturas, contagem de atualizações da equipe para administradores e tarefas pendentes priorizadas por prazo. Não retorna Pix ou dados pessoais dos cadastros. Esse resumo atualiza a cada 30 segundos e ao retornar à janela; o estado operacional continua sincronizado e pausa sua consulta periódica em abas ocultas. Falhas aparecem na interface, sem apresentar zeros como se fossem dados confirmados.
+
+
+## Central de cadastros
+
+`/verdant/cadastros` reúne Clientes, DJs, Influencers, Equipe e Candidatos. As rotas antigas de clientes e profissionais continuam disponíveis na central. No celular, as categorias usam um seletor e os resultados aparecem como cards.
+
+Clientes são agrupados para consulta por nome normalizado e contato, preservando o histórico original; pessoas com telefone compartilhado e nomes diferentes continuam separadas. A base importada continua paginada. Importações e inscrições detalhadas permanecem acessíveis nas ferramentas de Clientes.
+
+Candidaturas começam como Novas e podem passar para Em avaliação, Aprovado ou Não selecionado. Apenas administradores avaliam e adicionam candidatos aprovados à equipe. A inclusão aproveita nome, WhatsApp, funções, disponibilidade e experiência, preserva membros já existentes e aceita repetição sem duplicar o cadastro. Pix fica pendente até atualização pelo formulário da equipe. Adicionar uma pessoa à equipe de prestadores não cria acesso ao painel; usuários e permissões continuam em Acessos ao painel.
+
+O backend mantém os históricos de atualizações cadastrais; a central exibe a atualização mais recente por nome e contato. Endpoints `/api/registry/clients`, `/api/registry/candidates` e `/api/registry/team` exigem sessão e as capacidades correspondentes; Pix e inclusão na equipe exigem `team:manage`.

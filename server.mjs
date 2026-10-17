@@ -1,3 +1,4 @@
+import { applicationStatuses, registryIdentity, registryPhone, groupRegistryClients, latestTeam, promotedTeam } from './lib/registry.mjs'
 import { createServer } from 'node:http'
 import { createCipheriv, createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
@@ -1584,6 +1585,101 @@ const server = createServer(async (request, response) => {
       const rank = { critical: 0, high: 1, medium: 2, low: 3 }
       const items = [...pending].sort((a, b) => Number(overdue(b)) - Number(overdue(a)) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (rank[a.priority] ?? 4) - (rank[b.priority] ?? 4) || String(a.id).localeCompare(String(b.id))).slice(0, 5).map(({ id, title, dueDate, priority }) => ({ id, title, dueDate, priority }))
       return sendJson(response, 200, { jobApplications, teamRegistrations, tasks: { pending: pending.length, overdue: pending.filter(overdue).length, items }, updatedAt: new Date().toISOString() })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/registry/clients') {
+      if (!(await requireCapability(request, response, 'customers:read'))) return
+      const q = String(url.searchParams.get('q') || '').trim().toLowerCase().slice(0,100)
+      const eventId = String(url.searchParams.get('event') || '')
+      const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
+      const state = await readState()
+      const people = groupRegistryClients(state.registrations)
+      const related = []
+      if (mysqlPool) {
+        const keys = [...new Set(people.flatMap(person => { const phone = registryPhone(person.phone); return phone ? [phone, `55${phone}`] : [] }))]
+        for (let start = 0; start < keys.length; start += 300) {
+          const batch = keys.slice(start,start+300)
+          const [rows] = await mysqlPool.execute(`SELECT payload FROM verdant_customers WHERE phone_key IN (${batch.map(() => '?').join(',')})`, batch)
+          related.push(...rows.map(row => JSON.parse(row.payload)))
+        }
+        const emails = [...new Set(people.filter(person=>!registryPhone(person.phone)).map(person=>String(person.email || '').trim().toLowerCase()).filter(Boolean))]
+        for (let start = 0; start < emails.length; start += 300) {
+          const batch = emails.slice(start,start+300)
+          const [rows] = await mysqlPool.execute(`SELECT payload FROM verdant_customers WHERE email_key IN (${batch.map(() => '?').join(',')})`,batch)
+          related.push(...rows.map(row=>JSON.parse(row.payload)))
+        }
+
+      } else related.push(...await readJsonFile(customersPath, []))
+      const byIdentity = new Map(people.map(person => [registryIdentity(person), person]))
+      const matched = new Set(related.map(registryIdentity))
+      const matches = person => (!q || `${person.name} ${person.phone} ${person.email}`.toLowerCase().includes(q)) && (!eventId || person.history.some(row => row.eventId === eventId))
+      const orphan = people.filter(person => (eventId || !matched.has(registryIdentity(person))) && matches(person)).sort((a,b) => a.name.localeCompare(b.name,'pt-BR'))
+      const base = eventId ? { total: 0, customers: [] } : await queryCustomers(q, Math.max(0,offset-orphan.length), Math.max(0,50-Math.max(0,orphan.length-offset)))
+      const clients = [...orphan.slice(offset,offset+50), ...base.customers.map(customer => ({ ...customer, history: byIdentity.get(registryIdentity(customer))?.history || [] }))]
+      response.setHeader('Cache-Control', 'no-store')
+      return sendJson(response,200,{ clients, total: orphan.length + base.total })
+    }
+    if (request.method === 'GET' && ['/api/registry/candidates','/api/registry/team'].includes(url.pathname)) {
+      const team = url.pathname.endsWith('/team')
+      if (!(await requireCapability(request,response,team ? 'team:manage' : 'business:read'))) return
+      const table = team ? 'verdant_team_registrations' : 'verdant_job_applications'
+      const file = team ? teamRegistrationsPath : jobApplicationsPath
+      let records
+      if (mysqlPool) { const [rows] = await mysqlPool.query(`SELECT payload FROM ${table} ORDER BY created_at DESC, id DESC`); records = rows.map(row=>JSON.parse(row.payload)) }
+      else records = await readJsonFile(file,[])
+      if (team) records = latestTeam(records)
+      const q = String(url.searchParams.get('q') || '').trim().toLowerCase().slice(0,100)
+      const status = String(url.searchParams.get('status') || '')
+      const role = String(url.searchParams.get('role') || '')
+      records = records.filter(row => (!q || `${row.name} ${row.whatsapp}`.toLowerCase().includes(q)) && (!status || (row.status || 'new') === status) && (!role || row.roles.includes(role)))
+      const offset = Math.max(0,Number(url.searchParams.get('offset')) || 0)
+      response.setHeader('Cache-Control','no-store')
+      return sendJson(response,200,{ records: records.slice(offset,offset+50), total: records.length })
+    }
+    const candidateMatch = url.pathname.match(/^\/api\/job-applications\/([a-zA-Z0-9-]+)(\/promote)?$/)
+    if (candidateMatch && ((request.method === 'PATCH' && !candidateMatch[2]) || (request.method === 'POST' && candidateMatch[2]))) {
+      const user = await requireCapability(request,response,'team:manage')
+      if (!user) return
+      const promote = Boolean(candidateMatch[2])
+      const payload = await bodyJson(request,4096)
+      if (!promote && !applicationStatuses.has(payload.status)) return sendJson(response,400,{ error: 'Status inválido.' })
+      const mutate = async (application, team) => {
+        if (!application) throw requestError('Candidato não encontrado.',404)
+        if (promote) {
+          const member = promotedTeam(application,team)
+          return { application: { ...application, teamId: member.id, reviewedAt: new Date().toISOString(), reviewedBy: user.username }, member }
+        }
+        if (application.teamId && payload.status !== 'approved') throw requestError('Este candidato já foi adicionado à equipe.',409)
+        return { application: { ...application, status: payload.status, reviewedAt: new Date().toISOString(), reviewedBy: user.username } }
+      }
+      let result
+      if (mysqlPool) {
+        const connection = await mysqlPool.getConnection()
+        try {
+          await connection.beginTransaction()
+          const [rows] = await connection.execute('SELECT payload FROM verdant_job_applications WHERE id = ? FOR UPDATE',[candidateMatch[1]])
+          // Serialize promotions so different applications for one person cannot create duplicates.
+          if (promote) await connection.query('SELECT id FROM verdant_team_registrations ORDER BY id FOR UPDATE')
+          const [teamRows] = promote ? await connection.query('SELECT payload FROM verdant_team_registrations') : [[]]
+          result = await mutate(rows[0] ? JSON.parse(rows[0].payload) : null,teamRows.map(row=>JSON.parse(row.payload)))
+          if (result.member) await connection.execute('INSERT IGNORE INTO verdant_team_registrations (id,created_at,payload) VALUES (?,?,?)',[result.member.id,result.member.createdAt,JSON.stringify(result.member)])
+          await connection.execute('UPDATE verdant_job_applications SET payload = ? WHERE id = ?',[JSON.stringify(result.application),candidateMatch[1]])
+          await connection.commit()
+        } catch(error) { await connection.rollback(); throw error } finally { connection.release() }
+      } else {
+        const operation = Promise.all([jobApplicationQueue,teamRegistrationQueue]).then(async()=>{
+          const applications = await readJsonFile(jobApplicationsPath,[])
+          const team = await readJsonFile(teamRegistrationsPath,[])
+          const changed = await mutate(applications.find(row=>row.id===candidateMatch[1]),team)
+          if (changed.member && !team.some(row=>row.id===changed.member.id)) await writeJsonFile(teamRegistrationsPath,[changed.member,...team])
+          await writeJsonFile(jobApplicationsPath,applications.map(row=>row.id===candidateMatch[1] ? changed.application : row))
+          return changed
+        })
+        jobApplicationQueue = operation.catch(()=>{})
+        teamRegistrationQueue = operation.catch(()=>{})
+        result = await operation
+      }
+      response.setHeader('Cache-Control','no-store')
+      return sendJson(response,200,{ application: result.application, teamId: result.member?.id })
     }
     if (request.method === 'GET' && url.pathname === '/api/job-applications') {
       if (!(await requireCapability(request, response, 'business:read'))) return
