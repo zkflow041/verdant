@@ -1,19 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const originalUrl = window.location.href
 const pixelId = '4208900759401820'
 
 beforeEach(() => {
   vi.resetModules()
-  window.history.replaceState(null, '', '/lovers')
-  window.fbq = vi.fn() as unknown as NonNullable<Window['fbq']>
+  vi.stubGlobal('window', { location: { pathname: '/lovers' }, fbq: vi.fn() })
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
-  delete window.fbq
-  delete window._fbq
-  window.history.replaceState(null, '', originalUrl)
+  vi.unstubAllGlobals()
 })
 
 describe('medição dos formulários públicos', () => {
@@ -21,7 +17,7 @@ describe('medição dos formulários públicos', () => {
     const { startMetaPixel } = await import('./meta-pixel')
     startMetaPixel(pixelId)
     startMetaPixel(pixelId)
-    window.history.replaceState(null, '', '/equipe')
+    window.location.pathname = '/equipe'
     startMetaPixel(pixelId)
     expect(window.fbq).toHaveBeenCalledTimes(3)
     expect(window.fbq).toHaveBeenNthCalledWith(1, 'init', pixelId)
