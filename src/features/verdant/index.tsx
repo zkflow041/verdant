@@ -1,3 +1,4 @@
+import { birthdayDoorGroup, birthdayGuestNames } from './birthday-guests'
 import { professionalDoorList } from './professional-door-list'
 import type { PortariaSection } from './portaria-pdf'
 import { TeamRegistrationsPanel } from './team-registrations-panel'
@@ -902,7 +903,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
                         <td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td>
                         <td data-label='WhatsApp'>{row.whatsapp || '—'}</td>
                         <td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email || '—'}</td>
-                        <td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.sourceDetails || (row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : row.optionName || row.profileType || '—')}</td>
+                        <td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.formKey === 'ANIVERSARIO' ? <BirthdayGuestList guests={row.guestNames} /> : row.sourceDetails || row.optionName || row.profileType || '—'}</td>
                         <td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td>
                       </tr>)}</tbody>
                     </table></div>}
@@ -1081,7 +1082,7 @@ function RegistrationsPage({
               <SortableTableHeader label={<LocalizedText text='Novidades' />} active={sortKey === 'consent'} direction={sortDirection} onClick={() => toggleSort('consent')} />
               <SortableTableHeader label={<LocalizedText text='Recebido' />} active={sortKey === 'createdAt'} direction={sortDirection} onClick={() => toggleSort('createdAt')} />
             </tr></thead>
-            <tbody>{group.rows.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.sourceDetails || (row.formKey === 'ANIVERSARIO' ? `${row.guestNames.length} ${getCurrentLanguage() === 'en' ? 'guests' : 'convidados'}: ${row.guestNames.join(', ')}` : <LocalizedText text={row.optionName || row.profileType || '—'} />)}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
+            <tbody>{group.rows.map((row) => <tr key={row.id}><td data-label={getCurrentLanguage() === 'en' ? 'Name' : 'Nome'}>{row.name}</td><td data-label='WhatsApp'>{row.whatsapp}</td><td data-label={getCurrentLanguage() === 'en' ? 'Email' : 'E-mail'}>{row.email}</td><td data-label={getCurrentLanguage() === 'en' ? 'Event' : 'Evento'}>{row.eventName}<small>{compactDate(row.eventDate)}</small></td><td data-label={getCurrentLanguage() === 'en' ? 'Form' : 'Formulário'}><LocalizedText text={formTitle(row.formKey)} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Option / guests' : 'Opção / convidados'}>{row.formKey === 'ANIVERSARIO' ? <BirthdayGuestList guests={row.guestNames} /> : row.sourceDetails || <LocalizedText text={row.optionName || row.profileType || '—'} />}</td><td data-label={getCurrentLanguage() === 'en' ? 'Updates' : 'Novidades'}><LocalizedText text={row.consentAnswered === false ? 'Sem resposta' : row.consent ? 'Sim' : 'Não'} /></td><td data-label={getCurrentLanguage() === 'en' ? 'Received' : 'Recebido'}>{new Intl.DateTimeFormat(getCurrentLanguage(), { dateStyle: 'short', timeStyle: 'short' }).format(new Date(row.createdAt))}</td></tr>)}</tbody>
           </table></div></details>)}
           {!filtered.length && <div className='verdant-empty-state'><ClipboardList size={26} /><p>{visibleRegistrations(data).length ? 'Nenhuma inscrição corresponde a estes filtros.' : 'As respostas enviadas pelos formulários aparecerão aqui.'}</p></div>}
           <div className='verdant-table-total'>{filtered.length} inscrição(ões) exibida(s) · aniversários contam cada convidado separadamente</div>
@@ -1515,6 +1516,12 @@ function PersonEditor({ person, events, people, update }: { person: Person; even
   )
 }
 
+function BirthdayGuestList({ guests }: { guests: unknown }) {
+  const names = birthdayGuestNames(guests)
+  const english = getCurrentLanguage() === 'en'
+  return <div className='space-y-1'><b className='text-xs'>{names.length} {english ? 'guests' : 'convidados'}</b><ol className='list-decimal space-y-1 ps-5'>{names.map((name, index) => <li key={index}>{name}</li>)}</ol><p className='text-xs text-muted-foreground'>{english ? `Including birthday person: ${names.length + 1} people` : `Com aniversariante: ${names.length + 1} pessoas`}</p></div>
+}
+
 type PrintReport = 'portaria' | 'leads' | 'djs' | 'influencers' | 'geral'
 
 const letterheadOptions = [
@@ -1550,7 +1557,7 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
         : ''
     if (key === 'ANIVERSARIO') return [{
       title: `${title}${detail}`,
-      groups: rows.map((row) => ({ label: row.name, names: row.guestNames.length ? row.guestNames : [row.name] })),
+      groups: rows.map((row) => birthdayDoorGroup(row.name, row.guestNames)),
     }]
     if (key === 'DJS' || key === 'INFLUENCIADORES') {
       const grouped = new Map<string, string[]>()
@@ -1588,7 +1595,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   const update = useVerdantStore((state) => state.update)
   const event = eventById(data, eventId)
   const sections = portariaSections(data, eventId)
-  const doorCsvRows = sections.flatMap((section) => section.groups.flatMap((group) => group.names.map((name) => [section.title, group.label, name])))
+  const doorCsvRows = sections.flatMap((section) => section.groups.flatMap((group) => [...(group.hostName ? [[section.title, 'Aniversariante', group.hostName]] : []), ...group.names.map((name) => [section.title, group.label, name])]))
   const activeLetterhead = letterheadOptions.find((item) => item.id === (event?.letterheadId ?? '')) ?? letterheadOptions[0]
   const djRows = reportPeople(data, 'DJ').filter((row) => row.relatedEvent?.id === eventId)
   const influencerRows = reportPeople(data, 'INFLUENCIADORES').filter((row) => row.relatedEvent?.id === eventId)

@@ -2,7 +2,12 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib'
 
 export type PortariaSection = {
   title: string
-  groups: { label: string; names: string[] }[]
+  groups: {
+    label: string
+    names: string[]
+    summary?: string
+    hostName?: string
+  }[]
 }
 const mm = (value: number) => (value * 72) / 25.4
 
@@ -147,6 +152,10 @@ export async function createPortariaPdf({
           if (group.label) draw(group.label, bold, 9)
         }
         draw(`${index + 1}. ${name}`)
+      }
+      if (group.summary) {
+        ensureSpace(lines(group.summary, bold, 9, columnWidth).length * 13)
+        draw(group.summary, bold, 9)
       }
       y -= 7
     }
