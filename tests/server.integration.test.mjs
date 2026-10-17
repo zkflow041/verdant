@@ -730,7 +730,7 @@ test('team updates require Pix, isolate records and restrict payment data to adm
   const base = `http://127.0.0.1:${port}`
   const salt = randomBytes(16)
   const passwordHash = `scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync('test-password', salt, 64).toString('hex')}`
-  const env = { ...process.env, NODE_ENV: 'test', PORT: String(port), VERDANT_TEAM_REGISTRATIONS_FILE: path.join(directory, 'team-updates.json'), VERDANT_JOB_APPLICATIONS_FILE: path.join(directory, 'applications.json'), VERDANT_DATA_FILE: path.join(directory, 'state.json'), VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'), VERDANT_TEAM_USERS_FILE: path.join(directory, 'users.json'), VERDANT_USERS_JSON: JSON.stringify([{ username: 'updates-admin', passwordHash, role: 'admin', active: true }, { username: 'updates-operator', passwordHash, role: 'operator', active: true }]) }
+  const env = { ...process.env, NODE_ENV: 'test', PORT: String(port), VERDANT_TASKS_FILE: path.join(directory, 'tasks.json'), VERDANT_TEAM_REGISTRATIONS_FILE: path.join(directory, 'team-updates.json'), VERDANT_JOB_APPLICATIONS_FILE: path.join(directory, 'applications.json'), VERDANT_DATA_FILE: path.join(directory, 'state.json'), VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'), VERDANT_TEAM_USERS_FILE: path.join(directory, 'users.json'), VERDANT_USERS_JSON: JSON.stringify([{ username: 'updates-admin', passwordHash, role: 'admin', active: true }, { username: 'updates-operator', passwordHash, role: 'operator', active: true }]) }
   for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
   const submit = (value) => fetch(`${base}/api/public/team-registrations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) })
   const login = async (username) => {
@@ -757,6 +757,21 @@ test('team updates require Pix, isolate records and restrict payment data to adm
     const adminCookie = await login('updates-admin')
     const operatorCookie = await login('updates-operator')
     assert.equal((await fetch(`${base}/api/team-registrations`, { headers: { Cookie: operatorCookie } })).status, 403)
+    assert.equal((await fetch(`${base}/api/dashboard-summary`)).status, 401)
+    const createTask = (value) => fetch(`${base}/api/tasks`, { method: 'POST', headers: { Cookie: adminCookie, 'Content-Type': 'application/json' }, body: JSON.stringify(value) })
+    assert.equal((await createTask({ title: 'Tarefa vencida', dueDate: '2000-01-01', status: 'todo' })).status, 201)
+    assert.equal((await createTask({ title: 'Tarefa concluída', dueDate: '2000-01-01', status: 'done' })).status, 201)
+    const dashboard = await fetch(`${base}/api/dashboard-summary`, { headers: { Cookie: adminCookie } })
+    assert.equal(dashboard.headers.get('cache-control'), 'no-store')
+    const summary = await dashboard.json()
+    assert.equal(summary.teamRegistrations, 3)
+    assert.equal(summary.jobApplications, 0)
+    assert.equal(summary.tasks.pending, 1)
+    assert.equal(summary.tasks.overdue, 1)
+    assert.equal(summary.tasks.items[0].title, 'Tarefa vencida')
+    assert.ok(!JSON.stringify(summary).includes('teste@example.com'))
+    const operatorDashboard = await fetch(`${base}/api/dashboard-summary`, { headers: { Cookie: operatorCookie } })
+    assert.equal((await operatorDashboard.json()).teamRegistrations, null)
     const list = await fetch(`${base}/api/team-registrations`, { headers: { Cookie: adminCookie } })
     assert.equal(list.status, 200)
     assert.equal(list.headers.get('cache-control'), 'no-store')

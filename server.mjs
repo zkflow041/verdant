@@ -1564,6 +1564,27 @@ const server = createServer(async (request, response) => {
       }
       return sendJson(response, 201, { ok: true })
     }
+    if (request.method === 'GET' && url.pathname === '/api/dashboard-summary') {
+      const user = await requireCapability(request, response, 'business:read')
+      if (!user) return
+      response.setHeader('Cache-Control', 'no-store')
+      const count = async (table, file) => {
+        if (!mysqlPool) return (await readJsonFile(file, [])).length
+        const [[{ total }]] = await mysqlPool.query(`SELECT COUNT(*) AS total FROM ${table}`)
+        return Number(total)
+      }
+      const [jobApplications, teamRegistrations, tasks] = await Promise.all([
+        count('verdant_job_applications', jobApplicationsPath),
+        user.role === 'admin' ? count('verdant_team_registrations', teamRegistrationsPath) : Promise.resolve(null),
+        readJsonFile(tasksPath, []),
+      ])
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+      const pending = tasks.filter((task) => !['done', 'canceled'].includes(task.status))
+      const overdue = (task) => Boolean(task.dueDate && task.dueDate < today)
+      const rank = { critical: 0, high: 1, medium: 2, low: 3 }
+      const items = [...pending].sort((a, b) => Number(overdue(b)) - Number(overdue(a)) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (rank[a.priority] ?? 4) - (rank[b.priority] ?? 4) || String(a.id).localeCompare(String(b.id))).slice(0, 5).map(({ id, title, dueDate, priority }) => ({ id, title, dueDate, priority }))
+      return sendJson(response, 200, { jobApplications, teamRegistrations, tasks: { pending: pending.length, overdue: pending.filter(overdue).length, items }, updatedAt: new Date().toISOString() })
+    }
     if (request.method === 'GET' && url.pathname === '/api/job-applications') {
       if (!(await requireCapability(request, response, 'business:read'))) return
       response.setHeader('Cache-Control', 'no-store')

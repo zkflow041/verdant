@@ -12,7 +12,7 @@ type Application = {
 }
 
 export function JobApplicationsPanel() {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => window.location.hash === '#vagas')
   const [applications, setApplications] = useState<Application[]>([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
@@ -53,12 +53,13 @@ export function JobApplicationsPanel() {
 
   return (
     <details
+      id='vagas'
       className='verdant-form-group-accordion mb-5'
       open={open}
       onToggle={(event) => {
         const next = event.currentTarget.open
         setOpen(next)
-        if (next && !open) void load()
+        if (next) void load()
       }}
     >
       <summary className='verdant-form-group-summary'>

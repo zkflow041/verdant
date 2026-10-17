@@ -23,6 +23,7 @@ type VerdantStore = {
   ready: boolean
   serverConnected: boolean
   initialize: () => Promise<void>
+  refresh: () => Promise<void>
   update: (mutate: Mutator) => Promise<boolean>
 }
 
@@ -44,6 +45,7 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
       else set({ data: blankState(), ready: true, serverConnected: false })
       if (pollingTimer) window.clearInterval(pollingTimer)
       pollingTimer = window.setInterval(async () => {
+        if (document.hidden) return
         const fresh = await fetchState()
         if (fresh) {
           if (pendingMutations === 0 && fresh.revision !== get().data.revision) set({ data: fresh, serverConnected: true })
@@ -52,6 +54,13 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
       }, 5000)
     })()
     return initialization
+  },
+
+  refresh: async () => {
+    const remote = await fetchState()
+    if (remote) {
+      if (pendingMutations === 0) set({ data: remote, ready: true, serverConnected: true })
+    } else set({ serverConnected: false })
   },
 
   update: (mutate) => {
@@ -118,3 +127,4 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
     return operation
   },
 }))
+
