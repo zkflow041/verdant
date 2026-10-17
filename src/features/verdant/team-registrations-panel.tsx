@@ -13,7 +13,7 @@ type Application = {
 }
 
 function TeamRegistrationsContent() {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => window.location.hash === '#equipe')
   const [applications, setApplications] = useState<Application[]>([])
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
@@ -54,12 +54,13 @@ function TeamRegistrationsContent() {
 
   return (
     <details
+      id='equipe'
       className='verdant-form-group-accordion mb-5'
       open={open}
       onToggle={(event) => {
         const next = event.currentTarget.open
         setOpen(next)
-        if (next && !open) void load()
+        if (next) void load()
       }}
     >
       <summary className='verdant-form-group-summary'>

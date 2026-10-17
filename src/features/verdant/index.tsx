@@ -1033,7 +1033,7 @@ function RegistrationsPage({
   serverConnected: boolean
 }) {
   const [query, setQuery] = useState('')
-  const [eventId, setEventId] = useState('')
+  const [eventId, setEventId] = useState(() => new URLSearchParams(window.location.search).get('event') || '')
   const [formKey, setFormKey] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('form')
     return FORM_DEFS.some((form) => form.key === requested) ? requested! : ''
@@ -1581,7 +1581,7 @@ function reportPeople(data: VerdantState, kind: Person['kind']) {
 
 export function VerdantReports({ data, embedded = false }: { data: VerdantState; embedded?: boolean }) {
   const { translate } = useLanguage()
-  const [eventId, setEventId] = useState(data.events.find((event) => event.active)?.id ?? '')
+  const [eventId, setEventId] = useState(() => new URLSearchParams(window.location.search).get('event') || data.events.find((event) => event.active)?.id || '')
   const [printReport, setPrintReport] = useState<PrintReport | null>(null)
   const update = useVerdantStore((state) => state.update)
   const event = eventById(data, eventId)

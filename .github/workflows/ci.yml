@@ -21,5 +21,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:server
+      - run: npx vitest run src/features/dashboard/workflow.test.ts src/features/verdant/store.test.ts --browser.enabled=false
       - run: npm run build
       - run: npm run lint
+

@@ -91,3 +91,9 @@ Para divulgar `https://verdantcwb.com/trabalhe-conosco`, o domínio principal pr
 `POST /api/public/team-registrations` recebe os dados e confirma somente após a gravação. Os registros ficam separados das candidaturas em `verdant_team_registrations` no MySQL ou `storage/team-registrations.json` no modo JSON. O caminho local pode ser alterado com `VERDANT_TEAM_REGISTRATIONS_FILE` e precisa de armazenamento persistente.
 
 A consulta com Pix está disponível apenas para administradores, em **Formulários → Equipe — Atualização cadastral**, e em `GET /api/team-registrations`, protegido por `team:manage`, sem cache. O envio público não retorna dados cadastrais nem permite consultar ou sobrescrever registros de outras pessoas.
+
+## Resumo da operação
+
+O Resumo apresenta o próximo evento por padrão, com seleção de evento e período (hoje, semana ou mês). Os indicadores e o gráfico contam inscrições pela data de envio no fuso `America/Sao_Paulo`; o total do evento conta cadastros, sem somar convidados. As listas mostram abertura, encerramento, datas futuras e configurações incompletas. Os atalhos para inscrições e portaria mantêm o evento selecionado.
+
+`GET /api/dashboard-summary` exige `business:read` e retorna apenas contagens de candidaturas, contagem de atualizações da equipe para administradores e tarefas pendentes priorizadas por prazo. Não retorna Pix ou dados pessoais dos cadastros. Esse resumo atualiza a cada 30 segundos e ao retornar à janela; o estado operacional continua sincronizado e pausa sua consulta periódica em abas ocultas. Falhas aparecem na interface, sem apresentar zeros como se fossem dados confirmados.
