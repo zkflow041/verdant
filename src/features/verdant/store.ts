@@ -48,7 +48,7 @@ export const useVerdantStore = create<VerdantStore>((set, get) => ({
         if (document.hidden) return
         const fresh = await fetchState()
         if (fresh) {
-          if (pendingMutations === 0 && fresh.revision !== get().data.revision) set({ data: fresh, serverConnected: true })
+          if (pendingMutations === 0 && (!get().serverConnected || fresh.revision !== get().data.revision)) set({ data: fresh, serverConnected: true })
           else set({ serverConnected: true })
         } else if (pendingMutations === 0) set({ serverConnected: false })
       }, 5000)
