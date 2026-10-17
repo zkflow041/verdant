@@ -71,3 +71,35 @@ export const dayAvailable = (
 ) => person.availability.some((day) => day.toLowerCase() === weekday(date))
 export const displayDate = (date: string) =>
   date ? date.split('-').reverse().join('/') : 'Sem data'
+
+// Preserve the manager's sequence, including a function or post repeated later.
+export function rosterGroups(roster: Roster): [string, RosterEntry[]][] {
+  const groups: [string, RosterEntry[]][] = []
+  for (const entry of roster.entries) {
+    const key =
+      roster.kind === 'security'
+        ? entry.posts.join(' / ') || entry.role
+        : entry.role
+    const previous = groups[groups.length - 1]
+    if (previous?.[0] === key) previous[1].push(entry)
+    else groups.push([key, [entry]])
+  }
+  return groups
+}
+export function moveRosterEntry(
+  entries: RosterEntry[],
+  index: number,
+  delta: number
+) {
+  const next = index + delta
+  if (
+    index < 0 ||
+    index >= entries.length ||
+    next < 0 ||
+    next >= entries.length
+  )
+    return entries
+  const result = [...entries]
+  ;[result[index], result[next]] = [result[next], result[index]]
+  return result
+}

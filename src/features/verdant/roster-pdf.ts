@@ -6,7 +6,7 @@ import {
   type PDFPage,
 } from 'pdf-lib'
 import { nbfLogo, verdantLogo } from './roster-brand'
-import { displayDate, type Roster } from './roster-types'
+import { displayDate, rosterGroups, type Roster } from './roster-types'
 
 const color = (hex: string) =>
   rgb(
@@ -118,14 +118,7 @@ export async function createRosterPdf(roster: Roster) {
       thickness: 0.4,
       color: rule,
     })
-  const groups = new Map<string, Roster['entries']>()
-  for (const entry of roster.entries) {
-    const key =
-      roster.kind === 'security'
-        ? entry.posts.join(' / ') || entry.role
-        : entry.role
-    groups.set(key, [...(groups.get(key) || []), entry])
-  }
+  const groups = rosterGroups(roster)
   function headers(x: number, y: number) {
     text(x + 3, y, 'PROFISSIONAL', 6.2, bold, muted)
     right(x + C - 48, y, 'ENTRADA', 6.2, bold, muted)
@@ -178,7 +171,7 @@ export async function createRosterPdf(roster: Roster) {
     subtitleLines.forEach((s, i) =>
       center(H - 162 - i * 12, s, 9, regular, model === 2 ? green : ink)
     )
-    const summary = `${roster.entries.length} ${roster.entries.length === 1 ? 'profissional' : 'profissionais'} / ${groups.size} ${groups.size === 1 ? 'bloco' : 'blocos'} / ${roster.status === 'draft' ? 'RASCUNHO' : 'FINALIZADA'}`
+    const summary = `${roster.entries.length} ${roster.entries.length === 1 ? 'profissional' : 'profissionais'} / ${groups.length} ${groups.length === 1 ? 'bloco' : 'blocos'} / ${roster.status === 'draft' ? 'RASCUNHO' : 'FINALIZADA'}`
     const offset = (subtitleLines.length - 1) * 12
     if (model === 1) {
       const exitDates = [
@@ -198,7 +191,7 @@ export async function createRosterPdf(roster: Roster) {
       ]
       const cards = [
         [String(roster.entries.length), 'PROFISSIONAIS'],
-        [String(groups.size).padStart(2, '0'), 'BLOCOS'],
+        [String(groups.length).padStart(2, '0'), 'BLOCOS'],
         [
           exitDates.length === 1 ? displayDate(exitDates[0]).slice(0, 5) : '—',
           'DATA DA SAÍDA',
@@ -309,7 +302,7 @@ export async function createRosterPdf(roster: Roster) {
     y -= 18
   }
   newPage()
-  // Allocate whole blocks to the shorter column; split oversized blocks with repeated headings.
+  // Sequential reading order: left column, right column, next page.
   const rowHeight = (entry: Roster['entries'][number]) =>
     Math.max(
       22,
@@ -318,29 +311,24 @@ export async function createRosterPdf(roster: Roster) {
     (roster.kind === 'staff' && entry.posts.length
       ? wrap(entry.posts.join(' / '), regular, 7, C - 6).length * 10 + 3
       : 0)
-  const heights = [0, 0],
-    assignments: [string, Roster['entries']][][] = [[], []]
+  const totalHeight = groups.reduce(
+    (sum, [, entries]) =>
+      sum + 60 + entries.reduce((height, e) => height + rowHeight(e), 0),
+    0
+  )
+  const capacity = top() - 110
+  const firstBottom =
+    totalHeight <= capacity * 2
+      ? Math.max(110, top() - totalHeight / 2 - 30)
+      : 110
+  const bottom = () => (column === 0 ? firstBottom : 110)
   for (const [label, entries] of groups) {
-    const i = heights[0] <= heights[1] ? 0 : 1
-    assignments[i].push([label, entries])
-    heights[i] += 60 + entries.reduce((sum, e) => sum + rowHeight(e), 0)
-  }
-  const ordered = [...assignments[0], ...assignments[1]]
-  let switched = false
-  for (const [label, entries] of ordered) {
-    if (!switched && assignments[1].some((item) => item[0] === label)) {
-      if (column === 0) {
-        column = 1
-        y = top()
-      } else newPage()
-      switched = true
-    }
     const height = 60 + entries.reduce((sum, e) => sum + rowHeight(e), 0)
-    if (y - Math.min(height, 120) < 110) nextColumn()
+    if (y < top() && y - Math.min(height, capacity) < bottom()) nextColumn()
     heading(label, entries.length)
     entries.forEach((entry, index) => {
       const h = rowHeight(entry)
-      if (y - h < 110) {
+      if (y - h < bottom()) {
         nextColumn()
         heading(label, entries.length, true)
       }

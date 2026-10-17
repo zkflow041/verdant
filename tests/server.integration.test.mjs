@@ -868,7 +868,7 @@ test('team updates require Pix, isolate records and restrict payment data to adm
 })
 
 
-test('requested test staff persist as 50 active profiles, preserve real staff and manual status across restarts', {timeout:20000}, async()=>{
+test('requested test staff migrate to ten exclusive profiles per function, preserve real staff and manual status across restarts', {timeout:20000}, async()=>{
   const directory=await mkdtemp(path.join(tmpdir(),'verdant-test-staff-'))
   const port=await freePort(),salt=randomBytes(16),password='local-staff-test'
   const passwordHash=`scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync(password,salt,64).toString('hex')}`
@@ -876,7 +876,8 @@ test('requested test staff persist as 50 active profiles, preserve real staff an
   for(const key of ['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'])delete env[key]
   for(const key of ['DATA','SESSIONS','TEAM_USERS','TEAM_REGISTRATIONS','OPERATIONS'])env[`VERDANT_${key}_FILE`]=path.join(directory,key+'.json')
   const real={id:'real-person',name:'Pessoa Existente',whatsapp:'41999999999',roles:['Bar'],availability:['Sábado'],pixKey:'existing-value',createdAt:'2026-10-01T12:00:00Z'}
-  await writeFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,JSON.stringify([real]))
+  const legacy=Array.from({length:50},(_,i)=>({id:`team-test-${String(i+1).padStart(2,'0')}`,name:`Funcionário Teste ${String(i+1).padStart(2,'0')}`,whatsapp:'',pixKey:'',source:'test',createdAt:'2026-10-17T12:00:00Z',roles:['Caixa','Bar','Limpeza','Segurança','Cozinha','Bombeiro'],availability:['Quinta-feira','Sexta-feira','Sábado','Domingo']}))
+  await writeFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,JSON.stringify([...legacy,real]))
   let child
   try {
     child=await startServer(env,port)
@@ -886,10 +887,15 @@ test('requested test staff persist as 50 active profiles, preserve real staff an
     const read=async()=> (await fetch(`http://127.0.0.1:${port}/api/rosters`,{headers:{Cookie:cookie}})).json()
     const data=await read()
     const tests=data.team.filter(row=>row.id.startsWith('team-test-'))
-    assert.equal(tests.length,50)
-    assert.equal(tests[0].name,'Funcionário Teste 01')
-    assert.equal(tests[49].name,'Funcionário Teste 50')
-    assert.ok(tests.every(row=>row.status==='active'&&row.roles.length===6&&row.availability.length===4))
+    assert.equal(tests.length,60)
+    assert.equal(tests.find(row=>row.id==='team-test-01').name,'Funcionário Teste 01')
+    assert.equal(tests.find(row=>row.id==='team-test-60').name,'Funcionário Teste 60')
+    assert.ok(tests.every(row=>row.status==='active'&&row.roles.length===1&&row.availability.length===4))
+    for(const role of ['Caixa','Bar','Limpeza','Segurança','Cozinha','Bombeiro']) {
+      assert.equal(tests.filter(row=>row.roles[0]===role).length,10)
+      const filtered=await (await fetch(`http://127.0.0.1:${port}/api/registry/team?role=${encodeURIComponent(role)}&q=Teste`,{headers:{Cookie:cookie}})).json()
+      assert.equal(filtered.total,10);assert.ok(filtered.records.every(row=>row.roles.length===1&&row.roles[0]===role))
+    }
     const disk=JSON.parse(await readFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,'utf8'))
     assert.deepEqual(disk.find(row=>row.id===real.id),real)
     assert.ok(disk.filter(row=>row.source==='test').every(row=>row.whatsapp===''&&row.pixKey===''))
@@ -897,8 +903,8 @@ test('requested test staff persist as 50 active profiles, preserve real staff an
     assert.equal(inactive.status,200)
     await stopServer(child);child=await startServer(env,port)
     const restored=await read()
-    assert.equal(restored.team.length,51)
+    assert.equal(restored.team.length,61)
     assert.equal(restored.team.find(row=>row.id==='team-test-01').status,'inactive')
-    assert.equal(new Set(restored.team.map(row=>row.id)).size,51)
+    assert.equal(new Set(restored.team.map(row=>row.id)).size,61)
   } finally {await stopServer(child);await rm(directory,{recursive:true,force:true})}
 })

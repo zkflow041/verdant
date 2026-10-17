@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib'
 import { describe, it, expect } from 'vitest'
 import { createRosterPdf } from './roster-pdf'
-import type { Roster } from './roster-types'
+import { rosterGroups, moveRosterEntry, type Roster } from './roster-types'
 
 const roster: Roster = {
   date: '2026-10-18',
@@ -21,7 +21,7 @@ const roster: Roster = {
       'Bar',
       'Cozinha',
       'Limpeza',
-    ][i % 7],
+    ][Math.floor(i / 3) % 7],
     posts: i % 7 === 3 ? ['Terraço', 'VIP'] : [],
     availability: ['Domingo'],
     entry: '18:00',
@@ -56,4 +56,34 @@ describe('roster PDFs', () => {
     )
     expect(pdf.getPageCount()).toBeGreaterThan(2)
   })
+})
+
+it('keeps manual order and repeated functions in separate consecutive blocks', () => {
+  const entries = [
+    { ...roster.entries[0], memberId: 'a', role: 'Caixa' },
+    { ...roster.entries[0], memberId: 'b', role: 'Bar' },
+    { ...roster.entries[0], memberId: 'c', role: 'Caixa' },
+  ]
+  const moved = moveRosterEntry(entries, 2, -1)
+  expect(moved.map((row) => row.memberId)).toEqual(['a', 'c', 'b'])
+  expect(entries.map((row) => row.memberId)).toEqual(['a', 'b', 'c'])
+  expect(
+    rosterGroups({ ...roster, entries }).map(([label, rows]) => [
+      label,
+      rows.map((row) => row.memberId),
+    ])
+  ).toEqual([
+    ['Caixa', ['a']],
+    ['Bar', ['b']],
+    ['Caixa', ['c']],
+  ])
+  expect(
+    rosterGroups({ ...roster, entries: moved }).map(([label, rows]) => [
+      label,
+      rows.map((row) => row.memberId),
+    ])
+  ).toEqual([
+    ['Caixa', ['a', 'c']],
+    ['Bar', ['b']],
+  ])
 })
