@@ -466,7 +466,11 @@ export function RostersPage({
             <div className='roster-toolbar'>
               <label>
                 Função
-                <select value={role} onChange={(e) => setRole(e.target.value)}>
+                <select
+                  aria-label='Função para adicionar'
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                >
                   <option value=''>Selecione a função</option>
                   {allowed.map((item) => (
                     <option key={item}>{item}</option>
