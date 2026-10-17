@@ -1,3 +1,4 @@
+import { missingTestStaff } from './lib/test-staff.mjs'
 import { validateRoster, teamStatus } from './lib/rosters.mjs'
 import { applicationStatuses, registryIdentity, registryPhone, groupRegistryClients, latestTeam, promotedTeam } from './lib/registry.mjs'
 import { createServer } from 'node:http'
@@ -290,6 +291,31 @@ async function initializeMySql() {
     }
   }
   await mysqlPool.query('SELECT 1')
+}
+
+async function seedRequestedTestStaff() {
+  if (process.env.NODE_ENV === 'test' && process.env.VERDANT_SEED_TEST_STAFF !== 'true') return
+  if (mysqlPool) {
+    // Deterministic IDs + INSERT IGNORE make repeated/concurrent deploys safe.
+    const [rows] = await mysqlPool.query('SELECT id FROM verdant_team_registrations')
+    const missing = missingTestStaff(rows)
+    if (!missing.length) return
+    const connection = await mysqlPool.getConnection()
+    try {
+      await connection.beginTransaction()
+      for (const member of missing) await connection.execute('INSERT IGNORE INTO verdant_team_registrations (id,created_at,payload) VALUES (?,?,?)',[member.id,member.createdAt,JSON.stringify(member)])
+      await connection.commit()
+    } catch(error) { await connection.rollback(); throw error } finally { connection.release() }
+    console.log('Cadastros de teste da equipe disponíveis: 01 a 50.')
+  } else {
+    const operation = teamRegistrationQueue.then(async()=>{
+      const existing = await readJsonFile(teamRegistrationsPath,[])
+      const missing = missingTestStaff(existing)
+      if (missing.length) await writeJsonFile(teamRegistrationsPath,[...missing,...existing])
+    })
+    teamRegistrationQueue = operation.catch(()=>{})
+    await operation
+  }
 }
 
 // One locked document keeps team status and roster edits consistent across processes.
@@ -1896,7 +1922,8 @@ server.listen(port, '0.0.0.0', () => {
   console.log(`Central Verdant disponível na porta ${port} (${mysqlConfigured ? 'MySQL iniciando' : 'JSON'})`)
 })
 
-initializeMySql().then(() => {
+initializeMySql().then(async () => {
+  await seedRequestedTestStaff()
   if (mysqlConfigured) {
     mysqlStartupState = 'ready'
     console.log('Conexão MySQL inicializada.')

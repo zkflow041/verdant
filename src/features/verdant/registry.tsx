@@ -402,6 +402,7 @@ export function RegistryPage({
                         >
                           {row.name}
                         </button>
+                        {row.source === 'test' && <small>Cadastro de teste</small>}
                       </td>
                       <td>
                         {row.phone || row.whatsapp || '—'}
@@ -524,7 +525,7 @@ export function RegistryPage({
                   <>
                     <dt>Chave Pix</dt>
                     <dd>
-                      {selected.pixKey ||
+                      {selected.source === 'test' ? 'Cadastro de teste — sem chave Pix' : selected.pixKey ||
                         'Pendente — solicitar atualização cadastral'}
                     </dd>
                   </>

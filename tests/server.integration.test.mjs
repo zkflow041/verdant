@@ -866,3 +866,39 @@ test('team updates require Pix, isolate records and restrict payment data to adm
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+
+test('requested test staff persist as 50 active profiles, preserve real staff and manual status across restarts', {timeout:20000}, async()=>{
+  const directory=await mkdtemp(path.join(tmpdir(),'verdant-test-staff-'))
+  const port=await freePort(),salt=randomBytes(16),password='local-staff-test'
+  const passwordHash=`scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync(password,salt,64).toString('hex')}`
+  const env={...process.env,NODE_ENV:'test',PORT:String(port),VERDANT_SEED_TEST_STAFF:'true',VERDANT_USERS_JSON:JSON.stringify([{username:'test-staff-admin',passwordHash,role:'admin',active:true}])}
+  for(const key of ['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'])delete env[key]
+  for(const key of ['DATA','SESSIONS','TEAM_USERS','TEAM_REGISTRATIONS','OPERATIONS'])env[`VERDANT_${key}_FILE`]=path.join(directory,key+'.json')
+  const real={id:'real-person',name:'Pessoa Existente',whatsapp:'41999999999',roles:['Bar'],availability:['Sábado'],pixKey:'existing-value',createdAt:'2026-10-01T12:00:00Z'}
+  await writeFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,JSON.stringify([real]))
+  let child
+  try {
+    child=await startServer(env,port)
+    const login=await fetch(`http://127.0.0.1:${port}/api/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'test-staff-admin',password})})
+    assert.equal(login.status,200)
+    const cookie=login.headers.get('set-cookie').split(';')[0]
+    const read=async()=> (await fetch(`http://127.0.0.1:${port}/api/rosters`,{headers:{Cookie:cookie}})).json()
+    const data=await read()
+    const tests=data.team.filter(row=>row.id.startsWith('team-test-'))
+    assert.equal(tests.length,50)
+    assert.equal(tests[0].name,'Funcionário Teste 01')
+    assert.equal(tests[49].name,'Funcionário Teste 50')
+    assert.ok(tests.every(row=>row.status==='active'&&row.roles.length===6&&row.availability.length===4))
+    const disk=JSON.parse(await readFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,'utf8'))
+    assert.deepEqual(disk.find(row=>row.id===real.id),real)
+    assert.ok(disk.filter(row=>row.source==='test').every(row=>row.whatsapp===''&&row.pixKey===''))
+    const inactive=await fetch(`http://127.0.0.1:${port}/api/registry/team/team-test-01/status`,{method:'PATCH',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({status:'inactive'})})
+    assert.equal(inactive.status,200)
+    await stopServer(child);child=await startServer(env,port)
+    const restored=await read()
+    assert.equal(restored.team.length,51)
+    assert.equal(restored.team.find(row=>row.id==='team-test-01').status,'inactive')
+    assert.equal(new Set(restored.team.map(row=>row.id)).size,51)
+  } finally {await stopServer(child);await rm(directory,{recursive:true,force:true})}
+})
