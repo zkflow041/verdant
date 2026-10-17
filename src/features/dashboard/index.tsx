@@ -37,6 +37,7 @@ import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 import { formatDate, type FormKey } from '@/features/verdant/data'
 import { useVerdantStore } from '@/features/verdant/store'
+import './mobile.css'
 import { buildWorkflow, timeZone, type Period } from './workflow'
 
 const slug: Record<FormKey, string> = {
@@ -149,20 +150,25 @@ export function Dashboard() {
 
   return (
     <>
-      <Header>
+      <Header
+        fixed
+        className='verdant-summary-header bg-background/95 backdrop-blur'
+      >
         <div className='min-w-0 flex-1'>
           <Search />
         </div>
         <div className='flex shrink-0 items-center gap-0.5'>
           <ThemeSwitch />
-          <ConfigDrawer />
+          <div className='hidden sm:block'>
+            <ConfigDrawer />
+          </div>
           <ProfileDropdown />
         </div>
       </Header>
-      <Main className='space-y-5'>
+      <Main className='verdant-summary space-y-4 sm:space-y-5'>
         <div className='flex flex-wrap items-start justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-bold tracking-tight'>
+            <h1 className='text-xl font-bold tracking-tight sm:text-2xl'>
               <LocalizedText text='Resumo da operação' />
             </h1>
             <p className='mt-1 text-sm text-muted-foreground'>
@@ -177,15 +183,21 @@ export function Dashboard() {
           <Button
             variant='outline'
             size='sm'
+            className='summary-refresh shrink-0'
+            aria-label={translate(
+              refreshing ? 'Atualizando…' : 'Atualizar dados'
+            )}
             disabled={refreshing}
             onClick={() => {
               void refreshAll()
             }}
           >
             <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-            <LocalizedText
-              text={refreshing ? 'Atualizando…' : 'Atualizar dados'}
-            />
+            <span className='hidden sm:inline'>
+              <LocalizedText
+                text={refreshing ? 'Atualizando…' : 'Atualizar dados'}
+              />
+            </span>
           </Button>
         </div>
         <div
@@ -200,11 +212,11 @@ export function Dashboard() {
                   'Servidor desconectado. Os dados exibidos podem estar desatualizados.'
                 )}
         </div>
-        <div className='flex flex-wrap items-end justify-between gap-3 rounded-xl border bg-muted/20 p-3'>
+        <div className='summary-filters grid gap-3 rounded-xl border bg-muted/20 p-3 sm:flex sm:flex-wrap sm:items-end sm:justify-between'>
           <label className='grid min-w-0 flex-1 gap-1 text-xs font-medium'>
             <LocalizedText text='Evento em foco' />
             <select
-              className='h-10 w-full min-w-48 rounded-md border bg-background px-3 text-sm'
+              className='h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base sm:h-10 sm:min-w-48 sm:text-sm'
               value={focusId}
               onChange={(event) => setFocusId(event.target.value)}
             >
@@ -224,7 +236,7 @@ export function Dashboard() {
             <p className='mb-1 text-xs font-medium'>
               <LocalizedText text='Inscrições recebidas no período' />
             </p>
-            <div className='flex gap-1'>
+            <div className='grid grid-cols-3 gap-1 sm:flex'>
               {(['day', 'week', 'month'] as const).map((value) => (
                 <Button
                   key={value}
@@ -289,7 +301,7 @@ export function Dashboard() {
             <a
               href={href}
               key={title}
-              className='rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring'
+              className='min-w-0 rounded-xl border bg-card p-3 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-4'
             >
               <div className='flex items-start justify-between gap-2 text-muted-foreground'>
                 <span className='text-xs font-medium'>
@@ -297,7 +309,7 @@ export function Dashboard() {
                 </span>
                 <Icon size={16} className='shrink-0' />
               </div>
-              <div className='my-2 text-3xl font-semibold tabular-nums'>
+              <div className='my-1 text-2xl font-semibold tabular-nums sm:my-2 sm:text-3xl'>
                 {value}
               </div>
               <p className='text-xs text-muted-foreground'>
@@ -329,7 +341,7 @@ export function Dashboard() {
             <CardContent className='space-y-3'>
               {workflow.event ? (
                 <>
-                  <div className='flex flex-wrap gap-2'>
+                  <div className='summary-event-actions grid gap-2 sm:flex sm:flex-wrap'>
                     <Button asChild size='sm'>
                       <a href={recordsHref}>
                         <UsersRound size={14} />
@@ -347,7 +359,7 @@ export function Dashboard() {
                     {workflow.lists.map((list) => (
                       <div
                         key={list.key}
-                        className='flex flex-wrap items-center justify-between gap-2 py-3'
+                        className='flex items-center justify-between gap-2 py-3'
                       >
                         <div className='min-w-0'>
                           <div className='flex flex-wrap items-center gap-2'>
@@ -383,9 +395,12 @@ export function Dashboard() {
                             }
                             target='_blank'
                             rel='noreferrer'
+                            aria-label={`${translate('Link público')}: ${translate(list.title)}`}
                           >
                             <ExternalLink size={14} />
-                            <LocalizedText text='Link público' />
+                            <span className='hidden sm:inline'>
+                              <LocalizedText text='Link público' />
+                            </span>
                           </a>
                         </Button>
                       </div>
@@ -517,7 +532,7 @@ export function Dashboard() {
                     <ArrowUpRight size={14} />
                   </a>
                 )}
-                <div className='flex flex-wrap gap-3 pt-2 text-xs'>
+                <div className='summary-public-links grid grid-cols-2 gap-2 pt-2 text-xs sm:flex sm:flex-wrap sm:gap-3'>
                   <a
                     href='/trabalhe-conosco'
                     target='_blank'
@@ -555,33 +570,38 @@ export function Dashboard() {
                   <p className='mb-3 text-sm font-medium'>
                     {workflow.received} {translate('inscrições')}
                   </p>
-                  <ResponsiveContainer width='100%' height={230}>
-                    <BarChart
-                      data={workflow.buckets}
-                      margin={{ left: -20, right: 8, bottom: 0 }}
-                    >
-                      <CartesianGrid vertical={false} strokeDasharray='3 3' />
-                      <XAxis
-                        dataKey='name'
-                        fontSize={10}
-                        minTickGap={16}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        fontSize={10}
-                        tickLine={false}
-                      />
-                      <Tooltip
-                        formatter={(value) => [value, translate('Inscrições')]}
-                      />
-                      <Bar
-                        dataKey='total'
-                        fill='var(--primary)'
-                        radius={[4, 4, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
+                  <div className='h-48 min-w-0 sm:h-[230px]'>
+                    <ResponsiveContainer width='100%' height='100%'>
+                      <BarChart
+                        data={workflow.buckets}
+                        margin={{ left: -20, right: 8, bottom: 0 }}
+                      >
+                        <CartesianGrid vertical={false} strokeDasharray='3 3' />
+                        <XAxis
+                          dataKey='name'
+                          fontSize={10}
+                          minTickGap={16}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          fontSize={10}
+                          tickLine={false}
+                        />
+                        <Tooltip
+                          formatter={(value) => [
+                            value,
+                            translate('Inscrições'),
+                          ]}
+                        />
+                        <Bar
+                          dataKey='total'
+                          fill='var(--primary)'
+                          radius={[4, 4, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
                   {workflow.received === 0 && (
                     <p className='text-xs text-muted-foreground'>
                       <LocalizedText text='Nenhuma inscrição recebida neste período.' />
@@ -644,7 +664,7 @@ export function Dashboard() {
         </div>
         <nav
           aria-label={translate('Atalhos da operação')}
-          className='flex flex-wrap gap-2'
+          className='grid grid-cols-2 gap-2 sm:flex sm:flex-wrap'
         >
           {[
             { to: '/verdant/agenda', label: 'Agenda' },
