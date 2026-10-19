@@ -50,6 +50,7 @@ import { Route as AuthenticatedVerdantExportacoesRouteImport } from './routes/_a
 import { Route as AuthenticatedVerdantFormulariosRouteImport } from './routes/_authenticated/verdant/formularios'
 import { Route as AuthenticatedVerdantInfluencersRouteImport } from './routes/_authenticated/verdant/influencers'
 import { Route as AuthenticatedVerdantInscricoesRouteImport } from './routes/_authenticated/verdant/inscricoes'
+import { Route as AuthenticatedVerdantListasRouteImport } from './routes/_authenticated/verdant/listas'
 import { Route as AuthenticatedVerdantRespostasRouteImport } from './routes/_authenticated/verdant/respostas'
 import { Route as ClerkauthSignInRouteImport } from './routes/clerk/(auth)/sign-in'
 import { Route as ClerkauthSignUpRouteImport } from './routes/clerk/(auth)/sign-up'
@@ -323,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/verdant/formularios': typeof AuthenticatedVerdantFormulariosRoute
   '/verdant/influencers': typeof AuthenticatedVerdantInfluencersRoute
   '/verdant/inscricoes': typeof AuthenticatedVerdantInscricoesRoute
+  '/verdant/listas': typeof AuthenticatedVerdantListasRoute
   '/verdant/respostas': typeof AuthenticatedVerdantRespostasRoute
   '/clerk/sign-in': typeof ClerkauthSignInRoute
   '/clerk/sign-up': typeof ClerkauthSignUpRoute
@@ -366,6 +368,7 @@ export interface FileRoutesByTo {
   '/verdant/formularios': typeof AuthenticatedVerdantFormulariosRoute
   '/verdant/influencers': typeof AuthenticatedVerdantInfluencersRoute
   '/verdant/inscricoes': typeof AuthenticatedVerdantInscricoesRoute
+  '/verdant/listas': typeof AuthenticatedVerdantListasRoute
   '/verdant/respostas': typeof AuthenticatedVerdantRespostasRoute
   '/clerk/sign-in': typeof ClerkauthSignInRoute
   '/clerk/sign-up': typeof ClerkauthSignUpRoute
@@ -414,6 +417,7 @@ export interface FileRoutesById {
   '/_authenticated/verdant/formularios': typeof AuthenticatedVerdantFormulariosRoute
   '/_authenticated/verdant/influencers': typeof AuthenticatedVerdantInfluencersRoute
   '/_authenticated/verdant/inscricoes': typeof AuthenticatedVerdantInscricoesRoute
+  '/_authenticated/verdant/listas': typeof AuthenticatedVerdantListasRoute
   '/_authenticated/verdant/respostas': typeof AuthenticatedVerdantRespostasRoute
   '/clerk/(auth)/sign-in': typeof ClerkauthSignInRoute
   '/clerk/(auth)/sign-up': typeof ClerkauthSignUpRoute
@@ -460,6 +464,7 @@ export interface FileRouteTypes {
     | '/verdant/formularios'
     | '/verdant/influencers'
     | '/verdant/inscricoes'
+    | '/verdant/listas'
     | '/verdant/respostas'
     | '/clerk/sign-in'
     | '/clerk/sign-up'
@@ -503,6 +508,7 @@ export interface FileRouteTypes {
     | '/verdant/formularios'
     | '/verdant/influencers'
     | '/verdant/inscricoes'
+    | '/verdant/listas'
     | '/verdant/respostas'
     | '/clerk/sign-in'
     | '/clerk/sign-up'
@@ -550,6 +556,7 @@ export interface FileRouteTypes {
     | '/_authenticated/verdant/formularios'
     | '/_authenticated/verdant/influencers'
     | '/_authenticated/verdant/inscricoes'
+    | '/_authenticated/verdant/listas'
     | '/_authenticated/verdant/respostas'
     | '/clerk/(auth)/sign-in'
     | '/clerk/(auth)/sign-up'
@@ -870,6 +877,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVerdantInscricoesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/verdant/listas': {
+      id: '/_authenticated/verdant/listas'
+      path: '/verdant/listas'
+      fullPath: '/verdant/listas'
+      preLoaderRoute: typeof AuthenticatedVerdantListasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/verdant/respostas': {
       id: '/_authenticated/verdant/respostas'
       path: '/verdant/respostas'
@@ -938,6 +952,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedVerdantFormulariosRoute: typeof AuthenticatedVerdantFormulariosRoute
   AuthenticatedVerdantInfluencersRoute: typeof AuthenticatedVerdantInfluencersRoute
   AuthenticatedVerdantInscricoesRoute: typeof AuthenticatedVerdantInscricoesRoute
+  AuthenticatedVerdantListasRoute: typeof AuthenticatedVerdantListasRoute
   AuthenticatedVerdantRespostasRoute: typeof AuthenticatedVerdantRespostasRoute
   AuthenticatedAppsIndexRoute: typeof AuthenticatedAppsIndexRoute
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
