@@ -1954,7 +1954,7 @@ const server = createServer(async (request, response) => {
       const key = slug === 'equipe' ? 'EQUIPE' : slug === 'trabalhe-conosco' ? 'TRABALHE_CONOSCO' : PUBLIC_FORM_KEYS[slug]
       if (!key) return sendJson(response, 404, { error: 'Formulário não encontrado.' })
       const state = await readState()
-      return sendJson(response, 200, { logo: state.formLogos?.[key] || '' })
+      return sendJson(response, 200, { logo: state.formLogos?.[key] || '', description: state.formDescriptions?.[key] || '' })
     }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
       if (!(await requireCapability(request, response, 'customers:read'))) return
