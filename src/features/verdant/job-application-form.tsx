@@ -110,9 +110,7 @@ export function JobApplicationForm() {
               <h1>Faça parte da equipe Verdant</h1>
             </div>
             <p className='verdant-public-description'>
-              Cadastre seu interesse para oportunidades de trabalho eventual na
-              Verdant. Nossa equipe entrará em contato conforme a necessidade da
-              casa e sua disponibilidade.
+              {customDescription || 'Cadastre seu interesse para oportunidades de trabalho eventual na Verdant. Nossa equipe entrará em contato conforme a necessidade da casa e sua disponibilidade.'}
             </p>
             <form
               className='verdant-public-form'
