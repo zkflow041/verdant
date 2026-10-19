@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SignOutDialog } from '@/components/sign-out-dialog'
-import { CalendarDays, CircleHelp, ClipboardList, FileSpreadsheet, Headphones, Heart, LayoutDashboard, ListTodo, Megaphone, MessagesSquare, Package, Settings2, Users } from 'lucide-react'
+import { CalendarDays, ClipboardList, LayoutDashboard, ListTodo, MessagesSquare, Package, Settings2, Users } from 'lucide-react'
 import { LocalizedText, useLanguage } from '@/context/language-provider'
 export function ProfileDropdown() {
   const { translate } = useLanguage()
