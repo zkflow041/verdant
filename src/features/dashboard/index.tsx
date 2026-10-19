@@ -84,7 +84,7 @@ export function Dashboard() {
     ? `/verdant/inscricoes?event=${encodeURIComponent(workflow.event.id)}`
     : '/verdant/inscricoes'
   const reportsHref = workflow.event
-    ? `/verdant/exportacoes?event=${encodeURIComponent(workflow.event.id)}&generate=portaria`
+    ? `/verdant/exportacoes?event=${encodeURIComponent(workflow.event.id)}&generate=portaria&close=1`
     : '/verdant/exportacoes'
   const clock = (value: number) =>
     new Intl.DateTimeFormat('pt-BR', {
@@ -350,7 +350,7 @@ export function Dashboard() {
                       </a>
                     </Button>
                     <Button asChild variant='outline' size='sm'>
-                      <a href={reportsHref}>
+                      <a href={reportsHref} target='_blank' rel='noreferrer'>
                         <ClipboardList size={14} />
                         <LocalizedText text='Gerar lista de portaria' />
                       </a>
