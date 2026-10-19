@@ -66,7 +66,7 @@ const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
 const loginAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
-const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
+const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO', 'entrada-gratuita': 'ENTRADA_GRATUITA' }
 const INITIAL_CONTENT_PLAN = [
   { id: 'content-20261019-0900-agenda', title: 'Agenda da semana + Promo', scheduledAt: '2026-10-19T09:00:00-03:00', format: 'feed', status: 'published', event: 'AGENDA', materialUrl: 'https://drive.google.com/drive/folders/1xS1JZDjKTlkzTd1tJNlNzoAjSbum2B7h', notes: 'Carrossel semanal.' },
   { id: 'content-20261019-1800-gostoso', title: 'GOSTOSO • Line-up completo', scheduledAt: '2026-10-19T18:00:00-03:00', format: 'reels', status: 'planned', event: 'GOSTOSO', materialUrl: 'https://drive.google.com/drive/folders/1yUkm6lxdE680SAD_m1tarw-c8UvJ2WB1' },
