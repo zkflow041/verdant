@@ -91,6 +91,7 @@ export type VerdantState = {
   events: VerdantEvent[]
   forms: FormConfig[]
   formDescriptions?: Partial<Record<FormKey, string>>
+  formLogos?: Record<string, string>
   people: Person[]
   registrations: Registration[]
 }
