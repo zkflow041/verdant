@@ -1,5 +1,7 @@
 # Central Verdant
 
+<!-- persistence redeploy check: 2026-10-19 -->
+
 Painel interno e formulários públicos da Verdant CWB. A interface usa React, TypeScript, Vite e TanStack Router. O servidor Node.js fornece autenticação, API, persistência e páginas dos formulários.
 
 ## Desenvolvimento local
