@@ -175,10 +175,12 @@ export function Apps() {
     <>
       {/* ===== Top Heading ===== */}
       <Header>
-        <Search className='me-auto' />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <div className='min-w-0 flex-1'><Search /></div>
+        <div className='flex shrink-0 items-center gap-0.5'>
+          <ThemeSwitch />
+          <div className='hidden sm:block'><ConfigDrawer /></div>
+          <ProfileDropdown />
+        </div>
       </Header>
 
       {/* ===== Content ===== */}
