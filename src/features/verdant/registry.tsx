@@ -313,32 +313,34 @@ export function RegistryPage({
                 ))}
               </select>
             ) : (
-              <select
-                aria-label='Filtrar função'
-                value={role}
-                onChange={(e) => {
-                  setRole(e.target.value)
-                  setPage(0)
-                }}
-              >
-                <option value=''>Todas as funções</option>
-                {roles.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-              <select
-                aria-label='Filtrar disponibilidade'
-                value={availability}
-                onChange={(e) => {
-                  setAvailability(e.target.value)
-                  setPage(0)
-                }}
-              >
-                <option value=''>Todas as disponibilidades</option>
-                {['Quinta-feira','Sexta-feira','Sábado','Domingo'].map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
+              <>
+                <select
+                  aria-label='Filtrar função'
+                  value={role}
+                  onChange={(e) => {
+                    setRole(e.target.value)
+                    setPage(0)
+                  }}
+                >
+                  <option value=''>Todas as funções</option>
+                  {roles.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label='Filtrar disponibilidade'
+                  value={availability}
+                  onChange={(e) => {
+                    setAvailability(e.target.value)
+                    setPage(0)
+                  }}
+                >
+                  <option value=''>Todas as disponibilidades</option>
+                  {['Quinta-feira','Sexta-feira','Sábado','Domingo'].map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+              </>
             )}
             {(category === 'candidates' || category === 'team') && (
               <select
