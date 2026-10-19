@@ -79,7 +79,7 @@ function RequiredFieldLabel({ text, required }: { text: string; required: boolea
 export function VerdantPublicForm({ slug }: { slug: string }) {
   const { translate, language } = useLanguage()
   const key = keyBySlug[slug.toLowerCase()]
-  const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[]; description?: string }>({ events: [], forms: [], people: [] })
+  const [data, setData] = useState<{ events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[]; description?: string; logo?: string }>({ events: [], forms: [], people: [] })
   const [ready, setReady] = useState(false)
   const [serverConnected, setServerConnected] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -107,7 +107,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       try {
         const response = await fetch(`/api/public/forms/${slug.toLowerCase()}`, { cache: 'no-store' })
         if (!response.ok) throw new Error('Serviço indisponível')
-        const result = await response.json() as { events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[]; description?: string }
+        const result = await response.json() as { events: VerdantEvent[]; forms: FormConfig[]; people: PublicPerson[]; description?: string; logo?: string }
         if (mounted) {
           setData(result)
           setServerConnected(true)
@@ -237,7 +237,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   }
 
   return (
-    <PublicShell listIcon={definition.icon}>
+    <PublicShell listIcon={data.logo || definition.icon}>
       <div className='verdant-public-card'>
         <div className='verdant-pride-rule' />
         <div className='verdant-public-form-title'><h1>{translate(definition.title)}</h1></div>
@@ -291,7 +291,7 @@ function compact(date: string) {
   return `${day}/${month}`
 }
 
-export function PublicShell({ children, listIcon, officialLogo = false }: { children: React.ReactNode; listIcon?: string; officialLogo?: boolean }) {
+export function PublicShell({ children, listIcon, officialLogo = false, customLogo }: { children: React.ReactNode; listIcon?: string; officialLogo?: boolean; customLogo?: string }) {
   const { translate } = useLanguage()
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -310,6 +310,6 @@ export function PublicShell({ children, listIcon, officialLogo = false }: { chil
   const themeAction = translate(light ? 'Ativar tema escuro' : 'Ativar tema claro')
   const themeLabel = translate(light ? 'Tema escuro' : 'Tema claro')
 
-  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} decoding='async' alt='' />}{officialLogo ? <img className='verdant-public-official-logo' src={light ? '/images/verdant-official-black.png' : '/images/verdant-official-white.png'} width={2048} height={1170} fetchPriority='high' decoding='async' alt='Verdant' /> : <img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} fetchPriority='high' decoding='async' alt='Verdant' />}<small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} decoding='async' alt='' />}{customLogo ? <img className='verdant-public-official-logo' src={customLogo} width={512} height={512} fetchPriority='high' decoding='async' alt='Logo do formulário' /> : officialLogo ? <img className='verdant-public-official-logo' src={light ? '/images/verdant-official-black.png' : '/images/verdant-official-white.png'} width={2048} height={1170} fetchPriority='high' decoding='async' alt='Verdant' /> : <img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} fetchPriority='high' decoding='async' alt='Verdant' />}<small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
 }
 
