@@ -200,7 +200,7 @@ function queueStateMutation(operation) {
 
 function validContentPlanItem(value, previous = {}) {
   const formats = new Set(['feed', 'reels', 'stories', 'highlight'])
-  const statuses = new Set(['planned', 'ready', 'approval', 'scheduled', 'published'])
+  const statuses = new Set(['planned', 'ready', 'approval', 'scheduled', 'published', 'waiting', 'progress', 'completed'])
   const clean = (field, max = 4000) => String(value?.[field] ?? previous?.[field] ?? '').trim().slice(0, max)
   const title = clean('title', 160)
   const scheduledAt = clean('scheduledAt', 64)
@@ -222,6 +222,8 @@ function validContentPlanItem(value, previous = {}) {
     event: clean('event', 120),
     materialUrl,
     responsible: clean('responsible', 120),
+    facebookEventPublished: value?.facebookEventPublished === undefined ? Boolean(previous.facebookEventPublished) : value.facebookEventPublished === true,
+    facebookEventUrl: clean('facebookEventUrl', 2048),
     caption: clean('caption', 12000),
     notes: clean('notes', 4000),
     createdAt: previous.createdAt || now,
