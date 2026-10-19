@@ -13,10 +13,17 @@ export function TeamRegistrationForm() {
   const [saving, setSaving] = useState(false)
   const [complete, setComplete] = useState(false)
   const [error, setError] = useState('')
+  const [customLogo, setCustomLogo] = useState('')
   const submitting = useRef(false)
   const success = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => { void loadMetaPixel() }, [])
+  useEffect(() => {
+    void fetch('/api/public/form-branding/equipe', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : { logo: '' })
+      .then((result: { logo?: string }) => setCustomLogo(result.logo || ''))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     document.title = 'Equipe Verdant — Atualização cadastral'
@@ -80,7 +87,7 @@ export function TeamRegistrationForm() {
   }
 
   return (
-    <PublicShell officialLogo>
+    <PublicShell officialLogo customLogo={customLogo}>
       <div className='verdant-public-card'>
         <div className='verdant-pride-rule' />
         {complete ? (
