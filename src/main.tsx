@@ -88,6 +88,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+
+// Preserve the Android install prompt even when it fires before the authenticated sidebar mounts.
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault()
+  window.__verdantInstallPrompt = event as Event & {
+    prompt: () => Promise<void>
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+  }
+})
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js')
+  })
+}
+
 // Render the app
 const rootElement = document.getElementById('root')!
 if (!rootElement.innerHTML) {
