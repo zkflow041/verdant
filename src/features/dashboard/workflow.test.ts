@@ -93,6 +93,7 @@ describe('resumo operacional', () => {
       'closed',
       'invalid',
       'disabled',
+      'closed',
     ])
     expect(result.openLists).toBe(1)
     data.forms[1].openAt = '2026-10-17T23:30'
