@@ -46,6 +46,7 @@ const slug: Record<FormKey, string> = {
   LISTA_LOVERS: 'lovers',
   VIP: 'vip',
   ANIVERSARIO: 'aniversario',
+  ENTRADA_GRATUITA: 'entrada-gratuita',
 }
 const listLabels = {
   open: 'Aberta',
