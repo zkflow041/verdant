@@ -906,15 +906,25 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
       <div className='verdant-form-card-grid'>
         {FORM_DEFS.filter((form) => filter === 'TODOS' || filter === form.key).map((definition) => {
           const configs = data.forms.filter((form) => form.key === definition.key).sort((a, b) => (eventById(data, a.eventId)?.date ?? '').localeCompare(eventById(data, b.eventId)?.date ?? ''))
-          const enabled = configs.filter((form) => form.enabled).length
-          const registrations = sortRows(visibleRegistrations(data).filter((row) => row.formKey === definition.key), (row) => row.createdAt, 'desc').slice(0, 10)
-          const registrationCount = visibleRegistrations(data).filter((row) => row.formKey === definition.key).length
+          const now = Date.now()
+          const futureConfigs = configs.filter((form) => {
+            const event = eventById(data, form.eventId)
+            if (!event || !event.active || form.deletedAt || form.archivedAt) return false
+            const cutoff = form.cutoff || (form.key === 'ANIVERSARIO' ? '15:00' : '19:00')
+            const closes = new Date(`${event.date}T${cutoff}:00-03:00`).getTime()
+            return !Number.isFinite(closes) || now < closes
+          })
+          const futureEventIds = new Set(futureConfigs.map((form) => form.eventId))
+          const enabled = futureConfigs.filter((form) => form.enabled).length
+          const futureRegistrations = visibleRegistrations(data).filter((row) => row.formKey === definition.key && futureEventIds.has(row.eventId))
+          const registrations = sortRows(futureRegistrations, (row) => row.createdAt, 'desc').slice(0, 10)
+          const registrationCount = futureRegistrations.length
           return (
             <details key={definition.key} className='verdant-form-group-accordion'>
               <summary className='verdant-form-group-summary'>
-                <div className='verdant-form-link-title'><img src={definition.icon} width={56} height={56} loading='lazy' decoding='async' alt='' /><div><b><LocalizedText text={definition.title} /></b><span>{data.formDescriptions?.[definition.key] ?? definition.description}</span></div></div>
+                <div className='verdant-form-link-title'><img src={definition.icon} width={56} height={56} loading='lazy' decoding='async' alt='' /><div><b><LocalizedText text={definition.title} /></b></div></div>
                 <div className='verdant-form-group-summary-meta'>
-                  <span className='verdant-counter'>{enabled} de {configs.length} datas habilitadas</span>
+                  <span className='verdant-counter'>{enabled} de {futureConfigs.length} eventos futuros habilitados</span>
                   <span className='verdant-counter'>{registrationCount} <LocalizedText text='respostas' /></span>
                   <ChevronDown className='verdant-create-config-chevron' size={16} aria-hidden='true' />
                 </div>
@@ -1021,6 +1031,7 @@ function FormLogoEditor({ formKey, currentLogo, fallbackLogo, update }: { formKe
 
 function FormDescriptionEditor({ formKey, description, update }: { formKey: string; description: string; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
   const [draft, setDraft] = useState(description)
+  const [editing, setEditing] = useState(false)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -1028,7 +1039,24 @@ function FormDescriptionEditor({ formKey, description, update }: { formKey: stri
       ...state,
       formDescriptions: { ...state.formDescriptions, [formKey]: draft.trim() || FORM_DEFS.find((item) => item.key === formKey)?.description || description },
     }))
-    if (saved) toast.success('Texto principal salvo para este formulário.', { duration: 10000 })
+    if (saved) {
+      toast.success('Texto principal salvo para este formulário.', { duration: 10000 })
+      setEditing(false)
+    }
+  }
+
+  function cancel() {
+    setDraft(description)
+    setEditing(false)
+  }
+
+  if (!editing) {
+    return (
+      <div className='flex items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3'>
+        <div><div className='text-sm font-semibold'><LocalizedText text='Texto principal do formulário' /></div><p className='text-xs text-muted-foreground'><LocalizedText text='Descrição oculta no card para manter a tela organizada.' /></p></div>
+        <Button type='button' variant='outline' size='sm' onClick={() => setEditing(true)}><LocalizedText text='Editar texto' /></Button>
+      </div>
+    )
   }
 
   return (
@@ -1044,8 +1072,9 @@ function FormDescriptionEditor({ formKey, description, update }: { formKey: stri
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
       />
-      <div className='flex justify-end'>
-        <Button type='submit' size='sm'><LocalizedText text='Salvar texto do formulário' /></Button>
+      <div className='flex justify-end gap-2'>
+        <Button type='button' variant='ghost' size='sm' onClick={cancel}><LocalizedText text='Cancelar' /></Button>
+        <Button type='submit' size='sm'><LocalizedText text='Salvar' /></Button>
       </div>
     </form>
   )
