@@ -43,6 +43,7 @@ import { Route as AuthenticatedUsersIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedVerdantAgendaRouteImport } from './routes/_authenticated/verdant/agenda'
 import { Route as AuthenticatedVerdantCadastrosRouteImport } from './routes/_authenticated/verdant/cadastros'
 import { Route as AuthenticatedVerdantConfiguracoesRouteImport } from './routes/_authenticated/verdant/configuracoes'
+import { Route as AuthenticatedVerdantConteudoRouteImport } from './routes/_authenticated/verdant/conteudo'
 import { Route as AuthenticatedVerdantDjsRouteImport } from './routes/_authenticated/verdant/djs'
 import { Route as AuthenticatedVerdantEscalasRouteImport } from './routes/_authenticated/verdant/escalas'
 import { Route as AuthenticatedVerdantExportacoesRouteImport } from './routes/_authenticated/verdant/exportacoes'
@@ -231,6 +232,11 @@ const AuthenticatedVerdantConfiguracoesRoute =
     path: '/verdant/configuracoes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVerdantConteudoRoute = AuthenticatedVerdantConteudoRouteImport.update({
+  id: '/verdant/conteudo',
+  path: '/verdant/conteudo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedVerdantDjsRoute = AuthenticatedVerdantDjsRouteImport.update({
   id: '/verdant/djs',
   path: '/verdant/djs',
@@ -309,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/verdant/agenda': typeof AuthenticatedVerdantAgendaRoute
   '/verdant/cadastros': typeof AuthenticatedVerdantCadastrosRoute
   '/verdant/configuracoes': typeof AuthenticatedVerdantConfiguracoesRoute
+  '/verdant/conteudo': typeof AuthenticatedVerdantConteudoRoute
   '/verdant/djs': typeof AuthenticatedVerdantDjsRoute
   '/verdant/escalas': typeof AuthenticatedVerdantEscalasRoute
   '/verdant/exportacoes': typeof AuthenticatedVerdantExportacoesRoute
@@ -350,6 +357,7 @@ export interface FileRoutesByTo {
   '/verdant/agenda': typeof AuthenticatedVerdantAgendaRoute
   '/verdant/cadastros': typeof AuthenticatedVerdantCadastrosRoute
   '/verdant/configuracoes': typeof AuthenticatedVerdantConfiguracoesRoute
+  '/verdant/conteudo': typeof AuthenticatedVerdantConteudoRoute
   '/verdant/djs': typeof AuthenticatedVerdantDjsRoute
   '/verdant/escalas': typeof AuthenticatedVerdantEscalasRoute
   '/verdant/exportacoes': typeof AuthenticatedVerdantExportacoesRoute
@@ -396,6 +404,7 @@ export interface FileRoutesById {
   '/_authenticated/verdant/agenda': typeof AuthenticatedVerdantAgendaRoute
   '/_authenticated/verdant/cadastros': typeof AuthenticatedVerdantCadastrosRoute
   '/_authenticated/verdant/configuracoes': typeof AuthenticatedVerdantConfiguracoesRoute
+  '/_authenticated/verdant/conteudo': typeof AuthenticatedVerdantConteudoRoute
   '/_authenticated/verdant/djs': typeof AuthenticatedVerdantDjsRoute
   '/_authenticated/verdant/escalas': typeof AuthenticatedVerdantEscalasRoute
   '/_authenticated/verdant/exportacoes': typeof AuthenticatedVerdantExportacoesRoute
@@ -440,6 +449,7 @@ export interface FileRouteTypes {
     | '/verdant/agenda'
     | '/verdant/cadastros'
     | '/verdant/configuracoes'
+    | '/verdant/conteudo'
     | '/verdant/djs'
     | '/verdant/escalas'
     | '/verdant/exportacoes'
@@ -481,6 +491,7 @@ export interface FileRouteTypes {
     | '/verdant/agenda'
     | '/verdant/cadastros'
     | '/verdant/configuracoes'
+    | '/verdant/conteudo'
     | '/verdant/djs'
     | '/verdant/escalas'
     | '/verdant/exportacoes'
@@ -526,6 +537,7 @@ export interface FileRouteTypes {
     | '/_authenticated/verdant/agenda'
     | '/_authenticated/verdant/cadastros'
     | '/_authenticated/verdant/configuracoes'
+    | '/_authenticated/verdant/conteudo'
     | '/_authenticated/verdant/djs'
     | '/_authenticated/verdant/escalas'
     | '/_authenticated/verdant/exportacoes'
@@ -898,6 +910,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedVerdantAgendaRoute: typeof AuthenticatedVerdantAgendaRoute
   AuthenticatedVerdantCadastrosRoute: typeof AuthenticatedVerdantCadastrosRoute
   AuthenticatedVerdantConfiguracoesRoute: typeof AuthenticatedVerdantConfiguracoesRoute
+  AuthenticatedVerdantConteudoRoute: typeof AuthenticatedVerdantConteudoRoute
   AuthenticatedVerdantDjsRoute: typeof AuthenticatedVerdantDjsRoute
   AuthenticatedVerdantEscalasRoute: typeof AuthenticatedVerdantEscalasRoute
   AuthenticatedVerdantExportacoesRoute: typeof AuthenticatedVerdantExportacoesRoute
@@ -919,6 +932,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedVerdantCadastrosRoute: AuthenticatedVerdantCadastrosRoute,
   AuthenticatedVerdantConfiguracoesRoute:
     AuthenticatedVerdantConfiguracoesRoute,
+  AuthenticatedVerdantConteudoRoute,
   AuthenticatedVerdantDjsRoute: AuthenticatedVerdantDjsRoute,
   AuthenticatedVerdantEscalasRoute: AuthenticatedVerdantEscalasRoute,
   AuthenticatedVerdantExportacoesRoute: AuthenticatedVerdantExportacoesRoute,
