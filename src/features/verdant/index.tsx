@@ -246,11 +246,9 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
   return (
     <>
       <Header fixed className='verdant-workspace-header bg-background/95 backdrop-blur'>
-        <div className='hidden min-w-0 flex-1 items-center gap-3 sm:flex'>
-          <img className='verdant-header-logo' src='/images/verdant-heart.webp' width={256} height={256} alt='Verdant' />
-          <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>{<LocalizedText text={"Operação"} />}</span>
+        <div className='min-w-0 flex-1'>
+          <GlobalSearch />
         </div>
-        <div className='min-w-0 flex-1 sm:flex-none'><GlobalSearch /></div>
         <div className='flex shrink-0 items-center gap-0.5'>
           <ThemeSwitch />
           <div className='hidden sm:block'><ConfigDrawer /></div>
@@ -258,6 +256,11 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
         </div>
       </Header>
       <Main className='verdant-main'>
+        <div className='mb-3'>
+          <Button asChild variant='ghost' size='sm'>
+            <Link to='/'><ArrowLeft size={15} /><LocalizedText text='Voltar ao resumo' /></Link>
+          </Button>
+        </div>
         <div className='verdant-workspace-status'>
           <span className={`verdant-dot ${serverConnected ? 'connected' : ''}`} />
           {translate(serverConnected ? 'Sincronização com servidor ativa' : 'Servidor desconectado · alterações indisponíveis')}
