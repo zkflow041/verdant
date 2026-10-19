@@ -64,7 +64,6 @@ const ROLE_CAPABILITIES = {
 const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
-const loginAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
 const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO', 'entrada-gratuita': 'ENTRADA_GRATUITA' }
 const INITIAL_CONTENT_PLAN = [
@@ -1204,22 +1203,6 @@ function requestIp(request) {
   return clientIndex >= 0 ? chain[clientIndex] : remoteAddress
 }
 
-function loginIsLimited(ip) {
-  const entry = loginAttempts.get(ip)
-  if (!entry) return false
-  if (entry.resetAt <= Date.now()) {
-    loginAttempts.delete(ip)
-    return false
-  }
-  return entry.count >= 5
-}
-
-function recordFailedLogin(ip) {
-  const current = loginAttempts.get(ip)
-  if (!current || current.resetAt <= Date.now()) loginAttempts.set(ip, { count: 1, resetAt: Date.now() + 15 * 60 * 1000 })
-  else current.count += 1
-}
-
 function secureCookie(request) {
   const trustsProxy = Number(process.env.TRUST_PROXY_HOPS || 0) > 0
   return process.env.NODE_ENV === 'production' || (trustsProxy && String(request.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') ? '; Secure' : ''
@@ -1436,8 +1419,6 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 503, { error: message, code: 'MYSQL_UNAVAILABLE' })
     }
     if (request.method === 'POST' && url.pathname === '/api/auth/login') {
-      const ip = requestIp(request)
-      if (loginIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas tentativas. Aguarde 15 minutos e tente novamente.' })
       const payload = await bodyJson(request)
       const username = String(payload.username || payload.email || '').trim().toLowerCase()
       const password = String(payload.password || '')
@@ -1452,10 +1433,8 @@ const server = createServer(async (request, response) => {
       })
       const matched = await passwordMatches(password, user?.passwordHash || `scrypt$16384$8$1$${'00'.repeat(16)}$${'ff'.repeat(64)}`)
       if (!user || !matched) {
-        recordFailedLogin(ip)
         return sendJson(response, 401, { error: 'Usuário ou senha inválidos.' })
       }
-      loginAttempts.delete(ip)
       const rememberMe = payload.rememberMe === true
       const sessionTtl = rememberMe ? REMEMBERED_SESSION_TTL : SESSION_TTL
       const token = randomBytes(32).toString('base64url')
