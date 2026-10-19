@@ -3,7 +3,7 @@ import { birthdayDoorGroup, birthdayGuestNames } from './birthday-guests'
 import { professionalDoorList } from './professional-door-list'
 import type { PortariaSection } from './portaria-pdf'
 import { RegistryPage } from './registry'
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   Archive,
@@ -1614,6 +1614,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   const [eventId, setEventId] = useState(() => new URLSearchParams(window.location.search).get('event') || data.events.find((event) => event.active)?.id || '')
   const [pdfBusy, setPdfBusy] = useState(false)
   const [pdfDownload, setPdfDownload] = useState<{ url: string; filename: string; eventId: string; label: string } | null>(null)
+  const autoGenerateRef = useRef(false)
   useEffect(() => () => { if (pdfDownload) URL.revokeObjectURL(pdfDownload.url) }, [pdfDownload])
   const update = useVerdantStore((state) => state.update)
   const event = eventById(data, eventId)
@@ -1658,6 +1659,17 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
       toast.error(error instanceof Error ? error.message : 'Não foi possível gerar o PDF. Tente novamente.')
     } finally { setPdfBusy(false) }
   }
+
+  useEffect(() => {
+    if (autoGenerateRef.current || !event) return
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('generate') !== 'portaria') return
+    autoGenerateRef.current = true
+    params.delete('generate')
+    const query = params.toString()
+    window.history.replaceState(null, '', query ? `${window.location.pathname}?${query}` : window.location.pathname)
+    void downloadReportPdf('portaria')
+  }, [event])
 
   async function saveLetterhead(value: string) {
     if (!event) return
