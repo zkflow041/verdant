@@ -22,6 +22,7 @@ import {
   GalleryVerticalEnd,
   CalendarDays,
   ClipboardList,
+  PanelsTopLeft,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -79,6 +80,7 @@ export const sidebarData: SidebarData = {
       title: 'Verdant · Operação',
       items: [
         { title: 'Agenda de eventos', url: '/verdant/agenda', icon: CalendarDays },
+        { title: 'Conteúdo', url: '/verdant/conteudo', icon: PanelsTopLeft },
         { title: 'Escalas', url: '/verdant/escalas', icon: ClipboardList },
         { title: 'Formulários', url: '/verdant/formularios', icon: ClipboardList },
         { title: 'Cadastros', url: '/verdant/cadastros', icon: Users },
