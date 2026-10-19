@@ -476,3 +476,9 @@
  .verdant-jobs-fields > label:has(textarea),.verdant-jobs-fields > label:has(input[name=pixKey]) {grid-column:1/-1}
  .verdant-guest-inputs {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Public team/job forms: keep Function and Availability groups stacked vertically on desktop. */
+@media(min-width:640px) {
+  .verdant-jobs-fields > .verdant-jobs-choices { grid-column: 1 / -1; }
+}
