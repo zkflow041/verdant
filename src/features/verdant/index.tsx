@@ -859,7 +859,29 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   return (
     <>
       <SectionHeading section='formularios' />
-      <div className='mb-5 grid gap-3 sm:grid-cols-2'>{[{ title:'Trabalhe conosco',href:'/trabalhe-conosco',category:'candidates' },{ title:'Equipe — atualização cadastral',href:'/equipe',category:'team' }].map(item=><Card key={item.href}><CardHeader><CardTitle>{item.title}</CardTitle><CardDescription>Link público de cadastro.</CardDescription></CardHeader><CardContent className='flex flex-wrap gap-2'><Button asChild variant='outline'><a href={item.href} target='_blank' rel='noreferrer'>Abrir formulário</a></Button><Button asChild><a href={`/verdant/cadastros?category=${item.category}`}>Consultar cadastros</a></Button></CardContent></Card>)}</div>
+      <div className='mb-5 grid gap-3 sm:grid-cols-2'>
+        {[
+          { title: 'Trabalhe conosco', href: '/trabalhe-conosco', secondaryHref: '/verdant/cadastros?category=candidates', secondaryLabel: 'Consultar cadastros' },
+          { title: 'Equipe — atualização cadastral', href: '/equipe', secondaryHref: '/verdant/cadastros?category=team', secondaryLabel: 'Consultar cadastros' },
+          ...FORM_DEFS.map((definition) => ({
+            title: definition.title,
+            href: formLink(definition.key),
+            secondaryHref: `/verdant/inscricoes?form=${definition.key}`,
+            secondaryLabel: 'Consultar respostas',
+          })),
+        ].map((item) => (
+          <Card key={item.href}>
+            <CardHeader>
+              <CardTitle>{item.title}</CardTitle>
+              <CardDescription>Link público de cadastro.</CardDescription>
+            </CardHeader>
+            <CardContent className='flex flex-wrap gap-2'>
+              <Button asChild variant='outline'><a href={item.href} target='_blank' rel='noreferrer'>Abrir formulário</a></Button>
+              <Button asChild><a href={item.secondaryHref}>{item.secondaryLabel}</a></Button>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
       <div className='verdant-note'><Clock3 size={16} /><span>{<LocalizedText text="A abertura padrão é terça-feira, às 20h. O encerramento é independente para cada evento: 19h na data, ou 15h para Aniversário. Datas novas podem ser escolhidas livremente, inclusive feriados." />}</span></div>
       <div className='verdant-filter-bar'><ListFilter size={17} /><select aria-label='Filtrar formulário' value={filter} onChange={(event) => setFilter(event.target.value as FormKey | 'TODOS')}><option value='TODOS'>{<LocalizedText text={"Todos os formulários"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select></div>
       <div className='verdant-form-groups'>
