@@ -20,6 +20,7 @@ const dist = path.join(root, 'dist')
 const seedPath = path.join(root, 'src', 'features', 'verdant', 'seed.json')
 const dataPath = process.env.VERDANT_DATA_FILE || path.join(root, 'storage', 'verdant.json')
 const tasksPath = process.env.VERDANT_TASKS_FILE || path.join(root, 'storage', 'tasks.json')
+const contentPlanPath = process.env.VERDANT_CONTENT_PLAN_FILE || path.join(root, 'storage', 'content-plan.json')
 const preferencesPath = process.env.VERDANT_PREFERENCES_FILE || path.join(root, 'storage', 'preferences.json')
 const teamUsersPath = process.env.VERDANT_TEAM_USERS_FILE || path.join(root, 'storage', 'team-users.json')
 const chatsPath = process.env.VERDANT_CHATS_FILE || path.join(root, 'storage', 'chats.json')
@@ -66,6 +67,35 @@ const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
 const loginAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
 const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
+const INITIAL_CONTENT_PLAN = [
+  { id: 'content-20261019-0900-agenda', title: 'Agenda da semana + Promo', scheduledAt: '2026-10-19T09:00:00-03:00', format: 'feed', status: 'published', event: 'AGENDA', materialUrl: 'https://drive.google.com/drive/folders/1xS1JZDjKTlkzTd1tJNlNzoAjSbum2B7h', notes: 'Carrossel semanal.' },
+  { id: 'content-20261019-1800-gostoso', title: 'GOSTOSO • Line-up completo', scheduledAt: '2026-10-19T18:00:00-03:00', format: 'reels', status: 'planned', event: 'GOSTOSO', materialUrl: 'https://drive.google.com/drive/folders/1yUkm6lxdE680SAD_m1tarw-c8UvJ2WB1' },
+  { id: 'content-20261020-1800-modo', title: 'MODO F*NK • Line-up completo', scheduledAt: '2026-10-20T18:00:00-03:00', format: 'feed', status: 'planned', event: 'MODO F*NK', materialUrl: 'https://drive.google.com/drive/folders/1C5xUoAth3NHnWNKyDHC6ezGwZTWog5LP' },
+  { id: 'content-20261020-1900-modo1', title: 'MODO F*NK • Wallas + Pabis', scheduledAt: '2026-10-20T19:00:00-03:00', format: 'stories', status: 'planned', event: 'MODO F*NK', materialUrl: 'https://drive.google.com/drive/folders/1C5xUoAth3NHnWNKyDHC6ezGwZTWog5LP' },
+  { id: 'content-20261020-2000-modo2', title: 'MODO F*NK • Rafa Blaky + Dubiong', scheduledAt: '2026-10-20T20:00:00-03:00', format: 'stories', status: 'planned', event: 'MODO F*NK', materialUrl: 'https://drive.google.com/drive/folders/1C5xUoAth3NHnWNKyDHC6ezGwZTWog5LP' },
+  { id: 'content-20261020-2100-halloween', title: 'HALLOWEEN 31/10 • Line-up completo', scheduledAt: '2026-10-20T21:00:00-03:00', format: 'reels', status: 'planned', event: 'HALLOWEEN', materialUrl: 'https://drive.google.com/drive/folders/1vSwUsUFiuf72Zo4H5nPtc1B1VkqpOWa_' },
+  { id: 'content-20261021-1800-frenetika', title: 'FRENÉTIKA • Line-up completo SKY + LAND', scheduledAt: '2026-10-21T18:00:00-03:00', format: 'feed', status: 'planned', event: 'FRENÉTIKA', materialUrl: 'https://drive.google.com/drive/folders/1BnPOQqceApLFHX6xiUDqsQILqK-0N_6e' },
+  { id: 'content-20261021-1900-frenetika1', title: 'FRENÉTIKA • 2 DJs individuais', scheduledAt: '2026-10-21T19:00:00-03:00', format: 'stories', status: 'planned', event: 'FRENÉTIKA', materialUrl: 'https://drive.google.com/drive/folders/1BnPOQqceApLFHX6xiUDqsQILqK-0N_6e' },
+  { id: 'content-20261021-2000-frenetika2', title: 'FRENÉTIKA • 3 DJs individuais', scheduledAt: '2026-10-21T20:00:00-03:00', format: 'stories', status: 'planned', event: 'FRENÉTIKA', materialUrl: 'https://drive.google.com/drive/folders/1BnPOQqceApLFHX6xiUDqsQILqK-0N_6e' },
+  { id: 'content-20261021-2100-frenetika3', title: 'FRENÉTIKA • 3 DJs individuais', scheduledAt: '2026-10-21T21:00:00-03:00', format: 'stories', status: 'planned', event: 'FRENÉTIKA', materialUrl: 'https://drive.google.com/drive/folders/1BnPOQqceApLFHX6xiUDqsQILqK-0N_6e' },
+  { id: 'content-20261022-1000-modo', title: 'MODO F*NK • É HOJE', scheduledAt: '2026-10-22T10:00:00-03:00', format: 'stories', status: 'planned', event: 'MODO F*NK', materialUrl: 'https://drive.google.com/drive/folders/1C5xUoAth3NHnWNKyDHC6ezGwZTWog5LP' },
+  { id: 'content-20261022-1400-modo', title: 'MODO F*NK • Line-up + informações', scheduledAt: '2026-10-22T14:00:00-03:00', format: 'stories', status: 'planned', event: 'MODO F*NK', materialUrl: 'https://drive.google.com/drive/folders/1C5xUoAth3NHnWNKyDHC6ezGwZTWog5LP' },
+  { id: 'content-20261022-1800-ressaka', title: 'RESSAKA • Line-up completo', scheduledAt: '2026-10-22T18:00:00-03:00', format: 'feed', status: 'planned', event: 'RESSAKA', materialUrl: 'https://drive.google.com/drive/folders/1vZrV4b-Zrjo0iCJ9q2GE9XrIm8UjEJEr' },
+  { id: 'content-20261022-1900-ressaka1', title: 'RESSAKA • Matz + Tejs Gui', scheduledAt: '2026-10-22T19:00:00-03:00', format: 'stories', status: 'planned', event: 'RESSAKA', materialUrl: 'https://drive.google.com/drive/folders/1vZrV4b-Zrjo0iCJ9q2GE9XrIm8UjEJEr' },
+  { id: 'content-20261022-2000-ressaka2', title: 'RESSAKA • Andre Gazza + Yasmin Carraroh', scheduledAt: '2026-10-22T20:00:00-03:00', format: 'stories', status: 'planned', event: 'RESSAKA', materialUrl: 'https://drive.google.com/drive/folders/1vZrV4b-Zrjo0iCJ9q2GE9XrIm8UjEJEr' },
+  { id: 'content-20261023-1000-frenetika', title: 'FRENÉTIKA • É HOJE', scheduledAt: '2026-10-23T10:00:00-03:00', format: 'stories', status: 'planned', event: 'FRENÉTIKA', materialUrl: 'https://drive.google.com/drive/folders/1BnPOQqceApLFHX6xiUDqsQILqK-0N_6e' },
+  { id: 'content-20261023-1400-frenetika', title: 'FRENÉTIKA • Line-up + informações', scheduledAt: '2026-10-23T14:00:00-03:00', format: 'stories', status: 'planned', event: 'FRENÉTIKA', materialUrl: 'https://drive.google.com/drive/folders/1BnPOQqceApLFHX6xiUDqsQILqK-0N_6e' },
+  { id: 'content-20261023-1800-gostoso1', title: 'GOSTOSO • 3 DJs individuais', scheduledAt: '2026-10-23T18:00:00-03:00', format: 'stories', status: 'planned', event: 'GOSTOSO', materialUrl: 'https://drive.google.com/drive/folders/1yUkm6lxdE680SAD_m1tarw-c8UvJ2WB1' },
+  { id: 'content-20261023-1900-gostoso2', title: 'GOSTOSO • 3 DJs individuais', scheduledAt: '2026-10-23T19:00:00-03:00', format: 'stories', status: 'planned', event: 'GOSTOSO', materialUrl: 'https://drive.google.com/drive/folders/1yUkm6lxdE680SAD_m1tarw-c8UvJ2WB1' },
+  { id: 'content-20261023-2000-gostoso3', title: 'GOSTOSO • 3 DJs individuais', scheduledAt: '2026-10-23T20:00:00-03:00', format: 'stories', status: 'planned', event: 'GOSTOSO', materialUrl: 'https://drive.google.com/drive/folders/1yUkm6lxdE680SAD_m1tarw-c8UvJ2WB1' },
+  { id: 'content-20261024-1000-gostoso', title: 'GOSTOSO • É HOJE', scheduledAt: '2026-10-24T10:00:00-03:00', format: 'stories', status: 'planned', event: 'GOSTOSO', materialUrl: 'https://drive.google.com/drive/folders/1yUkm6lxdE680SAD_m1tarw-c8UvJ2WB1' },
+  { id: 'content-20261024-1400-gostoso', title: 'GOSTOSO • Line-up + informações', scheduledAt: '2026-10-24T14:00:00-03:00', format: 'stories', status: 'planned', event: 'GOSTOSO', materialUrl: 'https://drive.google.com/drive/folders/1yUkm6lxdE680SAD_m1tarw-c8UvJ2WB1' },
+  { id: 'content-20261024-1800-ressaka', title: 'RESSAKA • Amanhã / última chamada', scheduledAt: '2026-10-24T18:00:00-03:00', format: 'stories', status: 'planned', event: 'RESSAKA', materialUrl: 'https://drive.google.com/drive/folders/1vZrV4b-Zrjo0iCJ9q2GE9XrIm8UjEJEr' },
+  { id: 'content-20261025-1000-ressaka', title: 'RESSAKA • É HOJE', scheduledAt: '2026-10-25T10:00:00-03:00', format: 'stories', status: 'planned', event: 'RESSAKA', materialUrl: 'https://drive.google.com/drive/folders/1vZrV4b-Zrjo0iCJ9q2GE9XrIm8UjEJEr' },
+  { id: 'content-20261025-1400-ressaka', title: 'RESSAKA • Line-up + informações', scheduledAt: '2026-10-25T14:00:00-03:00', format: 'stories', status: 'planned', event: 'RESSAKA', materialUrl: 'https://drive.google.com/drive/folders/1vZrV4b-Zrjo0iCJ9q2GE9XrIm8UjEJEr' },
+  { id: 'content-20261025-1900-agenda', title: 'Agenda da próxima semana', scheduledAt: '2026-10-25T19:00:00-03:00', format: 'stories', status: 'planned', event: 'AGENDA', materialUrl: 'https://drive.google.com/drive/folders/1vSwUsUFiuf72Zo4H5nPtc1B1VkqpOWa_' },
+  { id: 'content-20261025-1915-highlight', title: 'Atualizar Destaque PROGRAMAÇÃO', scheduledAt: '2026-10-25T19:15:00-03:00', format: 'highlight', status: 'planned', event: 'AGENDA', materialUrl: 'https://drive.google.com/drive/folders/1vSwUsUFiuf72Zo4H5nPtc1B1VkqpOWa_' },
+]
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -89,6 +119,7 @@ function jsonStoreKey(filePath) {
   if (resolved === path.resolve(operationsPath)) return 'operations'
   if (resolved === path.resolve(dataPath)) return 'verdant_state'
   if (resolved === path.resolve(tasksPath)) return 'tasks'
+  if (resolved === path.resolve(contentPlanPath)) return 'content_plan'
   if (resolved === path.resolve(preferencesPath)) return 'preferences'
   if (resolved === path.resolve(teamUsersPath)) return 'team_users'
   if (resolved === path.resolve(chatsPath)) return 'team_chats'
@@ -165,6 +196,37 @@ function queueStateMutation(operation) {
   const result = stateMutationQueue.then(operation, operation)
   stateMutationQueue = result.catch(() => {})
   return result
+}
+
+function validContentPlanItem(value, previous = {}) {
+  const formats = new Set(['feed', 'reels', 'stories', 'highlight'])
+  const statuses = new Set(['planned', 'ready', 'approval', 'scheduled', 'published'])
+  const clean = (field, max = 4000) => String(value?.[field] ?? previous?.[field] ?? '').trim().slice(0, max)
+  const title = clean('title', 160)
+  const scheduledAt = clean('scheduledAt', 64)
+  const format = clean('format', 24)
+  const status = clean('status', 24)
+  if (!title) { const error = new Error('Informe o título da publicação.'); error.status = 400; throw error }
+  if (!scheduledAt || Number.isNaN(Date.parse(scheduledAt))) { const error = new Error('Informe data e horário válidos.'); error.status = 400; throw error }
+  if (!formats.has(format)) { const error = new Error('Formato de publicação inválido.'); error.status = 400; throw error }
+  if (!statuses.has(status)) { const error = new Error('Status de publicação inválido.'); error.status = 400; throw error }
+  const materialUrl = clean('materialUrl', 2048)
+  if (materialUrl && !/^https:\/\//i.test(materialUrl)) { const error = new Error('O link do material precisa usar HTTPS.'); error.status = 400; throw error }
+  const now = new Date().toISOString()
+  return {
+    id: previous.id || `content-${Date.now().toString(36)}-${randomBytes(5).toString('hex')}`,
+    title,
+    scheduledAt,
+    format,
+    status,
+    event: clean('event', 120),
+    materialUrl,
+    responsible: clean('responsible', 120),
+    caption: clean('caption', 12000),
+    notes: clean('notes', 4000),
+    createdAt: previous.createdAt || now,
+    updatedAt: now,
+  }
 }
 
 function queueSessionMutation(operation) {
@@ -1510,6 +1572,40 @@ const server = createServer(async (request, response) => {
       await writeJsonFile(tasksPath, tasks.filter((item) => item.id !== id))
       return sendJson(response, 200, { ok: true })
     }
+    if (url.pathname === '/api/content-plan' && request.method === 'GET') {
+      if (!(await requireCapability(request, response, 'business:read'))) return
+      response.setHeader('Cache-Control', 'no-store')
+      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+      return sendJson(response, 200, { items })
+    }
+    if (url.pathname === '/api/content-plan' && request.method === 'POST') {
+      if (!(await requireCapability(request, response, 'business:write'))) return
+      const value = await bodyJson(request, 20_000)
+      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+      const item = validContentPlanItem(value)
+      await writeJsonFile(contentPlanPath, [...items, item])
+      return sendJson(response, 201, item)
+    }
+    if (url.pathname.startsWith('/api/content-plan/') && request.method === 'PUT') {
+      if (!(await requireCapability(request, response, 'business:write'))) return
+      const id = decodeURIComponent(url.pathname.slice('/api/content-plan/'.length))
+      const value = await bodyJson(request, 20_000)
+      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+      const index = items.findIndex((item) => item.id === id)
+      if (index < 0) return sendJson(response, 404, { error: 'Publicação não encontrada.' })
+      const next = [...items]
+      next[index] = validContentPlanItem(value, items[index])
+      await writeJsonFile(contentPlanPath, next)
+      return sendJson(response, 200, next[index])
+    }
+    if (url.pathname.startsWith('/api/content-plan/') && request.method === 'DELETE') {
+      if (!(await requireCapability(request, response, 'business:write'))) return
+      const id = decodeURIComponent(url.pathname.slice('/api/content-plan/'.length))
+      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+      if (!items.some((item) => item.id === id)) return sendJson(response, 404, { error: 'Publicação não encontrada.' })
+      await writeJsonFile(contentPlanPath, items.filter((item) => item.id !== id))
+      return sendJson(response, 200, { ok: true })
+    }
     if (url.pathname === '/api/preferences' && request.method === 'GET') {
       const user = await requireCapability(request, response, 'preferences:read')
       if (!user) return
@@ -1520,7 +1616,7 @@ const server = createServer(async (request, response) => {
       const user = await requireCapability(request, response, 'preferences:write')
       if (!user) return
       const value = await bodyJson(request)
-      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/escalas', '/verdant/cadastros', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
+      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/conteudo', '/verdant/escalas', '/verdant/cadastros', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
       const allowedDashboardWidgets = new Set(['registration-count', 'active-events', 'enabled-forms', 'professionals', 'period-chart', 'recent-registrations', 'list-operation'])
       const hasNavigation = Array.isArray(value?.navigation)
       const hasDashboardWidgets = Array.isArray(value?.dashboardWidgets)
