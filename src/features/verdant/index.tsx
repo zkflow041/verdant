@@ -561,7 +561,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                   setSelectedEventProfessionalIds(data.people.filter((person) => person.eventIds.includes(event.id)).map((person) => person.id))
                   setNewDate('')
                 }}>
-                  <span className={`verdant-calendar-event-dot ${event.active ? 'is-active' : ''}`} />
+                  <span className={`verdant-calendar-event-dot ${opened > 0 ? 'is-open' : event.date < isoDate(new Date()) ? 'is-closed' : event.active ? 'is-upcoming' : ''}`} />
                   <span className='verdant-calendar-event-name'>{event.name}</span>
                   <span className='verdant-calendar-event-meta'>{event.eventTime || '—'} · {opened} {language === 'en' ? 'open' : 'abertas'} · {count}</span>
                   <ChevronRight size={16} aria-hidden='true' />
