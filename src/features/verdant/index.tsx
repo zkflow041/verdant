@@ -1118,26 +1118,26 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
   )
 }
 
-type ListStatusFilter = 'open' | 'active' | 'scheduled' | 'closed' | 'disabled' | 'archived' | 'deleted' | 'all'
+type ListStatusFilter = 'active' | 'upcoming' | 'closed' | 'disabled' | 'archived' | 'deleted' | 'all'
 
 function listStatus(data: VerdantState, config: FormConfig, now = Date.now()) {
   const event = eventById(data, config.eventId)
   if (config.deletedAt) return 'deleted'
-  if (config.archivedAt || !event?.active) return 'archived'
-  if (!config.enabled) return 'disabled'
+  if (config.archivedAt) return 'archived'
+  if (!event || !event.active || !config.enabled) return 'disabled'
   const opens = new Date(config.openAt.length === 16 ? `${config.openAt}:00-03:00` : config.openAt).getTime()
   const cutoff = config.cutoff || (config.key === 'ANIVERSARIO' ? '15:00' : '19:00')
-  const closes = event ? new Date(`${event.date}T${cutoff}:00-03:00`).getTime() : Number.NaN
-  if (Number.isFinite(opens) && now < opens) return 'scheduled'
+  const closes = new Date(`${event.date}T${cutoff}:00-03:00`).getTime()
   if (Number.isFinite(closes) && now >= closes) return 'closed'
-  return 'open'
+  if (Number.isFinite(opens) && now < opens) return 'upcoming'
+  return 'active'
 }
 
 function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
   const [eventId, setEventId] = useState('')
   const [formKey, setFormKey] = useState('')
   const [date, setDate] = useState('')
-  const [status, setStatus] = useState<ListStatusFilter>('open')
+  const [status, setStatus] = useState<ListStatusFilter>('active')
   const now = Date.now()
 
   const rows = data.forms
@@ -1147,7 +1147,6 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
     .filter((row) => !date || row.event?.date === date)
     .filter((row) => {
       if (status === 'all') return true
-      if (status === 'active') return !row.config.deletedAt && !row.config.archivedAt && !!row.event?.active && row.config.enabled
       return row.status === status
     })
     .sort((a, b) => `${a.event?.date || ''}|${formTitle(a.config.key)}`.localeCompare(`${b.event?.date || ''}|${formTitle(b.config.key)}`, 'pt-BR'))
@@ -1166,13 +1165,12 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   }
 
   const statusLabel: Record<string, string> = {
-    open: 'Aberta agora',
-    active: 'Ativa',
-    scheduled: 'Agendada',
-    closed: 'Encerrada',
-    disabled: 'Desativada',
-    archived: 'Arquivada',
-    deleted: 'Excluída',
+    active: 'Ativo',
+    upcoming: 'Em breve',
+    closed: 'Encerrado',
+    disabled: 'Desabilitado',
+    archived: 'Arquivado',
+    deleted: 'Excluído',
   }
 
   return (
@@ -1184,7 +1182,7 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
             <label className='verdant-field'><span>Evento</span><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Todos os eventos</option>{data.events.slice().sort((a,b)=>a.date.localeCompare(b.date)).map((event)=><option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select></label>
             <label className='verdant-field'><span>Data</span><input type='date' value={date} onChange={(e)=>setDate(e.target.value)} /></label>
             <label className='verdant-field'><span>Lista</span><select value={formKey} onChange={(e)=>setFormKey(e.target.value)}><option value=''>Todas as listas</option>{FORM_DEFS.map((form)=><option key={form.key} value={form.key}>{form.title}</option>)}</select></label>
-            <label className='verdant-field'><span>Situação</span><select value={status} onChange={(e)=>setStatus(e.target.value as ListStatusFilter)}><option value='open'>Abertas agora</option><option value='active'>Ativas</option><option value='scheduled'>Agendadas</option><option value='closed'>Encerradas</option><option value='disabled'>Desativadas</option><option value='archived'>Arquivadas</option><option value='deleted'>Excluídas</option><option value='all'>Todas</option></select></label>
+            <label className='verdant-field'><span>Situação</span><select value={status} onChange={(e)=>setStatus(e.target.value as ListStatusFilter)}><option value='active'>Ativo</option><option value='upcoming'>Em breve</option><option value='closed'>Encerrado</option><option value='disabled'>Desabilitado</option><option value='archived'>Arquivado</option><option value='deleted'>Excluído</option><option value='all'>Todos</option></select></label>
           </div>
           <div className='verdant-table-wrap'>
             <table className='verdant-table'>
