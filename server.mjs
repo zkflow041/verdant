@@ -1038,6 +1038,7 @@ function publicTeamUsers(users, includeInactive = false) {
     role: USER_ROLES.has(user.role) ? user.role : 'viewer',
     active: user.active !== false,
     managedByEnvironment: user.managedByEnvironment === true,
+    passwordConfigured: typeof user.passwordHash === 'string' && /^scrypt\$\d+\$\d+\$\d+\$[a-f0-9]+\$[a-f0-9]+$/i.test(user.passwordHash),
   })).filter((user) => user.username)
 }
 
