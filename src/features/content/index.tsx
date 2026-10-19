@@ -19,7 +19,7 @@ import { ThemeSwitch } from '@/components/theme-switch'
 
 type ViewMode = 'month' | 'week' | 'kanban'
 type ContentFormat = 'feed' | 'reels' | 'stories' | 'highlight'
-type ContentStatus = 'planned' | 'ready' | 'approval' | 'scheduled' | 'published'
+type ContentStatus = 'waiting' | 'progress' | 'scheduled' | 'completed'
 
 type ContentItem = {
   id: string
@@ -32,16 +32,17 @@ type ContentItem = {
   caption?: string
   notes?: string
   responsible?: string
+  facebookEventPublished?: boolean
+  facebookEventUrl?: string
   createdAt?: string
   updatedAt?: string
 }
 
 const statuses: { key: ContentStatus; label: string }[] = [
-  { key: 'planned', label: 'Planejado' },
-  { key: 'ready', label: 'Material pronto' },
-  { key: 'approval', label: 'Aprovação' },
+  { key: 'waiting', label: 'Aguardando agendamento' },
+  { key: 'progress', label: 'Em andamento' },
   { key: 'scheduled', label: 'Agendado' },
-  { key: 'published', label: 'Publicado' },
+  { key: 'completed', label: 'Concluído' },
 ]
 
 const formatLabels: Record<ContentFormat, string> = {
@@ -89,6 +90,19 @@ function formatTimeInput(iso: string) {
 
 function makeIso(date: string, time: string) {
   return `${date}T${time || '12:00'}:00-03:00`
+}
+
+
+function normalizeStatus(status: string): ContentStatus {
+  if (status === 'published' || status === 'completed') return 'completed'
+  if (status === 'scheduled') return 'scheduled'
+  if (status === 'progress') return 'progress'
+  return 'waiting'
+}
+
+function effectiveStatus(item: ContentItem): ContentStatus {
+  if (item.status === 'scheduled' && Date.parse(item.scheduledAt) <= Date.now()) return 'completed'
+  return item.status
 }
 
 function CardItem({ item, onOpen, draggable = false, onDragStart }: { item: ContentItem; onOpen: (item: ContentItem) => void; draggable?: boolean; onDragStart?: (event: DragEvent<HTMLButtonElement>, item: ContentItem) => void }) {
@@ -140,7 +154,11 @@ export function ContentPlanner() {
       const response = await fetch('/api/content-plan', { credentials: 'same-origin', cache: 'no-store' })
       const data = await response.json() as { items?: ContentItem[]; error?: string }
       if (!response.ok) throw new Error(data.error || 'Não foi possível carregar o calendário.')
-      setItems((data.items || []).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)))
+      setItems((data.items || []).map((item) => ({
+        ...item,
+        status: normalizeStatus(String(item.status)),
+        facebookEventPublished: item.facebookEventPublished ?? true,
+      })).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Erro ao carregar o calendário.')
     } finally {
@@ -186,7 +204,7 @@ export function ContentPlanner() {
       })
       const updated = await response.json() as ContentItem & { error?: string }
       if (!response.ok) throw new Error(updated.error || 'Não foi possível atualizar o status.')
-      setItems((current) => current.map((entry) => entry.id === item.id ? updated : entry).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)))
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...updated, status: normalizeStatus(String(updated.status)) } : entry).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Erro ao atualizar.')
     }
@@ -198,6 +216,34 @@ export function ContentPlanner() {
     else next.setDate(next.getDate() + 7 * delta)
     setCursor(next)
   }
+
+  const eventSummaries = useMemo(() => {
+    const groups = new Map<string, ContentItem[]>()
+    for (const item of items) {
+      const name = (item.event || '').trim()
+      if (!name || name.toUpperCase() === 'AGENDA') continue
+      groups.set(name, [...(groups.get(name) || []), item])
+    }
+    return [...groups.entries()].map(([name, entries]) => {
+      const completed = entries.filter((item) => effectiveStatus(item) === 'completed').length
+      const scheduled = entries.filter((item) => effectiveStatus(item) === 'scheduled').length
+      const progress = entries.length ? Math.round(((completed + scheduled * 0.75) / entries.length) * 100) : 0
+      return {
+        name,
+        total: entries.length,
+        completed,
+        scheduled,
+        waiting: entries.filter((item) => effectiveStatus(item) === 'waiting').length,
+        facebook: entries.every((item) => item.facebookEventPublished !== false),
+        progress,
+      }
+    }).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [items])
+
+  const totalCompleted = items.filter((item) => effectiveStatus(item) === 'completed').length
+  const totalScheduled = items.filter((item) => effectiveStatus(item) === 'scheduled').length
+  const totalWaiting = items.filter((item) => effectiveStatus(item) === 'waiting').length
+  const overallProgress = items.length ? Math.round(((totalCompleted + totalScheduled * 0.75) / items.length) * 100) : 0
 
   return (
     <>
@@ -241,6 +287,32 @@ export function ContentPlanner() {
           </div>
         </section>
 
+        {!loading && view === 'kanban' && (
+          <>
+            <section className='grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
+              <div className='rounded-2xl border bg-card p-4'><p className='text-xs text-muted-foreground'>Eventos</p><b className='mt-1 block text-2xl'>{eventSummaries.length}</b></div>
+              <div className='rounded-2xl border bg-card p-4'><p className='text-xs text-muted-foreground'>Progresso geral</p><b className='mt-1 block text-2xl'>{overallProgress}%</b><div className='mt-2 h-1.5 overflow-hidden rounded-full bg-muted'><div className='h-full bg-primary' style={{ width: `${overallProgress}%` }} /></div></div>
+              <div className='rounded-2xl border bg-card p-4'><p className='text-xs text-muted-foreground'>Aguardando agendamento</p><b className='mt-1 block text-2xl'>{totalWaiting}</b></div>
+              <div className='rounded-2xl border bg-card p-4'><p className='text-xs text-muted-foreground'>Eventos Facebook</p><b className='mt-1 block text-2xl'>{eventSummaries.filter((event) => event.facebook).length}/{eventSummaries.length}</b><p className='mt-1 text-xs text-muted-foreground'>publicados</p></div>
+            </section>
+            <section className='grid gap-3 md:grid-cols-2 xl:grid-cols-4'>
+              {eventSummaries.map((event) => (
+                <div key={event.name} className='rounded-2xl border bg-card p-4'>
+                  <div className='flex items-start justify-between gap-3'>
+                    <div><b className='text-sm'>{event.name}</b><p className='mt-1 text-xs text-muted-foreground'>{event.total} publicações</p></div>
+                    <span className='text-sm font-semibold'>{event.progress}%</span>
+                  </div>
+                  <div className='mt-3 h-1.5 overflow-hidden rounded-full bg-muted'><div className='h-full bg-primary' style={{ width: `${event.progress}%` }} /></div>
+                  <div className='mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground'>
+                    <span>{event.waiting} aguardando</span><span>·</span><span>{event.scheduled} agendadas</span><span>·</span><span>{event.completed} concluídas</span>
+                  </div>
+                  <div className='mt-2 text-xs'>{event.facebook ? '✓ Evento do Facebook publicado' : '○ Evento do Facebook pendente'}</div>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+
         {loading ? <div className='rounded-2xl border bg-card p-10 text-center text-sm text-muted-foreground'>Carregando planejamento…</div> : view === 'month' ? (
           <section className='overflow-x-auto rounded-2xl border bg-card'>
             <div className='grid min-w-[980px] grid-cols-7 border-b bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
@@ -271,9 +343,9 @@ export function ContentPlanner() {
             ))}
           </section>
         ) : (
-          <section className='grid min-w-[1100px] gap-3 overflow-x-auto xl:grid-cols-5'>
+          <section className='grid min-w-[920px] gap-3 overflow-x-auto xl:grid-cols-4'>
             {statuses.map((column) => {
-              const columnItems = items.filter((item) => item.status === column.key)
+              const columnItems = items.filter((item) => effectiveStatus(item) === column.key)
               return (
                 <div
                   key={column.key}
@@ -309,19 +381,21 @@ function Editor({ item, onClose, onSaved, onDeleted }: { item: ContentItem | nul
   const [date, setDate] = useState(item ? formatDateInput(item.scheduledAt) : '2026-10-19')
   const [time, setTime] = useState(item ? formatTimeInput(item.scheduledAt) : '18:00')
   const [format, setFormat] = useState<ContentFormat>(item?.format || 'stories')
-  const [status, setStatus] = useState<ContentStatus>(item?.status || 'planned')
+  const [status, setStatus] = useState<ContentStatus>(item ? effectiveStatus(item) : 'waiting')
   const [event, setEvent] = useState(item?.event || '')
   const [materialUrl, setMaterialUrl] = useState(item?.materialUrl || '')
   const [responsible, setResponsible] = useState(item?.responsible || '')
   const [caption, setCaption] = useState(item?.caption || '')
   const [notes, setNotes] = useState(item?.notes || '')
+  const [facebookEventPublished, setFacebookEventPublished] = useState(item?.facebookEventPublished ?? true)
+  const [facebookEventUrl, setFacebookEventUrl] = useState(item?.facebookEventUrl || '')
   const [saving, setSaving] = useState(false)
 
   async function submit(eventSubmit: FormEvent) {
     eventSubmit.preventDefault()
     setSaving(true)
     try {
-      const payload = { title, scheduledAt: makeIso(date, time), format, status, event, materialUrl, responsible, caption, notes }
+      const payload = { title, scheduledAt: makeIso(date, time), format, status, event, materialUrl, responsible, caption, notes, facebookEventPublished, facebookEventUrl }
       const response = await fetch(item ? `/api/content-plan/${encodeURIComponent(item.id)}` : '/api/content-plan', {
         method: item ? 'PUT' : 'POST',
         credentials: 'same-origin',
@@ -365,6 +439,11 @@ function Editor({ item, onClose, onSaved, onDeleted }: { item: ContentItem | nul
           <label><span className='mb-1 block text-xs font-medium'>Status</span><select value={status} onChange={(event) => setStatus(event.target.value as ContentStatus)} className={field}>{statuses.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select></label>
           <label><span className='mb-1 block text-xs font-medium'>Evento</span><input value={event} onChange={(e) => setEvent(e.target.value)} className={field} placeholder='Ex.: GOSTOSO' /></label>
           <label><span className='mb-1 block text-xs font-medium'>Responsável</span><input value={responsible} onChange={(e) => setResponsible(e.target.value)} className={field} placeholder='Equipe / pessoa' /></label>
+          <label className='sm:col-span-2 flex items-center gap-3 rounded-lg border p-3'>
+            <input type='checkbox' checked={facebookEventPublished} onChange={(e) => setFacebookEventPublished(e.target.checked)} />
+            <span><b className='text-sm'>Evento do Facebook publicado</b><span className='block text-xs text-muted-foreground'>Marque quando o evento oficial já estiver criado/publicado.</span></span>
+          </label>
+          <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Link do evento no Facebook</span><input value={facebookEventUrl} onChange={(e) => setFacebookEventUrl(e.target.value)} className={field} placeholder='https://facebook.com/events/...' /></label>
           <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Link do material</span><div className='flex gap-2'><input value={materialUrl} onChange={(e) => setMaterialUrl(e.target.value)} className={field} placeholder='Google Drive' />{materialUrl && <a href={materialUrl} target='_blank' rel='noreferrer' className='inline-flex items-center justify-center rounded-lg border px-3' title='Abrir material'><ExternalLink size={16} /></a>}</div></label>
           <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Legenda</span><textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={5} className={field} /></label>
           <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Observações</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={field} /></label>
