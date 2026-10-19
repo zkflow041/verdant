@@ -355,7 +355,7 @@ async function initializeMySql() {
 }
 
 async function seedRequestedTestStaff() {
-  if (process.env.NODE_ENV === 'test' && process.env.VERDANT_SEED_TEST_STAFF !== 'true') return
+  if (process.env.VERDANT_SEED_TEST_STAFF !== 'true') return
   if (mysqlPool) {
     const connection = await mysqlPool.getConnection()
     try {
@@ -376,6 +376,50 @@ async function seedRequestedTestStaff() {
     teamRegistrationQueue = operation.catch(()=>{})
     await operation
   }
+}
+
+async function cleanupTeamAndRostersOnce() {
+  const marker = 'cleanupTeamAndRosters20261019'
+  if (mysqlPool) {
+    const connection = await mysqlPool.getConnection()
+    try {
+      await connection.beginTransaction()
+      const [rows] = await connection.execute('SELECT payload FROM verdant_app_data WHERE store_key = ? FOR UPDATE', ['operations'])
+      const document = rows.length ? JSON.parse(rows[0].payload) : { teamStatuses: {}, rosters: [] }
+      if (document?.maintenance?.[marker]) {
+        await connection.rollback()
+        return
+      }
+      await connection.execute('DELETE FROM verdant_team_registrations')
+      const next = {
+        ...document,
+        teamStatuses: {},
+        rosters: [],
+        maintenance: { ...(document.maintenance || {}), [marker]: new Date().toISOString() },
+      }
+      await connection.execute(
+        'INSERT INTO verdant_app_data (store_key, payload) VALUES (?, ?) ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = CURRENT_TIMESTAMP',
+        ['operations', JSON.stringify(next)],
+      )
+      await connection.commit()
+    } catch (error) {
+      await connection.rollback()
+      throw error
+    } finally {
+      connection.release()
+    }
+    return
+  }
+
+  const document = await readJsonFile(operationsPath, { teamStatuses: {}, rosters: [] })
+  if (document?.maintenance?.[marker]) return
+  await writeJsonFile(teamRegistrationsPath, [])
+  await writeJsonFile(operationsPath, {
+    ...document,
+    teamStatuses: {},
+    rosters: [],
+    maintenance: { ...(document.maintenance || {}), [marker]: new Date().toISOString() },
+  })
 }
 
 // One locked document keeps team status and roster edits consistent across processes.
@@ -2001,6 +2045,7 @@ server.listen(port, '0.0.0.0', () => {
 })
 
 initializeMySql().then(async () => {
+  await cleanupTeamAndRostersOnce()
   await seedRequestedTestStaff()
   if (mysqlConfigured) {
     mysqlStartupState = 'ready'
