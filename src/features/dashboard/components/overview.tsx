@@ -15,6 +15,7 @@ const formSeries: { key: FormKey; label: string; color: string }[] = [
   { key: 'LISTA_LOVERS', label: 'Lover', color: '#ca6688' },
   { key: 'VIP', label: 'VIP', color: '#c19746' },
   { key: 'ANIVERSARIO', label: 'Aniversário', color: '#57a27a' },
+  { key: 'ENTRADA_GRATUITA', label: 'Entrada gratuita', color: '#6f9f72' },
 ]
 
 const dateKey = (date: Date) =>
