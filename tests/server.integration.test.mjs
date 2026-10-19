@@ -24,11 +24,16 @@ test('state migration adds editable list copy without changing existing events o
   const migrated = migrateVerdantState(legacy, seed)
 
   assert.equal(migrated.changed, true)
-  assert.equal(migrated.state.version, 4)
+  assert.equal(migrated.state.version, 6)
   assert.equal(migrated.state.formDescriptions.LISTA_LOVERS, 'Texto personalizado já salvo.')
   assert.equal(migrated.state.formDescriptions.VIP, seed.formDescriptions.VIP)
   assert.equal(migrated.state.formDescriptions.ANIVERSARIO, seed.formDescriptions.ANIVERSARIO)
-  for (const key of Object.keys(original)) assert.deepEqual(migrated.state[key], original[key], `${key} must remain unchanged`)
+  // Novas migrações podem acrescentar eventos, formulários e DJs, mas nunca alterar
+  // os registros históricos que já existiam antes da atualização.
+  for (const event of original.events) assert.deepEqual(migrated.state.events.find((item) => item.id === event.id), event)
+  for (const form of original.forms) assert.deepEqual(migrated.state.forms.find((item) => item.id === form.id), form)
+  for (const person of original.people) assert.deepEqual(migrated.state.people.find((item) => item.id === person.id), person)
+  assert.deepEqual(migrated.state.registrations, original.registrations)
 })
 
 async function freePort() {
