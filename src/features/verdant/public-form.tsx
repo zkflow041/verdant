@@ -29,6 +29,7 @@ const keyBySlug: Record<string, FormKey> = {
   lovers: 'LISTA_LOVERS',
   vip: 'VIP',
   aniversario: 'ANIVERSARIO',
+  'entrada-gratuita': 'ENTRADA_GRATUITA',
 }
 
 function mondayOf(date: string) {
@@ -215,7 +216,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       if (!response.ok) throw new Error(translate(result.error || 'Não foi possível concluir a inscrição.'))
       const selection = key === 'ANIVERSARIO'
         ? `${guestNames.length} ${language === 'en' ? 'guests' : 'convidados'}`
-        : optionName || translate(profileType) || (key === 'LISTA_LOVERS' ? (language === 'en' ? 'Lover list' : 'Lista Lover') : key)
+        : optionName || translate(profileType) || (key === 'LISTA_LOVERS' ? (language === 'en' ? 'Lover list' : 'Lista Lover') : key === 'ENTRADA_GRATUITA' ? (language === 'en' ? 'Free entry' : 'Entrada gratuita') : key)
       setSubmissionSummary({ eventName: currentEvent.name, eventDate: currentEvent.date, selection })
       setSavedOnServer(true)
       trackPixelEvent('Lead', { content_name: key })
@@ -255,8 +256,8 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             {ready && serverConnected && !availableEvents.length && <div role='status' className='verdant-public-alert'>{<LocalizedText text={"Não há datas com inscrições abertas neste formulário agora. As demais listas e datas têm prazos independentes."} />}</div>}
             {event && config && <div className='verdant-event-info' aria-live='polite'>
               <div><span>{<LocalizedText text={"Data"} />}</span><b>{formatDate(event.date, { weekday: 'long', year: 'numeric' })}</b></div>
-              <div><span><LocalizedText text='Valor da lista' /></span><b>{key === 'VIP' ? <LocalizedText text='Gratuito — VIP' /> : key === 'ANIVERSARIO' ? <LocalizedText text='Gratuito — aniversariante' /> : money(config.price)}{config.consumption ? ` ${translate('em consumação')}` : ''}</b></div>
-              <div><span><LocalizedText text='Entrada pela lista' /></span><b>{key === 'VIP' ? config.openBarTime || translate('Após o Open Bar') : config.start && config.end ? `${config.start} ${language === 'en' ? 'to' : 'às'} ${config.end}` : translate('Conforme condição do evento')}</b></div>
+              <div><span><LocalizedText text='Valor da lista' /></span><b>{key === 'VIP' ? <LocalizedText text='Gratuito — VIP' /> : key === 'ANIVERSARIO' ? <LocalizedText text='Gratuito — aniversariante' /> : key === 'ENTRADA_GRATUITA' ? <LocalizedText text='Gratuito até 00h' /> : money(config.price)}{config.consumption ? ` ${translate('em consumação')}` : ''}</b></div>
+              <div><span><LocalizedText text='Entrada pela lista' /></span><b>{key === 'VIP' ? config.openBarTime || translate('Após o Open Bar') : key === 'ENTRADA_GRATUITA' ? (language === 'en' ? 'Free entry until 00:00' : 'Entrada gratuita até 00h') : config.start && config.end ? `${config.start} ${language === 'en' ? 'to' : 'às'} ${config.end}` : translate('Conforme condição do evento')}</b></div>
               <div><span>{<LocalizedText text={"Inscrições abrem"} />}</span><b>{formatRegistrationOpen(config.openAt)}</b></div>
               <div><span>{<LocalizedText text={"Inscrições encerram"} />}</span><b>{formatDeadline(event.date, config.cutoff)}</b></div>
               {key === 'ANIVERSARIO' && <><div><span><LocalizedText text='Entrada do aniversariante' /></span><b><LocalizedText text='Gratuita, sem fila' /></b></div><div><span>{<LocalizedText text={"Convidados"} />}</span><b>{language === 'en' ? `Up to ${config.maxGuests} · ` : `Até ${config.maxGuests} · `}{config.guestPriceMode === 'PORTARIA' ? translate('valor de portaria') : `${money(config.guestPrice)} ${translate('em consumação')}`}</b></div></>}
