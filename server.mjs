@@ -1126,7 +1126,7 @@ function publicFormData(state, slug) {
     eventIds: linkedEvents.filter((id) => eventIds.has(id)),
     eventDetails: Object.fromEntries(Object.entries(eventDetails || {}).filter(([id]) => eventIds.has(id))),
   })) : []
-  return { key, description: state.formDescriptions?.[key] || '', events, forms: configs, people }
+  return { key, description: state.formDescriptions?.[key] || '', logo: state.formLogos?.[key] || '', events, forms: configs, people }
 }
 
 async function bodyJson(request, maxBytes = 1_000_000) {
@@ -1903,6 +1903,13 @@ const server = createServer(async (request, response) => {
       const slug = decodeURIComponent(url.pathname.slice('/api/public/forms/'.length)).toLowerCase()
       const publicData = publicFormData(await readState(), slug)
       return publicData ? sendJson(response, 200, publicData) : sendJson(response, 404, { error: 'Formulário não encontrado.' })
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/api/public/form-branding/')) {
+      const slug = decodeURIComponent(url.pathname.slice('/api/public/form-branding/'.length)).toLowerCase()
+      const key = slug === 'equipe' ? 'EQUIPE' : slug === 'trabalhe-conosco' ? 'TRABALHE_CONOSCO' : PUBLIC_FORM_KEYS[slug]
+      if (!key) return sendJson(response, 404, { error: 'Formulário não encontrado.' })
+      const state = await readState()
+      return sendJson(response, 200, { logo: state.formLogos?.[key] || '' })
     }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
       if (!(await requireCapability(request, response, 'customers:read'))) return
