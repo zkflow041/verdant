@@ -862,27 +862,33 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   return (
     <>
       <SectionHeading section='formularios' />
-      <div className='mb-5 grid gap-3 sm:grid-cols-2'>
+      <div className='mb-5 verdant-form-groups'>
         {[
-          { title: 'Trabalhe conosco', href: '/trabalhe-conosco', secondaryHref: '/verdant/cadastros?category=candidates', secondaryLabel: 'Consultar cadastros' },
-          { title: 'Equipe — atualização cadastral', href: '/equipe', secondaryHref: '/verdant/cadastros?category=team', secondaryLabel: 'Consultar cadastros' },
-          ...FORM_DEFS.map((definition) => ({
-            title: definition.title,
-            href: formLink(definition.key),
-            secondaryHref: `/verdant/inscricoes?form=${definition.key}`,
-            secondaryLabel: 'Consultar respostas',
-          })),
+          { key: 'TRABALHE_CONOSCO', title: 'Trabalhe conosco', href: '/trabalhe-conosco', secondaryHref: '/verdant/cadastros?category=candidates', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp' },
+          { key: 'EQUIPE', title: 'Equipe — atualização cadastral', href: '/equipe', secondaryHref: '/verdant/cadastros?category=team', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp' },
         ].map((item) => (
-          <Card key={item.href}>
-            <CardHeader>
-              <CardTitle>{item.title}</CardTitle>
-              <CardDescription>Link público de cadastro.</CardDescription>
-            </CardHeader>
-            <CardContent className='flex flex-wrap gap-2'>
-              <Button asChild variant='outline'><a href={item.href} target='_blank' rel='noreferrer'>Abrir formulário</a></Button>
-              <Button asChild><a href={item.secondaryHref}>{item.secondaryLabel}</a></Button>
-            </CardContent>
-          </Card>
+          <details key={item.key} className='verdant-form-group-accordion'>
+            <summary className='verdant-form-group-summary'>
+              <div className='verdant-form-link-title'>
+                <img src={data.formLogos?.[item.key] || item.fallbackLogo} width={56} height={56} loading='lazy' decoding='async' alt='' />
+                <div><b>{item.title}</b><span>Link público de cadastro.</span></div>
+              </div>
+              <div className='verdant-form-group-summary-meta'>
+                <ChevronDown className='verdant-create-config-chevron' size={16} aria-hidden='true' />
+              </div>
+            </summary>
+            <div className='verdant-form-group-body'>
+              <FormLogoEditor formKey={item.key} currentLogo={data.formLogos?.[item.key] || ''} fallbackLogo={item.fallbackLogo} update={update} />
+              <div className='verdant-form-group-linkbar'>
+                <code className='verdant-public-url'>{window.location.origin}{item.href}</code>
+                <div className='verdant-form-group-actions'>
+                  <Button type='button' variant='outline' size='sm' onClick={() => copyText(`${window.location.origin}${item.href}`)}><Copy size={14} />Copiar link</Button>
+                  <Button asChild type='button' variant='ghost' size='sm'><a href={item.href} target='_blank' rel='noreferrer'><ExternalLink size={14} />Abrir página</a></Button>
+                  <Button asChild type='button' size='sm'><a href={item.secondaryHref}>{item.secondaryLabel}</a></Button>
+                </div>
+              </div>
+            </div>
+          </details>
         ))}
       </div>
       <div className='verdant-note'><Clock3 size={16} /><span>{<LocalizedText text="A abertura padrão é terça-feira, às 20h. O encerramento é independente para cada evento: 19h na data, ou 15h para Aniversário. Datas novas podem ser escolhidas livremente, inclusive feriados." />}</span></div>
@@ -904,6 +910,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
                 </div>
               </summary>
               <div className='verdant-form-group-body'>
+              <FormLogoEditor formKey={definition.key} currentLogo={data.formLogos?.[definition.key] || ''} fallbackLogo={definition.icon} update={update} />
               <FormDescriptionEditor
                 key={`${definition.key}-${data.formDescriptions?.[definition.key] ?? definition.description}`}
                 formKey={definition.key}
@@ -942,6 +949,63 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
         })}
       </div>
     </>
+  )
+}
+
+function FormLogoEditor({ formKey, currentLogo, fallbackLogo, update }: { formKey: string; currentLogo: string; fallbackLogo: string; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
+  const [busy, setBusy] = useState(false)
+  const preview = currentLogo || fallbackLogo
+
+  async function chooseLogo(file?: File) {
+    if (!file) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      toast.error('Use uma imagem PNG, JPG ou WEBP.')
+      return
+    }
+    if (file.size > 600 * 1024) {
+      toast.error('A logo deve ter no máximo 600 KB.')
+      return
+    }
+    setBusy(true)
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'))
+        reader.readAsDataURL(file)
+      })
+      const saved = await update((state) => ({ ...state, formLogos: { ...(state.formLogos || {}), [formKey]: dataUrl } }))
+      if (saved) toast.success('Logo do formulário atualizada.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível atualizar a logo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function resetLogo() {
+    const saved = await update((state) => {
+      const next = { ...(state.formLogos || {}) }
+      delete next[formKey]
+      return { ...state, formLogos: next }
+    })
+    if (saved) toast.success('Logo padrão restaurada.')
+  }
+
+  return (
+    <div className='flex flex-col gap-3 rounded-lg border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between'>
+      <div className='flex items-center gap-3'>
+        <img src={preview} alt='' className='h-14 w-14 rounded-xl border bg-background object-contain p-1' />
+        <div><div className='text-sm font-semibold'>Logo do formulário</div><p className='text-xs text-muted-foreground'>PNG, JPG ou WEBP · até 600 KB.</p></div>
+      </div>
+      <div className='flex flex-wrap gap-2'>
+        <label className='inline-flex min-h-9 cursor-pointer items-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-accent'>
+          {busy ? 'Salvando…' : 'Trocar logo'}
+          <input className='sr-only' type='file' accept='image/png,image/jpeg,image/webp' disabled={busy} onChange={(event) => { void chooseLogo(event.target.files?.[0]); event.currentTarget.value = '' }} />
+        </label>
+        {currentLogo && <Button type='button' variant='outline' size='sm' onClick={() => { void resetLogo() }}>Restaurar padrão</Button>}
+      </div>
+    </div>
   )
 }
 
