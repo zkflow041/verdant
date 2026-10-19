@@ -106,7 +106,10 @@ export function Users() {
   }
 
   return <>
-    <Header fixed><Search className='me-auto' /><ThemeSwitch /><ProfileDropdown /></Header>
+    <Header fixed>
+      <div className='min-w-0 flex-1'><Search /></div>
+      <div className='flex shrink-0 items-center gap-0.5'><ThemeSwitch /><ProfileDropdown /></div>
+    </Header>
     <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>
       <div><h1 className='text-2xl font-bold tracking-tight'>{<LocalizedText text="Equipe" />}</h1><p className='text-muted-foreground'>{<LocalizedText text="Gerencie os acessos individuais à Central Verdant." />}</p></div>
       {notice && <p role='status' className='flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-800 dark:text-emerald-200'><CheckCircle2 size={17} />{notice}</p>}

@@ -253,12 +253,13 @@ export function ContentPlanner() {
   return (
     <>
       <Header fixed>
-        <div className='flex min-w-0 flex-1 items-center gap-3'>
-          <img src='/images/verdant-heart.webp' alt='Verdant' className='h-8 w-8 object-contain' />
-          <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>Conteúdo</span>
+        <div className='min-w-0 flex-1'>
+          <div className='flex items-center gap-3'>
+            <img src='/images/verdant-heart.webp' alt='Verdant' className='h-8 w-8 object-contain' />
+            <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>Conteúdo</span>
+          </div>
         </div>
-        <ThemeSwitch />
-        <ProfileDropdown />
+        <div className='flex shrink-0 items-center gap-0.5'><ThemeSwitch /><ProfileDropdown /></div>
       </Header>
       <Main className='space-y-5'>
         <section className='overflow-hidden rounded-2xl border bg-card'>
