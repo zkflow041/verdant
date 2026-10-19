@@ -74,7 +74,7 @@ import { getCurrentLanguage, LocalizedText, useLanguage } from '@/context/langua
 import { getCalendarDays } from './calendar-utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-type Section = 'escalas' | 'cadastros' | 'agenda' | 'formularios' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
+type Section = 'escalas' | 'cadastros' | 'agenda' | 'formularios' | 'respostas' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
 
 const slugByForm: Record<FormKey, string> = {
   DJS: 'djs',
@@ -90,6 +90,7 @@ const sectionInfo: Record<Section, { title: string; description: string }> = {
   cadastros: { title: 'Cadastros', description: 'Pessoas, contatos e histórico da operação.' },
   agenda: { title: 'Agenda de eventos', description: 'Cadastre qualquer data, inclusive feriados, e configure suas listas por evento.' },
   formularios: { title: 'Formulários públicos', description: 'Cada lista tem seu link fixo; novas datas entram como opções no mesmo formulário.' },
+  respostas: { title: 'Respostas dos formulários', description: 'Consulte todas as respostas em ordem alfabética e filtre por evento ou lista.' },
   clientes: { title: 'Clientes', description: 'Consulte as inscrições dos formulários e importe a base histórica de clientes para cruzamentos futuros.' },
   djs: { title: 'Cadastro de DJs', description: 'Mantenha o cadastro geral e escolha, em cada evento, quem aparece na lista.' },
   influencers: { title: 'Cadastro de Influencers', description: 'Mantenha o cadastro geral e vincule cada pessoa às datas em que participará.' },
@@ -269,6 +270,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
         {section === 'escalas' && <RostersPage data={data} />}
         {section === 'agenda' && <AgendaPage data={data} update={update} />}
         {section === 'formularios' && <FormsPage data={data} update={update} />}
+        {section === 'respostas' && <RegistrationsPage data={data} update={update} serverConnected={serverConnected} standalone />}
         {['cadastros','clientes','djs','influencers'].includes(section) && <RegistryPage key={section} initialCategory={section === 'djs' ? 'djs' : section === 'influencers' ? 'influencers' : 'clients'} data={data} renderPeople={kind => <PeoplePage key={kind} kind={kind} data={data} update={update} />} tools={<RegistrationsPage data={data} update={update} serverConnected={serverConnected} />} />}
         {section === 'exportacoes' && <ExportsPage data={data} />}
         {section === 'configuracoes' && <SettingsPage data={data} />}
@@ -941,7 +943,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
                       </tr>)}</tbody>
                     </table></div>}
                   {registrationCount > registrations.length && <p className='text-xs text-muted-foreground'><LocalizedText text='Exibindo as 10 respostas mais recentes.' /></p>}
-                  {registrationCount > 0 && <a className='verdant-form-registrations-link' href={`/verdant/inscricoes?form=${definition.key}`}><LocalizedText text='Ver todas em Clientes' /> <ArrowRight size={14} /></a>}
+                  {registrationCount > 0 && <a className='verdant-form-registrations-link' href={`/verdant/respostas?form=${definition.key}`}><LocalizedText text='Ver todas as respostas' /> <ArrowRight size={14} /></a>}
                 </section>
               </div>
             </details>
@@ -1120,10 +1122,12 @@ function RegistrationsPage({
   data,
   update,
   serverConnected,
+  standalone = false,
 }: {
   data: VerdantState
   update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean>
   serverConnected: boolean
+  standalone?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [eventId, setEventId] = useState(() => new URLSearchParams(window.location.search).get('event') || '')
@@ -1154,9 +1158,7 @@ function RegistrationsPage({
   }
   return (
     <>
-      <SectionHeading section='clientes' />
-      <CustomerImportPanel />
-      <HistoricalRegistrationImportPanel data={data} update={update} serverConnected={serverConnected} />
+      {standalone ? <SectionHeading section='respostas' /> : <><SectionHeading section='clientes' /><CustomerImportPanel /><HistoricalRegistrationImportPanel data={data} update={update} serverConnected={serverConnected} /></>}
       <Card>
         <CardContent className='pt-6'>
           <div className='mb-4'><h2 className='font-semibold'>{<LocalizedText text={"Inscrições dos formulários"} />}</h2><p className='mt-1 text-sm text-muted-foreground'>{<LocalizedText text={"Respostas novas recebidas nos cinco formulários."} />}</p></div>
