@@ -1734,10 +1734,14 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
     const params = new URLSearchParams(window.location.search)
     if (params.get('generate') !== 'portaria') return
     autoGenerateRef.current = true
+    const closeAfter = params.get('close') === '1'
     params.delete('generate')
+    params.delete('close')
     const query = params.toString()
     window.history.replaceState(null, '', query ? `${window.location.pathname}?${query}` : window.location.pathname)
-    void downloadReportPdf('portaria')
+    void downloadReportPdf('portaria').finally(() => {
+      if (closeAfter) window.setTimeout(() => window.close(), 700)
+    })
   }, [event])
 
   async function saveLetterhead(value: string) {
