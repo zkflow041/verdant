@@ -14,6 +14,7 @@ const navigationOptions = [
   { id: '/verdant/escalas', label: 'Escalas' },
   { id: '/verdant/cadastros', label: 'Cadastros' },
   { id: '/verdant/formularios', label: 'Formulários' },
+  { id: '/verdant/respostas', label: 'Respostas' },
   { id: '/verdant/inscricoes', label: 'Clientes' },
   { id: '/verdant/djs', label: 'Cadastro de DJs' },
   { id: '/verdant/influencers', label: 'Cadastro de Influencers' },
