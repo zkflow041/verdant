@@ -84,7 +84,7 @@ export function Dashboard() {
     ? `/verdant/inscricoes?event=${encodeURIComponent(workflow.event.id)}`
     : '/verdant/inscricoes'
   const reportsHref = workflow.event
-    ? `/verdant/exportacoes?event=${encodeURIComponent(workflow.event.id)}`
+    ? `/verdant/exportacoes?event=${encodeURIComponent(workflow.event.id)}&generate=portaria`
     : '/verdant/exportacoes'
   const clock = (value: number) =>
     new Intl.DateTimeFormat('pt-BR', {
