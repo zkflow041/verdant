@@ -390,7 +390,6 @@ function Editor({ item, onClose, onSaved, onDeleted }: { item: ContentItem | nul
   const [event, setEvent] = useState(item?.event || '')
   const [materialUrl, setMaterialUrl] = useState(item?.materialUrl || '')
   const [responsible, setResponsible] = useState(item?.responsible || '')
-  const [caption, setCaption] = useState(item?.caption || '')
   const [instagramCaption, setInstagramCaption] = useState(item?.instagramCaption || item?.caption || '')
   const [facebookCaption, setFacebookCaption] = useState(item?.facebookCaption || '')
   const [storyReminder, setStoryReminder] = useState(item?.storyReminder || '')
@@ -405,7 +404,7 @@ function Editor({ item, onClose, onSaved, onDeleted }: { item: ContentItem | nul
     eventSubmit.preventDefault()
     setSaving(true)
     try {
-      const payload = { title, scheduledAt: makeIso(date, time), format, status, event, materialUrl, responsible, caption: instagramCaption || caption, instagramCaption, facebookCaption, storyReminder, eventPageUrl, djHandles, notes, facebookEventPublished, facebookEventUrl }
+      const payload = { title, scheduledAt: makeIso(date, time), format, status, event, materialUrl, responsible, caption: instagramCaption, instagramCaption, facebookCaption, storyReminder, eventPageUrl, djHandles, notes, facebookEventPublished, facebookEventUrl }
       const response = await fetch(item ? `/api/content-plan/${encodeURIComponent(item.id)}` : '/api/content-plan', {
         method: item ? 'PUT' : 'POST',
         credentials: 'same-origin',
