@@ -114,10 +114,7 @@ export function TeamRegistrationForm() {
               <h1>Equipe Verdant — Atualização cadastral</h1>
             </div>
             <p className='verdant-public-description'>
-              Este formulário é destinado a quem já presta serviços na Verdant.
-              Atualize seus dados, informe as funções em que atua e sua
-              disponibilidade. As informações serão utilizadas para atualização
-              cadastral e avaliação interna da equipe.
+              {customDescription || 'Este formulário é destinado a quem já presta serviços na Verdant. Atualize seus dados, informe as funções em que atua e sua disponibilidade. As informações serão utilizadas para atualização cadastral e avaliação interna da equipe.'}
             </p>
             <form
               className='verdant-public-form'
