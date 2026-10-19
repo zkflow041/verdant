@@ -406,14 +406,14 @@ export function RostersPage({
                 type='date'
                 required
                 value={draft.date}
-                onChange={(e) =>
+                onChange={(e) => {
                   change({
                     date: e.target.value,
                     eventId: '',
                     eventName: 'Verdant CWB',
                   })
                   setAvailabilityFilter(e.target.value ? weekday(e.target.value) : '')
-                }
+                }}
               />
             </label>
             <label>
