@@ -86,6 +86,7 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter>
+        <InstallAppButtons />
         <ScopeConnectAttribution />
       </SidebarFooter>
       <SidebarRail />
