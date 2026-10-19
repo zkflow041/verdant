@@ -7,6 +7,7 @@ export type FormKey =
   | 'LISTA_LOVERS'
   | 'VIP'
   | 'ANIVERSARIO'
+  | 'ENTRADA_GRATUITA'
 
 export type VerdantEvent = {
   id: string
@@ -159,6 +160,13 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
     description:
       'Celebre seu aniversário na Verdant! 🎉💚\n\nChegou a sua vez de brilhar e reunir os amigos para uma noite especial.\n\nComo funciona:\n• Selecione o evento e confira os benefícios da data.\n• Informe seu aniversário e os nomes dos convidados.\n• Confira tudo antes de enviar: a lista não pode ser alterada depois.\n\n🎂 Pode trazer seu bolo favorito!\n\nO acesso à área VIP da SKY depende da abertura e da capacidade do espaço. Esse benefício não se aplica a festas especiais.\n\nNão esquece o documento oficial com foto! ✨\n\n🔞 Entrada somente para maiores de 18 anos.\n\nQuintas e domingos: não há lista de aniversário; o aniversariante do dia recebe entrada gratuita.',
   },
+  {
+    key: 'ENTRADA_GRATUITA',
+    icon: '/images/form-icons/lovers.webp',
+    title: 'Entrada Gratuita',
+    description:
+      'Entrada gratuita temporária para eventos selecionados da Verdant. 💚\n\nComo funciona:\n• Selecione o evento disponível e faça seu cadastro.\n• O benefício é válido somente para a pessoa cadastrada.\n• A entrada gratuita é válida até 00h.\n• Após 00h, será cobrado o valor de portaria vigente do evento.\n• Apresente documento oficial com foto na entrada.\n\nO cadastro é válido somente para o evento selecionado e está sujeito à disponibilidade da ação.\n\n🔞 Entrada somente para maiores de 18 anos.',
+  },
 ]
 
 export const requiredFieldsFor = (config?: Pick<FormConfig, 'requiredFields'> | null): FormRequiredFields => ({
@@ -270,9 +278,9 @@ export function makeConfigs(event: VerdantEvent): FormConfig[] {
     eventId: event.id,
     enabled: false,
     openAt: openingDateFor(event.date),
-    price: key === 'LISTA_LOVERS' ? 70 : key === 'VIP' ? 0 : 0,
+    price: key === 'LISTA_LOVERS' ? 70 : 0,
     start: key === 'LISTA_LOVERS' ? '23:00' : '',
-    end: key === 'LISTA_LOVERS' ? '01:00' : '',
+    end: key === 'LISTA_LOVERS' ? '01:00' : key === 'ENTRADA_GRATUITA' ? '00:00' : '',
     cutoff: key === 'ANIVERSARIO' ? '15:00' : '19:00',
     consumption: key === 'LISTA_LOVERS',
     extra: '',
