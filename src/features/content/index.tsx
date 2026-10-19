@@ -111,6 +111,21 @@ function CardItem({ item, onOpen, draggable = false, onDragStart }: { item: Cont
   )
 }
 
+function CalendarItem({ item, onOpen }: { item: ContentItem; onOpen: (item: ContentItem) => void }) {
+  const tone = eventTone[eventKey(item)] || 'border-border'
+  return (
+    <button
+      type='button'
+      onClick={() => onOpen(item)}
+      className='flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition hover:bg-muted'
+      title={item.title}
+    >
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 ${tone}`} aria-hidden='true' />
+      <span>{isoTime(item.scheduledAt)}</span>
+    </button>
+  )
+}
+
 export function ContentPlanner() {
   const [items, setItems] = useState<ContentItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -236,7 +251,7 @@ export function ContentPlanner() {
                 <div key={cell.key} className={`min-h-36 border-b border-r p-2 ${cell.current ? 'bg-background' : 'bg-muted/20 text-muted-foreground'}`}>
                   <div className='mb-2 text-xs font-semibold'>{cell.date.getDate()}</div>
                   <div className='space-y-2'>
-                    {cell.items.slice(0, 4).map((item) => <CardItem key={item.id} item={item} onOpen={setEditing} />)}
+                    {cell.items.slice(0, 4).map((item) => <CalendarItem key={item.id} item={item} onOpen={setEditing} />)}
                     {cell.items.length > 4 && <button type='button' className='text-xs font-medium text-primary' onClick={() => setView('week')}>+{cell.items.length - 4} publicações</button>}
                   </div>
                 </div>
@@ -251,7 +266,7 @@ export function ContentPlanner() {
                   <p className='text-xs font-medium uppercase text-muted-foreground'>{new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(cell.date)}</p>
                   <p className='text-lg font-semibold'>{new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(cell.date)}</p>
                 </div>
-                <div className='space-y-2'>{cell.items.map((item) => <CardItem key={item.id} item={item} onOpen={setEditing} />)}</div>
+                <div className='space-y-1'>{cell.items.map((item) => <CalendarItem key={item.id} item={item} onOpen={setEditing} />)}</div>
               </div>
             ))}
           </section>
