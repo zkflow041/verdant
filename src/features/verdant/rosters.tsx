@@ -48,7 +48,7 @@ export function RostersPage({
     [loading, setLoading] = useState(true),
     [notice, setNotice] = useState('')
   const [search, setSearch] = useState(''),
-    [role, setRole] = useState(''),
+    [availabilityFilter, setAvailabilityFilter] = useState(''),
     [filter, setFilter] = useState(''),
     [eventFilter, setEventFilter] = useState('')
   const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null),
@@ -106,6 +106,7 @@ export function RostersPage({
   function change(patch: Partial<Roster>) {
     if (busy) return
     setDirty(true)
+    setPdf(null)
     setDraft((current) => (current ? { ...current, ...patch } : current))
     setNotice('')
   }
@@ -114,7 +115,7 @@ export function RostersPage({
     if (dirty && !window.confirm('Descartar as alterações não salvas?')) return
     setDirty(false)
     setDraft(structuredClone(roster))
-    setRole('')
+    setAvailabilityFilter(roster.date ? weekday(roster.date) : '')
     setSearch('')
     setError('')
     setNotice('')
@@ -127,30 +128,6 @@ export function RostersPage({
           i === index ? { ...entry, ...patch } : entry
         ),
       })
-  }
-  function add(person: RosterMember) {
-    if (!draft) return
-    const candidates = roles.filter((r) =>
-      draft.kind === 'security'
-        ? ['Segurança', 'Bombeiro'].includes(r)
-        : !['Segurança', 'Bombeiro'].includes(r)
-    )
-    const selected =
-      role || candidates.find((r) => person.roles.includes(baseRole(r))) || ''
-    change({
-      entries: [
-        ...draft.entries,
-        {
-          memberId: person.id,
-          name: person.name,
-          role: selected,
-          posts: [],
-          availability: person.availability,
-          entry: '',
-          exit: '',
-        },
-      ],
-    })
   }
   async function save(status: Roster['status']) {
     if (!draft || busy) return
@@ -216,17 +193,20 @@ export function RostersPage({
       ? ['Segurança', 'Bombeiro'].includes(r)
       : !['Segurança', 'Bombeiro'].includes(r)
   )
-  const candidates = team
+  const candidatePool = team
     .filter(
       (person) =>
         person.status === 'active' &&
         person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
         !draft?.entries.some((entry) => entry.memberId === person.id) &&
         person.roles.some((r) => allowed.some((a) => baseRole(a) === r)) &&
-        Boolean(role) &&
-        person.roles.includes(baseRole(role))
+        (!availabilityFilter || person.availability.includes(availabilityFilter))
     )
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))
+
+  const candidatesForRole = (selectedRole: string) =>
+    candidatePool.filter((person) => person.roles.includes(baseRole(selectedRole)))
+
   const shown = rosters.filter(
     (row) =>
       (!filter || row.kind === filter) &&
@@ -390,7 +370,6 @@ export function RostersPage({
                 disabled={draft.entries.length > 0 || busy}
                 onChange={(e) => {
                   change({ kind: e.target.value as Roster['kind'] })
-                  setRole('')
                 }}
               >
                 <option value='security'>Segurança</option>
@@ -410,6 +389,7 @@ export function RostersPage({
                     eventName: event?.name || 'Verdant CWB',
                     date: event?.date || draft.date,
                   })
+                  if (event?.date) setAvailabilityFilter(weekday(event.date))
                 }}
               >
                 <option value=''>Escala por data, sem evento vinculado</option>
@@ -432,6 +412,7 @@ export function RostersPage({
                     eventId: '',
                     eventName: 'Verdant CWB',
                   })
+                  setAvailabilityFilter(e.target.value ? weekday(e.target.value) : '')
                 }
               />
             </label>
@@ -461,20 +442,18 @@ export function RostersPage({
               <a className='underline' href='/verdant/cadastros?category=team'>
                 Cadastros → Equipe
               </a>
-              . A disponibilidade é informativa.
+              . A inclusão abaixo respeita função/cargo e disponibilidade selecionados.
             </p>
             <div className='roster-toolbar'>
               <label>
-                Função
+                Disponibilidade
                 <select
-                  aria-label='Função para adicionar'
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
+                  aria-label='Disponibilidade para adicionar'
+                  value={availabilityFilter}
+                  onChange={(e) => setAvailabilityFilter(e.target.value)}
                 >
-                  <option value=''>Selecione a função</option>
-                  {allowed.map((item) => (
-                    <option key={item}>{item}</option>
-                  ))}
+                  <option value=''>Todas as disponibilidades</option>
+                  {['Quinta-feira','Sexta-feira','Sábado','Domingo'].map((day) => <option key={day}>{day}</option>)}
                 </select>
               </label>
               <label>
@@ -486,36 +465,47 @@ export function RostersPage({
                   placeholder='Digite o nome'
                 />
               </label>
-              <label>
-                Profissional
-                <select
-                  aria-label='Profissional'
-                  value=''
-                  disabled={!draft.date || !role || busy}
-                  onChange={(e) => {
-                    const person = team.find((row) => row.id === e.target.value)
-                    if (person) add(person)
-                  }}
-                >
-                  <option value=''>
-                    {!draft.date
-                      ? 'Selecione a data primeiro'
-                      : !role
-                        ? 'Selecione a função primeiro'
-                        : `${candidates.length} profissionais ativos encontrados`}
-                  </option>
-                  {candidates.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.name} ·{' '}
-                      {dayAvailable(person, draft.date)
-                        ? 'Disponível'
-                        : person.availability.length
-                          ? 'Disponibilidade diferente'
-                          : 'Sem disponibilidade informada'}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            </div>
+            <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
+              {allowed.map((functionRole) => {
+                const matches = candidatesForRole(functionRole)
+                return (
+                  <div key={functionRole} className='rounded-lg border p-3'>
+                    <div className='mb-2 flex items-center justify-between gap-2'>
+                      <b>{functionRole}</b>
+                      <span className='text-xs text-muted-foreground'>{matches.length} disponível(is)</span>
+                    </div>
+                    <select
+                      aria-label={`Adicionar ${functionRole}`}
+                      value=''
+                      disabled={!draft.date || busy || !matches.length}
+                      onChange={(e) => {
+                        const person = team.find((row) => row.id === e.target.value)
+                        if (!person) return
+                        change({
+                          entries: [
+                            ...draft.entries,
+                            {
+                              memberId: person.id,
+                              name: person.name,
+                              role: functionRole,
+                              posts: [],
+                              availability: person.availability,
+                              entry: '',
+                              exit: '',
+                            },
+                          ],
+                        })
+                      }}
+                    >
+                      <option value=''>{!draft.date ? 'Selecione a data primeiro' : matches.length ? 'Adicionar profissional…' : 'Nenhum profissional com estes filtros'}</option>
+                      {matches.map((person) => (
+                        <option key={person.id} value={person.id}>{person.name} · {person.availability.join(', ') || 'sem disponibilidade informada'}</option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              })}
             </div>
           </div>
           <p className='text-sm'>
@@ -713,12 +703,11 @@ export function RostersPage({
               disabled={busy || !draft.id || dirty}
               onClick={() => void generate(draft)}
             >
-              Gerar PDF salvo
+              Gerar PDF do rascunho salvo
             </Button>
           </div>
           <p className='text-xs text-muted-foreground'>
-            Salve as alterações antes de gerar o PDF. O envio de convocações é
-            feito pela gestão.
+            O PDF usa somente a última versão salva. Salve o rascunho antes de gerar ou visualizar o arquivo.
           </p>
         </form>
       )}

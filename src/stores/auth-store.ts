@@ -7,6 +7,8 @@ interface AuthUser {
   accountNo: string
   email: string
   username?: string
+  displayName?: string
+  avatar?: string
   role: string[]
   exp: number
 }

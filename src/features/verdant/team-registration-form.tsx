@@ -14,6 +14,7 @@ export function TeamRegistrationForm() {
   const [complete, setComplete] = useState(false)
   const [error, setError] = useState('')
   const [customLogo, setCustomLogo] = useState('')
+  const [customDescription, setCustomDescription] = useState('')
   const submitting = useRef(false)
   const success = useRef<HTMLHeadingElement>(null)
 
@@ -21,7 +22,10 @@ export function TeamRegistrationForm() {
   useEffect(() => {
     void fetch('/api/public/form-branding/equipe', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : { logo: '' })
-      .then((result: { logo?: string }) => setCustomLogo(result.logo || ''))
+      .then((result: { logo?: string; description?: string }) => {
+        setCustomLogo(result.logo || '')
+        setCustomDescription(result.description || '')
+      })
       .catch(() => {})
   }, [])
 

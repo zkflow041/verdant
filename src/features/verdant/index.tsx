@@ -561,7 +561,7 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
                   setSelectedEventProfessionalIds(data.people.filter((person) => person.eventIds.includes(event.id)).map((person) => person.id))
                   setNewDate('')
                 }}>
-                  <span className={`verdant-calendar-event-dot ${event.active ? 'is-active' : ''}`} />
+                  <span className={`verdant-calendar-event-dot ${opened > 0 ? 'is-open' : event.date < isoDate(new Date()) ? 'is-closed' : event.active ? 'is-upcoming' : ''}`} />
                   <span className='verdant-calendar-event-name'>{event.name}</span>
                   <span className='verdant-calendar-event-meta'>{event.eventTime || '—'} · {opened} {language === 'en' ? 'open' : 'abertas'} · {count}</span>
                   <ChevronRight size={16} aria-hidden='true' />
@@ -866,10 +866,10 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   return (
     <>
       <SectionHeading section='formularios' />
-      <div className='mb-5 verdant-form-groups'>
+      <div className='mb-5 verdant-form-card-grid'>
         {[
-          { key: 'TRABALHE_CONOSCO', title: 'Trabalhe conosco', href: '/trabalhe-conosco', secondaryHref: '/verdant/cadastros?category=candidates', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp' },
-          { key: 'EQUIPE', title: 'Equipe — atualização cadastral', href: '/equipe', secondaryHref: '/verdant/cadastros?category=team', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp' },
+          { key: 'TRABALHE_CONOSCO', title: 'Trabalhe conosco', href: '/trabalhe-conosco', secondaryHref: '/verdant/cadastros?category=candidates', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp', defaultDescription: 'Cadastre seu interesse para oportunidades de trabalho eventual na Verdant. Nossa equipe entrará em contato conforme a necessidade da casa e sua disponibilidade.' },
+          { key: 'EQUIPE', title: 'Equipe — atualização cadastral', href: '/equipe', secondaryHref: '/verdant/cadastros?category=team', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp', defaultDescription: 'Este formulário é destinado a quem já presta serviços na Verdant. Atualize seus dados, informe as funções em que atua e sua disponibilidade. As informações serão utilizadas para atualização cadastral e avaliação interna da equipe.' },
         ].map((item) => (
           <details key={item.key} className='verdant-form-group-accordion'>
             <summary className='verdant-form-group-summary'>
@@ -883,6 +883,12 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
             </summary>
             <div className='verdant-form-group-body'>
               <FormLogoEditor formKey={item.key} currentLogo={data.formLogos?.[item.key] || ''} fallbackLogo={item.fallbackLogo} update={update} />
+              <FormDescriptionEditor
+                key={`${item.key}-${data.formDescriptions?.[item.key] ?? item.defaultDescription}`}
+                formKey={item.key}
+                description={data.formDescriptions?.[item.key] ?? item.defaultDescription}
+                update={update}
+              />
               <div className='verdant-form-group-linkbar'>
                 <code className='verdant-public-url'>{window.location.origin}{item.href}</code>
                 <div className='verdant-form-group-actions'>
@@ -897,7 +903,7 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
       </div>
       <div className='verdant-note'><Clock3 size={16} /><span>{<LocalizedText text="A abertura padrão é terça-feira, às 20h. O encerramento é independente para cada evento: 19h na data, ou 15h para Aniversário. Datas novas podem ser escolhidas livremente, inclusive feriados." />}</span></div>
       <div className='verdant-filter-bar'><ListFilter size={17} /><select aria-label='Filtrar formulário' value={filter} onChange={(event) => setFilter(event.target.value as FormKey | 'TODOS')}><option value='TODOS'>{<LocalizedText text={"Todos os formulários"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select></div>
-      <div className='verdant-form-groups'>
+      <div className='verdant-form-card-grid'>
         {FORM_DEFS.filter((form) => filter === 'TODOS' || filter === form.key).map((definition) => {
           const configs = data.forms.filter((form) => form.key === definition.key).sort((a, b) => (eventById(data, a.eventId)?.date ?? '').localeCompare(eventById(data, b.eventId)?.date ?? ''))
           const enabled = configs.filter((form) => form.enabled).length
@@ -1013,14 +1019,14 @@ function FormLogoEditor({ formKey, currentLogo, fallbackLogo, update }: { formKe
   )
 }
 
-function FormDescriptionEditor({ formKey, description, update }: { formKey: FormKey; description: string; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
+function FormDescriptionEditor({ formKey, description, update }: { formKey: string; description: string; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
   const [draft, setDraft] = useState(description)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const saved = await update((state) => ({
       ...state,
-      formDescriptions: { ...state.formDescriptions, [formKey]: draft.trim() || FORM_DEFS.find((item) => item.key === formKey)?.description || '' },
+      formDescriptions: { ...state.formDescriptions, [formKey]: draft.trim() || FORM_DEFS.find((item) => item.key === formKey)?.description || description },
     }))
     if (saved) toast.success('Texto principal salvo para este formulário.', { duration: 10000 })
   }
@@ -1118,26 +1124,26 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
   )
 }
 
-type ListStatusFilter = 'open' | 'active' | 'scheduled' | 'closed' | 'disabled' | 'archived' | 'deleted' | 'all'
+type ListStatusFilter = 'active' | 'upcoming' | 'closed' | 'disabled' | 'archived' | 'deleted' | 'all'
 
 function listStatus(data: VerdantState, config: FormConfig, now = Date.now()) {
   const event = eventById(data, config.eventId)
   if (config.deletedAt) return 'deleted'
-  if (config.archivedAt || !event?.active) return 'archived'
-  if (!config.enabled) return 'disabled'
+  if (config.archivedAt) return 'archived'
+  if (!event || !event.active || !config.enabled) return 'disabled'
   const opens = new Date(config.openAt.length === 16 ? `${config.openAt}:00-03:00` : config.openAt).getTime()
   const cutoff = config.cutoff || (config.key === 'ANIVERSARIO' ? '15:00' : '19:00')
-  const closes = event ? new Date(`${event.date}T${cutoff}:00-03:00`).getTime() : Number.NaN
-  if (Number.isFinite(opens) && now < opens) return 'scheduled'
+  const closes = new Date(`${event.date}T${cutoff}:00-03:00`).getTime()
   if (Number.isFinite(closes) && now >= closes) return 'closed'
-  return 'open'
+  if (Number.isFinite(opens) && now < opens) return 'upcoming'
+  return 'active'
 }
 
 function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
   const [eventId, setEventId] = useState('')
   const [formKey, setFormKey] = useState('')
   const [date, setDate] = useState('')
-  const [status, setStatus] = useState<ListStatusFilter>('open')
+  const [status, setStatus] = useState<ListStatusFilter>('active')
   const now = Date.now()
 
   const rows = data.forms
@@ -1147,7 +1153,6 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
     .filter((row) => !date || row.event?.date === date)
     .filter((row) => {
       if (status === 'all') return true
-      if (status === 'active') return !row.config.deletedAt && !row.config.archivedAt && !!row.event?.active && row.config.enabled
       return row.status === status
     })
     .sort((a, b) => `${a.event?.date || ''}|${formTitle(a.config.key)}`.localeCompare(`${b.event?.date || ''}|${formTitle(b.config.key)}`, 'pt-BR'))
@@ -1166,13 +1171,12 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   }
 
   const statusLabel: Record<string, string> = {
-    open: 'Aberta agora',
-    active: 'Ativa',
-    scheduled: 'Agendada',
-    closed: 'Encerrada',
-    disabled: 'Desativada',
-    archived: 'Arquivada',
-    deleted: 'Excluída',
+    active: 'Ativo',
+    upcoming: 'Em breve',
+    closed: 'Encerrado',
+    disabled: 'Desabilitado',
+    archived: 'Arquivado',
+    deleted: 'Excluído',
   }
 
   return (
@@ -1184,7 +1188,7 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
             <label className='verdant-field'><span>Evento</span><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Todos os eventos</option>{data.events.slice().sort((a,b)=>a.date.localeCompare(b.date)).map((event)=><option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select></label>
             <label className='verdant-field'><span>Data</span><input type='date' value={date} onChange={(e)=>setDate(e.target.value)} /></label>
             <label className='verdant-field'><span>Lista</span><select value={formKey} onChange={(e)=>setFormKey(e.target.value)}><option value=''>Todas as listas</option>{FORM_DEFS.map((form)=><option key={form.key} value={form.key}>{form.title}</option>)}</select></label>
-            <label className='verdant-field'><span>Situação</span><select value={status} onChange={(e)=>setStatus(e.target.value as ListStatusFilter)}><option value='open'>Abertas agora</option><option value='active'>Ativas</option><option value='scheduled'>Agendadas</option><option value='closed'>Encerradas</option><option value='disabled'>Desativadas</option><option value='archived'>Arquivadas</option><option value='deleted'>Excluídas</option><option value='all'>Todas</option></select></label>
+            <label className='verdant-field'><span>Situação</span><select value={status} onChange={(e)=>setStatus(e.target.value as ListStatusFilter)}><option value='active'>Ativo</option><option value='upcoming'>Em breve</option><option value='closed'>Encerrado</option><option value='disabled'>Desabilitado</option><option value='archived'>Arquivado</option><option value='deleted'>Excluído</option><option value='all'>Todos</option></select></label>
           </div>
           <div className='verdant-table-wrap'>
             <table className='verdant-table'>

@@ -81,6 +81,7 @@ export function RegistryPage({
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [role, setRole] = useState('')
+  const [availability, setAvailability] = useState('')
   const [event, setEvent] = useState(
     () => new URLSearchParams(window.location.search).get('event') || ''
   )
@@ -111,6 +112,7 @@ export function RegistryPage({
           offset: String(page * 50),
           status: category !== 'clients' ? status : '',
           role: category === 'clients' ? '' : role,
+          availability: category === 'clients' ? '' : availability,
           event: category === 'clients' ? event : '',
         })
         const response = await fetch(`/api/registry/${category}?${params}`, {
@@ -147,6 +149,7 @@ export function RegistryPage({
     query,
     status,
     role,
+    availability,
     event,
     page,
     revision,
@@ -159,6 +162,7 @@ export function RegistryPage({
     setQuery('')
     setStatus('')
     setRole('')
+    setAvailability('')
     setSelected(null)
     setResult(null)
     setError('')
@@ -319,6 +323,19 @@ export function RegistryPage({
               >
                 <option value=''>Todas as funções</option>
                 {roles.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+              <select
+                aria-label='Filtrar disponibilidade'
+                value={availability}
+                onChange={(e) => {
+                  setAvailability(e.target.value)
+                  setPage(0)
+                }}
+              >
+                <option value=''>Todas as disponibilidades</option>
+                {['Quinta-feira','Sexta-feira','Sábado','Domingo'].map((item) => (
                   <option key={item}>{item}</option>
                 ))}
               </select>

@@ -874,7 +874,7 @@ async function sessionUser(request) {
     await removeSession(token)
     return null
   }
-  return { email: account.email || session.email || session.username, username: session.username, role: account.role, exp: session.expiresAt }
+  return { email: account.email || session.email || session.username, username: session.username, displayName: account.displayName || account.name || session.username, avatar: account.avatar || '', role: account.role, exp: session.expiresAt }
 }
 
 async function requireCapability(request, response, capability) {
@@ -914,6 +914,7 @@ async function configuredUsers() {
       environmentIdentity: identityOf(user),
       loginUsername: user.username || user.email?.split('@')[0] || '',
       displayName: typeof override.displayName === 'string' ? override.displayName : user.displayName,
+      avatar: typeof override.avatar === 'string' ? override.avatar : user.avatar,
       email: typeof override.email === 'string' ? override.email : user.email,
       active: typeof override.active === 'boolean' ? override.active : user.active,
       ...(USER_ROLES.has(override.role) ? { role: override.role } : {}),
@@ -1390,11 +1391,52 @@ const server = createServer(async (request, response) => {
       const accountUsername = String(user.username || user.loginUsername || user.email.split('@')[0]).trim()
       await storeSession(token, { username: accountUsername, email: user.email || '', expiresAt })
       response.setHeader('Set-Cookie', `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(sessionTtl / 1000)}${secureCookie(request)}`)
-      return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, accountNo: 'verdant-team', role: [user.role], exp: expiresAt } })
+      return sendJson(response, 200, { user: { email: user.email || accountUsername, username: accountUsername, displayName: user.displayName || user.name || accountUsername, avatar: user.avatar || '', accountNo: 'verdant-team', role: [user.role], exp: expiresAt } })
     }
     if (request.method === 'GET' && url.pathname === '/api/auth/session') {
       const user = await sessionUser(request)
       return user ? sendJson(response, 200, { user: { ...user, accountNo: 'verdant-team', role: [user.role] } }) : sendJson(response, 401, { authenticated: false })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/profile') {
+      const user = await sessionUser(request)
+      if (!user) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      return sendJson(response, 200, { profile: { displayName: user.displayName || user.username, username: user.username, email: user.email, avatar: user.avatar || '' } })
+    }
+    if (request.method === 'PUT' && url.pathname === '/api/profile') {
+      const session = await sessionUser(request)
+      if (!session) return sendJson(response, 401, { error: 'Sessão necessária.' })
+      const value = await bodyJson(request, 900_000)
+      const displayName = String(value.displayName || '').trim()
+      const avatar = String(value.avatar || '')
+      if (displayName.length < 2 || displayName.length > 100) return sendJson(response, 400, { error: 'Informe um nome entre 2 e 100 caracteres.' })
+      if (avatar && (!/^data:image\/(png|jpeg|webp);base64,/i.test(avatar) || avatar.length > 850_000)) return sendJson(response, 400, { error: 'Use uma foto PNG, JPG ou WEBP de até 600 KB.' })
+      const saved = await queueTeamUserMutation(async () => {
+        const users = await configuredUsers()
+        const current = users.find((user) => String(user.username || user.loginUsername || user.email?.split('@')[0] || '').trim().toLowerCase() === session.username.toLowerCase())
+        if (!current) throw requestError('Usuário não encontrado.', 404)
+        const storedUsers = await readJsonFile(teamUsersPath, [])
+        const next = Array.isArray(storedUsers) ? [...storedUsers] : []
+        const identity = String(current.environmentIdentity || current.username || current.email || session.username).trim().toLowerCase()
+        const storedIndex = next.findIndex((user) => String(user.environmentIdentity || user.username || user.email || '').trim().toLowerCase() === identity)
+        const record = {
+          ...(storedIndex >= 0 ? next[storedIndex] : {}),
+          username: current.username || session.username,
+          environmentIdentity: current.environmentIdentity || identity,
+          displayName,
+          avatar,
+          email: current.email || session.email || '',
+          active: current.active !== false,
+          role: current.role,
+          updatedAt: new Date().toISOString(),
+        }
+        if (current.managedByEnvironment) delete record.passwordHash
+        else if (current.passwordHash) record.passwordHash = current.passwordHash
+        if (storedIndex >= 0) next[storedIndex] = record
+        else next.push(record)
+        await writeJsonFile(teamUsersPath, next)
+        return record
+      })
+      return sendJson(response, 200, { profile: { displayName: saved.displayName, username: session.username, email: saved.email, avatar: saved.avatar || '' } })
     }
     if (request.method === 'POST' && url.pathname === '/api/auth/logout') {
       const token = cookieValue(request, SESSION_COOKIE)
@@ -1849,7 +1891,8 @@ const server = createServer(async (request, response) => {
       const q = String(url.searchParams.get('q') || '').trim().toLowerCase().slice(0,100)
       const status = String(url.searchParams.get('status') || '')
       const role = String(url.searchParams.get('role') || '')
-      records = records.filter(row => (!q || `${row.name} ${row.whatsapp}`.toLowerCase().includes(q)) && (!status || (row.status || 'new') === status) && (!role || row.roles.includes(role)))
+      const availability = String(url.searchParams.get('availability') || '')
+      records = records.filter(row => (!q || `${row.name} ${row.whatsapp}`.toLowerCase().includes(q)) && (!status || (row.status || 'new') === status) && (!role || row.roles.includes(role)) && (!availability || row.availability.includes(availability)))
       const offset = Math.max(0,Number(url.searchParams.get('offset')) || 0)
       response.setHeader('Cache-Control','no-store')
       return sendJson(response,200,{ records: records.slice(offset,offset+50), total: records.length })
@@ -1954,7 +1997,7 @@ const server = createServer(async (request, response) => {
       const key = slug === 'equipe' ? 'EQUIPE' : slug === 'trabalhe-conosco' ? 'TRABALHE_CONOSCO' : PUBLIC_FORM_KEYS[slug]
       if (!key) return sendJson(response, 404, { error: 'Formulário não encontrado.' })
       const state = await readState()
-      return sendJson(response, 200, { logo: state.formLogos?.[key] || '' })
+      return sendJson(response, 200, { logo: state.formLogos?.[key] || '', description: state.formDescriptions?.[key] || '' })
     }
     if (request.method === 'GET' && url.pathname === '/api/customers') {
       if (!(await requireCapability(request, response, 'customers:read'))) return
