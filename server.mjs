@@ -1616,7 +1616,7 @@ const server = createServer(async (request, response) => {
       const user = await requireCapability(request, response, 'preferences:write')
       if (!user) return
       const value = await bodyJson(request)
-      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/conteudo', '/verdant/escalas', '/verdant/cadastros', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
+      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/conteudo', '/verdant/escalas', '/verdant/cadastros', '/verdant/formularios', '/verdant/respostas', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
       const allowedDashboardWidgets = new Set(['registration-count', 'active-events', 'enabled-forms', 'professionals', 'period-chart', 'recent-registrations', 'list-operation'])
       const hasNavigation = Array.isArray(value?.navigation)
       const hasDashboardWidgets = Array.isArray(value?.dashboardWidgets)
