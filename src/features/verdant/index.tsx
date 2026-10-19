@@ -868,8 +868,8 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
       <SectionHeading section='formularios' />
       <div className='mb-5 verdant-form-card-grid'>
         {[
-          { key: 'TRABALHE_CONOSCO', title: 'Trabalhe conosco', href: '/trabalhe-conosco', secondaryHref: '/verdant/cadastros?category=candidates', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp' },
-          { key: 'EQUIPE', title: 'Equipe — atualização cadastral', href: '/equipe', secondaryHref: '/verdant/cadastros?category=team', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp' },
+          { key: 'TRABALHE_CONOSCO', title: 'Trabalhe conosco', href: '/trabalhe-conosco', secondaryHref: '/verdant/cadastros?category=candidates', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp', defaultDescription: 'Cadastre seu interesse para oportunidades de trabalho eventual na Verdant. Nossa equipe entrará em contato conforme a necessidade da casa e sua disponibilidade.' },
+          { key: 'EQUIPE', title: 'Equipe — atualização cadastral', href: '/equipe', secondaryHref: '/verdant/cadastros?category=team', secondaryLabel: 'Consultar cadastros', fallbackLogo: '/images/verdant-logo-colorida.webp', defaultDescription: 'Este formulário é destinado a quem já presta serviços na Verdant. Atualize seus dados, informe as funções em que atua e sua disponibilidade. As informações serão utilizadas para atualização cadastral e avaliação interna da equipe.' },
         ].map((item) => (
           <details key={item.key} className='verdant-form-group-accordion'>
             <summary className='verdant-form-group-summary'>
@@ -883,6 +883,12 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
             </summary>
             <div className='verdant-form-group-body'>
               <FormLogoEditor formKey={item.key} currentLogo={data.formLogos?.[item.key] || ''} fallbackLogo={item.fallbackLogo} update={update} />
+              <FormDescriptionEditor
+                key={`${item.key}-${data.formDescriptions?.[item.key] ?? item.defaultDescription}`}
+                formKey={item.key}
+                description={data.formDescriptions?.[item.key] ?? item.defaultDescription}
+                update={update}
+              />
               <div className='verdant-form-group-linkbar'>
                 <code className='verdant-public-url'>{window.location.origin}{item.href}</code>
                 <div className='verdant-form-group-actions'>
@@ -1013,14 +1019,14 @@ function FormLogoEditor({ formKey, currentLogo, fallbackLogo, update }: { formKe
   )
 }
 
-function FormDescriptionEditor({ formKey, description, update }: { formKey: FormKey; description: string; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
+function FormDescriptionEditor({ formKey, description, update }: { formKey: string; description: string; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
   const [draft, setDraft] = useState(description)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const saved = await update((state) => ({
       ...state,
-      formDescriptions: { ...state.formDescriptions, [formKey]: draft.trim() || FORM_DEFS.find((item) => item.key === formKey)?.description || '' },
+      formDescriptions: { ...state.formDescriptions, [formKey]: draft.trim() || FORM_DEFS.find((item) => item.key === formKey)?.description || description },
     }))
     if (saved) toast.success('Texto principal salvo para este formulário.', { duration: 10000 })
   }
