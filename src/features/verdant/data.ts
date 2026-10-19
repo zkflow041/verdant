@@ -59,6 +59,8 @@ export type FormConfig = {
   acceptsCake: boolean
   skyConditions: string
   birthdayRule?: string
+  archivedAt?: string
+  deletedAt?: string
 }
 
 export type Registration = {
