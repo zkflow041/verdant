@@ -814,6 +814,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVerdantConfiguracoesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/verdant/conteudo': {
+      id: '/_authenticated/verdant/conteudo'
+      path: '/verdant/conteudo'
+      fullPath: '/verdant/conteudo'
+      preLoaderRoute: typeof AuthenticatedVerdantConteudoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/verdant/djs': {
       id: '/_authenticated/verdant/djs'
       path: '/verdant/djs'
