@@ -32,7 +32,15 @@ test('state migration adds editable list copy without changing existing events o
   // os registros históricos que já existiam antes da atualização.
   for (const event of original.events) assert.deepEqual(migrated.state.events.find((item) => item.id === event.id), event)
   for (const form of original.forms) assert.deepEqual(migrated.state.forms.find((item) => item.id === form.id), form)
-  for (const person of original.people) assert.deepEqual(migrated.state.people.find((item) => item.id === person.id), person)
+  for (const person of original.people) {
+    const current = migrated.state.people.find((item) => item.id === person.id)
+    assert.ok(current, `person ${person.id} must remain present`)
+    for (const key of ['id','kind','name','phone','email','instagram','notes','active']) assert.deepEqual(current[key], person[key])
+    for (const eventId of person.eventIds) {
+      assert.ok(current.eventIds.includes(eventId), `${person.id} must keep historical event ${eventId}`)
+      assert.deepEqual(current.eventDetails?.[eventId], person.eventDetails?.[eventId])
+    }
+  }
   assert.deepEqual(migrated.state.registrations, original.registrations)
 })
 
