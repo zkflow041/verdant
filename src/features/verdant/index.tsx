@@ -74,7 +74,7 @@ import { getCurrentLanguage, LocalizedText, useLanguage } from '@/context/langua
 import { getCalendarDays } from './calendar-utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-type Section = 'escalas' | 'cadastros' | 'agenda' | 'formularios' | 'respostas' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
+type Section = 'escalas' | 'cadastros' | 'agenda' | 'formularios' | 'listas' | 'respostas' | 'clientes' | 'djs' | 'influencers' | 'exportacoes' | 'configuracoes'
 
 const slugByForm: Record<FormKey, string> = {
   DJS: 'djs',
@@ -90,6 +90,7 @@ const sectionInfo: Record<Section, { title: string; description: string }> = {
   cadastros: { title: 'Cadastros', description: 'Pessoas, contatos e histórico da operação.' },
   agenda: { title: 'Agenda de eventos', description: 'Cadastre qualquer data, inclusive feriados, e configure suas listas por evento.' },
   formularios: { title: 'Formulários públicos', description: 'Cada lista tem seu link fixo; novas datas entram como opções no mesmo formulário.' },
+  listas: { title: 'Listas', description: 'Visualize e filtre todas as listas por evento, data e situação.' },
   respostas: { title: 'Respostas dos formulários', description: 'Consulte todas as respostas em ordem alfabética e filtre por evento ou lista.' },
   clientes: { title: 'Clientes', description: 'Consulte as inscrições dos formulários e importe a base histórica de clientes para cruzamentos futuros.' },
   djs: { title: 'Cadastro de DJs', description: 'Mantenha o cadastro geral e escolha, em cada evento, quem aparece na lista.' },
@@ -270,6 +271,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
         {section === 'escalas' && <RostersPage data={data} />}
         {section === 'agenda' && <AgendaPage data={data} update={update} />}
         {section === 'formularios' && <FormsPage data={data} update={update} />}
+        {section === 'listas' && <ListsPage data={data} update={update} />}
         {section === 'respostas' && <RegistrationsPage data={data} update={update} serverConnected={serverConnected} standalone />}
         {['cadastros','clientes','djs','influencers'].includes(section) && <RegistryPage key={section} initialCategory={section === 'djs' ? 'djs' : section === 'influencers' ? 'influencers' : 'clients'} data={data} renderPeople={kind => <PeoplePage key={kind} kind={kind} data={data} update={update} />} tools={<RegistrationsPage data={data} update={update} serverConnected={serverConnected} />} />}
         {section === 'exportacoes' && <ExportsPage data={data} />}
@@ -1113,6 +1115,102 @@ function FormConfigEditor({ config, event, data, update }: { config: FormConfig;
         <div className='verdant-config-footer'><small>{open ? `Aberto agora · encerra ${compactDate(event.date)} às ${draft.cutoff}` : `Link fixo: /lista/${slugByForm[config.key]}`}</small><Button size='sm' type='submit'>{<LocalizedText text={"Salvar configuração"} />}</Button></div>
       </form>
     </details>
+  )
+}
+
+type ListStatusFilter = 'open' | 'active' | 'scheduled' | 'closed' | 'disabled' | 'archived' | 'deleted' | 'all'
+
+function listStatus(data: VerdantState, config: FormConfig, now = Date.now()) {
+  const event = eventById(data, config.eventId)
+  if (config.deletedAt) return 'deleted'
+  if (config.archivedAt || !event?.active) return 'archived'
+  if (!config.enabled) return 'disabled'
+  const opens = new Date(config.openAt.length === 16 ? `${config.openAt}:00-03:00` : config.openAt).getTime()
+  const cutoff = config.cutoff || (config.key === 'ANIVERSARIO' ? '15:00' : '19:00')
+  const closes = event ? new Date(`${event.date}T${cutoff}:00-03:00`).getTime() : Number.NaN
+  if (Number.isFinite(opens) && now < opens) return 'scheduled'
+  if (Number.isFinite(closes) && now >= closes) return 'closed'
+  return 'open'
+}
+
+function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
+  const [eventId, setEventId] = useState('')
+  const [formKey, setFormKey] = useState('')
+  const [date, setDate] = useState('')
+  const [status, setStatus] = useState<ListStatusFilter>('open')
+  const now = Date.now()
+
+  const rows = data.forms
+    .map((config) => ({ config, event: eventById(data, config.eventId), status: listStatus(data, config, now) }))
+    .filter((row) => !eventId || row.config.eventId === eventId)
+    .filter((row) => !formKey || row.config.key === formKey)
+    .filter((row) => !date || row.event?.date === date)
+    .filter((row) => {
+      if (status === 'all') return true
+      if (status === 'active') return !row.config.deletedAt && !row.config.archivedAt && !!row.event?.active && row.config.enabled
+      return row.status === status
+    })
+    .sort((a, b) => `${a.event?.date || ''}|${formTitle(a.config.key)}`.localeCompare(`${b.event?.date || ''}|${formTitle(b.config.key)}`, 'pt-BR'))
+
+  async function setLifecycle(config: FormConfig, action: 'archive' | 'restore' | 'delete') {
+    const stamp = new Date().toISOString()
+    const saved = await update((state) => ({
+      ...state,
+      forms: state.forms.map((item) => item.id !== config.id ? item : action === 'archive'
+        ? { ...item, archivedAt: stamp, enabled: false }
+        : action === 'delete'
+          ? { ...item, deletedAt: stamp, enabled: false }
+          : { ...item, archivedAt: undefined, deletedAt: undefined }),
+    }))
+    if (saved) toast.success(action === 'archive' ? 'Lista arquivada.' : action === 'delete' ? 'Lista marcada como excluída.' : 'Lista restaurada.')
+  }
+
+  const statusLabel: Record<string, string> = {
+    open: 'Aberta agora',
+    active: 'Ativa',
+    scheduled: 'Agendada',
+    closed: 'Encerrada',
+    disabled: 'Desativada',
+    archived: 'Arquivada',
+    deleted: 'Excluída',
+  }
+
+  return (
+    <>
+      <SectionHeading section='listas' />
+      <Card>
+        <CardContent className='pt-6'>
+          <div className='mb-4 grid gap-3 md:grid-cols-4'>
+            <label className='verdant-field'><span>Evento</span><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>Todos os eventos</option>{data.events.slice().sort((a,b)=>a.date.localeCompare(b.date)).map((event)=><option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select></label>
+            <label className='verdant-field'><span>Data</span><input type='date' value={date} onChange={(e)=>setDate(e.target.value)} /></label>
+            <label className='verdant-field'><span>Lista</span><select value={formKey} onChange={(e)=>setFormKey(e.target.value)}><option value=''>Todas as listas</option>{FORM_DEFS.map((form)=><option key={form.key} value={form.key}>{form.title}</option>)}</select></label>
+            <label className='verdant-field'><span>Situação</span><select value={status} onChange={(e)=>setStatus(e.target.value as ListStatusFilter)}><option value='open'>Abertas agora</option><option value='active'>Ativas</option><option value='scheduled'>Agendadas</option><option value='closed'>Encerradas</option><option value='disabled'>Desativadas</option><option value='archived'>Arquivadas</option><option value='deleted'>Excluídas</option><option value='all'>Todas</option></select></label>
+          </div>
+          <div className='verdant-table-wrap'>
+            <table className='verdant-table'>
+              <thead><tr><th>Data</th><th>Evento</th><th>Lista</th><th>Horário</th><th>Situação</th><th>Ações</th></tr></thead>
+              <tbody>{rows.map(({ config, event, status: rowStatus }) => <tr key={config.id}>
+                <td data-label='Data'>{event ? compactDate(event.date) : '—'}</td>
+                <td data-label='Evento'>{event?.name || 'Evento indisponível'}</td>
+                <td data-label='Lista'>{formTitle(config.key)}</td>
+                <td data-label='Horário'>{config.start && config.end ? `${config.start}–${config.end}` : config.key === 'ENTRADA_GRATUITA' ? 'Gratuita até 00h' : 'Conforme evento'}</td>
+                <td data-label='Situação'><span className='verdant-counter'>{statusLabel[rowStatus] || rowStatus}</span></td>
+                <td data-label='Ações'><div className='flex flex-wrap gap-2'>
+                  <Button asChild size='sm' variant='outline'><a href={formLink(config.key)} target='_blank' rel='noreferrer'>Abrir</a></Button>
+                  <Button asChild size='sm' variant='ghost'><a href={`/verdant/respostas?event=${encodeURIComponent(config.eventId)}&form=${encodeURIComponent(config.key)}`}>Respostas</a></Button>
+                  {(rowStatus === 'archived' || rowStatus === 'deleted') ? <Button size='sm' variant='ghost' onClick={()=>{ void setLifecycle(config,'restore') }}>Restaurar</Button> : <>
+                    <Button size='sm' variant='ghost' onClick={()=>{ void setLifecycle(config,'archive') }}>Arquivar</Button>
+                    <Button size='sm' variant='ghost' onClick={()=>{ if(window.confirm('Marcar esta lista como excluída? O histórico de respostas será preservado.')) void setLifecycle(config,'delete') }}>Excluir</Button>
+                  </>}
+                </div></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {!rows.length && <div className='verdant-empty-state'><ClipboardList size={26}/><p>Nenhuma lista corresponde aos filtros selecionados.</p></div>}
+          <div className='verdant-table-total'>{rows.length} lista(s) exibida(s)</div>
+        </CardContent>
+      </Card>
+    </>
   )
 }
 
