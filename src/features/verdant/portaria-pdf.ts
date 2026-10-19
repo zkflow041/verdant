@@ -140,7 +140,8 @@ export async function createPortariaPdf({
           : 0) + 26
       )
       if (group.label) draw(group.label, bold, 9)
-      for (const [index, name] of group.names.entries()) {
+      const sortedNames = [...group.names].sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true }))
+      for (const [index, name] of sortedNames.entries()) {
         const nameLines = lines(
           `${index + 1}. ${name}`,
           regular,
