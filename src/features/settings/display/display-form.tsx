@@ -10,6 +10,7 @@ const navigationOptions = [
   { id: '/chats', label: 'Conversas' },
   { id: '/users', label: 'Equipe' },
   { id: '/verdant/agenda', label: 'Agenda de eventos' },
+  { id: '/verdant/conteudo', label: 'Conteúdo' },
   { id: '/verdant/escalas', label: 'Escalas' },
   { id: '/verdant/cadastros', label: 'Cadastros' },
   { id: '/verdant/formularios', label: 'Formulários' },
