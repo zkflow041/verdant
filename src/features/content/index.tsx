@@ -30,6 +30,11 @@ type ContentItem = {
   event?: string
   materialUrl?: string
   caption?: string
+  instagramCaption?: string
+  facebookCaption?: string
+  storyReminder?: string
+  eventPageUrl?: string
+  djHandles?: string
   notes?: string
   responsible?: string
   facebookEventPublished?: boolean
@@ -386,6 +391,11 @@ function Editor({ item, onClose, onSaved, onDeleted }: { item: ContentItem | nul
   const [materialUrl, setMaterialUrl] = useState(item?.materialUrl || '')
   const [responsible, setResponsible] = useState(item?.responsible || '')
   const [caption, setCaption] = useState(item?.caption || '')
+  const [instagramCaption, setInstagramCaption] = useState(item?.instagramCaption || item?.caption || '')
+  const [facebookCaption, setFacebookCaption] = useState(item?.facebookCaption || '')
+  const [storyReminder, setStoryReminder] = useState(item?.storyReminder || '')
+  const [eventPageUrl, setEventPageUrl] = useState(item?.eventPageUrl || '')
+  const [djHandles, setDjHandles] = useState(item?.djHandles || '')
   const [notes, setNotes] = useState(item?.notes || '')
   const [facebookEventPublished, setFacebookEventPublished] = useState(item?.facebookEventPublished ?? true)
   const [facebookEventUrl, setFacebookEventUrl] = useState(item?.facebookEventUrl || '')
@@ -395,7 +405,7 @@ function Editor({ item, onClose, onSaved, onDeleted }: { item: ContentItem | nul
     eventSubmit.preventDefault()
     setSaving(true)
     try {
-      const payload = { title, scheduledAt: makeIso(date, time), format, status, event, materialUrl, responsible, caption, notes, facebookEventPublished, facebookEventUrl }
+      const payload = { title, scheduledAt: makeIso(date, time), format, status, event, materialUrl, responsible, caption: instagramCaption || caption, instagramCaption, facebookCaption, storyReminder, eventPageUrl, djHandles, notes, facebookEventPublished, facebookEventUrl }
       const response = await fetch(item ? `/api/content-plan/${encodeURIComponent(item.id)}` : '/api/content-plan', {
         method: item ? 'PUT' : 'POST',
         credentials: 'same-origin',
@@ -445,8 +455,15 @@ function Editor({ item, onClose, onSaved, onDeleted }: { item: ContentItem | nul
           </label>
           <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Link do evento no Facebook</span><input value={facebookEventUrl} onChange={(e) => setFacebookEventUrl(e.target.value)} className={field} placeholder='https://facebook.com/events/...' /></label>
           <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Link do material</span><div className='flex gap-2'><input value={materialUrl} onChange={(e) => setMaterialUrl(e.target.value)} className={field} placeholder='Google Drive' />{materialUrl && <a href={materialUrl} target='_blank' rel='noreferrer' className='inline-flex items-center justify-center rounded-lg border px-3' title='Abrir material'><ExternalLink size={16} /></a>}</div></label>
-          <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Legenda</span><textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={5} className={field} /></label>
-          <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Observações</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={field} /></label>
+          <div className='sm:col-span-2 grid gap-3 rounded-xl border bg-muted/20 p-4'>
+            <div><b className='text-sm'>Briefing da publicação</b><p className='text-xs text-muted-foreground'>Informações prontas para copiar, agendar e publicar.</p></div>
+            <label><span className='mb-1 block text-xs font-medium'>Legenda Instagram</span><textarea value={instagramCaption} onChange={(e) => setInstagramCaption(e.target.value)} rows={6} className={field} /></label>
+            <label><span className='mb-1 block text-xs font-medium'>Legenda Facebook</span><textarea value={facebookCaption} onChange={(e) => setFacebookCaption(e.target.value)} rows={6} className={field} /></label>
+            <label><span className='mb-1 block text-xs font-medium'>DJs / @</span><textarea value={djHandles} onChange={(e) => setDjHandles(e.target.value)} rows={3} className={field} placeholder='@dj1 · @dj2 · @dj3' /></label>
+            <label><span className='mb-1 block text-xs font-medium'>Link Saiba mais</span><input value={eventPageUrl} onChange={(e) => setEventPageUrl(e.target.value)} className={field} placeholder='https://www.verdantcwb.com/evento' /></label>
+            <label><span className='mb-1 block text-xs font-medium'>Lembrete para Stories</span><textarea value={storyReminder} onChange={(e) => setStoryReminder(e.target.value)} rows={3} className={field} /></label>
+          </div>
+          <label className='sm:col-span-2'><span className='mb-1 block text-xs font-medium'>Observações internas</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={field} /></label>
         </div>
         <div className='mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4'>
           <div>{item && <Button type='button' variant='destructive' onClick={() => void remove()}><Trash2 size={15} />Excluir</Button>}</div>

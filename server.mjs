@@ -198,6 +198,70 @@ function queueStateMutation(operation) {
   return result
 }
 
+const CONTENT_EVENT_BRIEFS = {
+  'MODO F*NK': {
+    eventPageUrl: 'https://www.verdantcwb.com/modo-funk',
+    djHandles: '@wallasssssssssss · @gabrielpabis · @rafablaky · @dubiongdj',
+    instagramCaption: '💥 MODO F*NK • 22.10 • 22H\n\nQuinta é noite de Pop, Funk e Megafunk na Verdant.\n\n🎧 @wallasssssssssss · @gabrielpabis · @rafablaky · @dubiongdj\n\n📍 Verdant Curitiba — Rua Dr. Claudino dos Santos, 126\n🔞 Entrada somente para maiores de 18 anos.\n\nSaiba mais: www.verdantcwb.com/modo-funk',
+    facebookCaption: 'MODO F*NK acontece quinta, 22/10, a partir das 22h, na Verdant Curitiba, com @wallasssssssssss, @gabrielpabis, @rafablaky e @dubiongdj.\n\n📍 Rua Dr. Claudino dos Santos, 126 — São Francisco, Curitiba/PR\n🔞 Evento para maiores de 18 anos.\n\nMais informações: www.verdantcwb.com/modo-funk',
+    storyReminder: 'Compartilhar nos Stories com sticker de link “Saiba mais” → https://www.verdantcwb.com/modo-funk',
+  },
+  'FRENÉTIKA': {
+    eventPageUrl: 'https://www.verdantcwb.com/frenetika',
+    djHandles: '@dj.rozzini · @liu_rosa · @djmattlovi · @guiquinti · @djfredoofc · @diegosanfierro · @laritssabeat · @cahenardy',
+    instagramCaption: '💥 FRENÉTIKA • 23.10 • 22H\n\nSexta é dia de entrar no modo FRENÉTIKA. Duas pistas, Tribal House, Pop e Funk durante a noite.\n\n🎧 SKY: @dj.rozzini · @liu_rosa · @djmattlovi · @guiquinti\n🎧 LAND: @djfredoofc · @diegosanfierro · @laritssabeat · @cahenardy\n\n📍 Verdant Curitiba — Rua Dr. Claudino dos Santos, 126\n🔞 Entrada somente para maiores de 18 anos.\n\nSaiba mais: www.verdantcwb.com/frenetika',
+    facebookCaption: 'FRENÉTIKA acontece sexta, 23/10, a partir das 22h, na Verdant Curitiba. SKY: @dj.rozzini, @liu_rosa, @djmattlovi e @guiquinti. LAND: @djfredoofc, @diegosanfierro, @laritssabeat e @cahenardy.\n\n📍 Rua Dr. Claudino dos Santos, 126 — São Francisco, Curitiba/PR\n🔞 Evento para maiores de 18 anos.\n\nMais informações: www.verdantcwb.com/frenetika',
+    storyReminder: 'Compartilhar nos Stories com sticker de link “Saiba mais” → https://www.verdantcwb.com/frenetika',
+  },
+  'GOSTOSO': {
+    eventPageUrl: 'https://www.verdantcwb.com/gostoso',
+    djHandles: '@oficialdjzayon · @geymagalhaes_ · @hygorpherrer · @wagnermauricio · @mauriciomperin · @mariobeckman · @lipe_lourenco · @gabrieltrevino_ · @john.wilberr',
+    instagramCaption: '🔥 GOSTOSO • 24.10 • 22H\n\nSábado é noite de GOSTOSO na Verdant. Duas pistas com Tribal House, Pop e Funk.\n\n🎧 SKY: @mauriciomperin · @mariobeckman · @lipe_lourenco · @gabrieltrevino_ · @john.wilberr\n🎧 LAND: @oficialdjzayon · @geymagalhaes_ · @hygorpherrer · @wagnermauricio\n\n📍 Verdant Curitiba — Rua Dr. Claudino dos Santos, 126\n🔞 Entrada somente para maiores de 18 anos.\n\nSaiba mais: www.verdantcwb.com/gostoso',
+    facebookCaption: 'GOSTOSO acontece sábado, 24/10, a partir das 22h, na Verdant Curitiba. SKY com @mauriciomperin, @mariobeckman, @lipe_lourenco, @gabrieltrevino_ e @john.wilberr. LAND com @oficialdjzayon, @geymagalhaes_, @hygorpherrer e @wagnermauricio.\n\n📍 Rua Dr. Claudino dos Santos, 126 — São Francisco, Curitiba/PR\n🔞 Evento para maiores de 18 anos.\n\nMais informações: www.verdantcwb.com/gostoso',
+    storyReminder: 'Compartilhar nos Stories com sticker de link “Saiba mais” → https://www.verdantcwb.com/gostoso',
+  },
+  'RESSAKA': {
+    eventPageUrl: 'https://www.verdantcwb.com/ressaka',
+    djHandles: '@_matzdj · @tejs_gui · @djandregazza · @yasmincarraroh',
+    instagramCaption: '🌈 RESSAKA • 25.10 • 19H\n\nDomingo termina a semana na pista da Verdant com RESSAKA. Pop e Funk para fechar o fim de semana.\n\n🎧 @_matzdj · @tejs_gui · @djandregazza · @yasmincarraroh\n\n📍 Verdant Curitiba — Rua Dr. Claudino dos Santos, 126\n🔞 Entrada somente para maiores de 18 anos.\n\nSaiba mais: www.verdantcwb.com/ressaka',
+    facebookCaption: 'RESSAKA acontece domingo, 25/10, a partir das 19h, na Verdant Curitiba, com @_matzdj, @tejs_gui, @djandregazza e @yasmincarraroh.\n\n📍 Rua Dr. Claudino dos Santos, 126 — São Francisco, Curitiba/PR\n🔞 Evento para maiores de 18 anos.\n\nMais informações: www.verdantcwb.com/ressaka',
+    storyReminder: 'Compartilhar nos Stories com sticker de link “Saiba mais” → https://www.verdantcwb.com/ressaka',
+  },
+  'HALLOWEEN': {
+    eventPageUrl: 'https://www.verdantcwb.com/halloween',
+    djHandles: '',
+    instagramCaption: '🎃 HALLOWEEN • 31.10\n\nSave the date: Halloween na Verdant. Consulte a programação completa na página oficial do evento.\n\n🔞 Entrada somente para maiores de 18 anos.\n\nSaiba mais: www.verdantcwb.com/halloween',
+    facebookCaption: 'Halloween na Verdant • 31/10. Consulte a programação e as informações atualizadas na página oficial do evento.\n\n🔞 Evento para maiores de 18 anos.\n\nMais informações: www.verdantcwb.com/halloween',
+    storyReminder: 'Compartilhar nos Stories com sticker de link “Saiba mais” → https://www.verdantcwb.com/halloween',
+  },
+}
+
+function contentBriefFor(item) {
+  const raw = String(item.event || item.title || '').toUpperCase()
+  const key = Object.keys(CONTENT_EVENT_BRIEFS).find((name) => raw.includes(name))
+  return key ? CONTENT_EVENT_BRIEFS[key] : null
+}
+
+function enrichContentPlan(items) {
+  let changed = false
+  const enriched = items.map((item) => {
+    const brief = contentBriefFor(item)
+    if (!brief) return item
+    const next = {
+      ...item,
+      instagramCaption: item.instagramCaption || item.caption || brief.instagramCaption,
+      facebookCaption: item.facebookCaption || brief.facebookCaption,
+      storyReminder: item.storyReminder || brief.storyReminder,
+      eventPageUrl: item.eventPageUrl || brief.eventPageUrl,
+      djHandles: item.djHandles || brief.djHandles,
+      facebookEventPublished: item.facebookEventPublished ?? true,
+    }
+    if (JSON.stringify(next) !== JSON.stringify(item)) changed = true
+    return next
+  })
+  return { items: enriched, changed }
+}
+
 function validContentPlanItem(value, previous = {}) {
   const formats = new Set(['feed', 'reels', 'stories', 'highlight'])
   const statuses = new Set(['planned', 'ready', 'approval', 'scheduled', 'published', 'waiting', 'progress', 'completed'])
@@ -222,6 +286,11 @@ function validContentPlanItem(value, previous = {}) {
     event: clean('event', 120),
     materialUrl,
     responsible: clean('responsible', 120),
+    instagramCaption: clean('instagramCaption', 12000),
+    facebookCaption: clean('facebookCaption', 12000),
+    storyReminder: clean('storyReminder', 4000),
+    eventPageUrl: clean('eventPageUrl', 2048),
+    djHandles: clean('djHandles', 4000),
     facebookEventPublished: value?.facebookEventPublished === undefined ? Boolean(previous.facebookEventPublished) : value.facebookEventPublished === true,
     facebookEventUrl: clean('facebookEventUrl', 2048),
     caption: clean('caption', 12000),
@@ -1664,8 +1733,10 @@ const server = createServer(async (request, response) => {
     if (url.pathname === '/api/content-plan' && request.method === 'GET') {
       if (!(await requireCapability(request, response, 'business:read'))) return
       response.setHeader('Cache-Control', 'no-store')
-      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
-      return sendJson(response, 200, { items })
+      const stored = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+      const enriched = enrichContentPlan(stored)
+      if (enriched.changed) await writeJsonFile(contentPlanPath, enriched.items)
+      return sendJson(response, 200, { items: enriched.items })
     }
     if (url.pathname === '/api/content-plan' && request.method === 'POST') {
       if (!(await requireCapability(request, response, 'business:write'))) return
