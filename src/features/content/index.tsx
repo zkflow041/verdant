@@ -60,9 +60,6 @@ const eventTone: Record<string, string> = {
   'AGENDA': 'border-fuchsia-400/60',
 }
 
-function isoDate(iso: string) {
-  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
-}
 
 function isoTime(iso: string) {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
