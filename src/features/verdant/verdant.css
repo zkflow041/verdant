@@ -482,3 +482,29 @@
 @media(min-width:640px) {
   .verdant-jobs-fields > .verdant-jobs-choices { grid-column: 1 / -1; }
 }
+
+
+/* Forms overview: compact cards side by side; opened card expands to full width. */
+.verdant-form-card-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.verdant-form-card-grid > .verdant-form-group-accordion {
+  min-width: 0;
+}
+
+.verdant-form-card-grid > .verdant-form-group-accordion[open] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 767px) {
+  .verdant-form-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .verdant-form-card-grid > .verdant-form-group-accordion[open] {
+    grid-column: auto;
+  }
+}
