@@ -83,6 +83,7 @@ export const sidebarData: SidebarData = {
         { title: 'Conteúdo', url: '/verdant/conteudo', icon: PanelsTopLeft },
         { title: 'Escalas', url: '/verdant/escalas', icon: ClipboardList },
         { title: 'Formulários', url: '/verdant/formularios', icon: ClipboardList },
+        { title: 'Listas', url: '/verdant/listas', icon: ClipboardList },
         { title: 'Respostas', url: '/verdant/respostas', icon: ClipboardList },
         { title: 'Cadastros', url: '/verdant/cadastros', icon: Users },
         { title: 'Configurações Verdant', url: '/verdant/configuracoes', icon: Settings },
