@@ -379,6 +379,7 @@ async function seedRequestedTestStaff() {
 }
 
 async function cleanupTeamAndRostersOnce() {
+  if (process.env.NODE_ENV === 'test') return
   const marker = 'cleanupTeamAndRosters20261019'
   if (mysqlPool) {
     const connection = await mysqlPool.getConnection()
