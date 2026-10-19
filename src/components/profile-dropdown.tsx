@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import useDialogState from '@/hooks/use-dialog-state'
 import { useAuthStore } from '@/stores/auth-store'
@@ -16,6 +17,7 @@ import {
 import { SignOutDialog } from '@/components/sign-out-dialog'
 import { CalendarDays, ClipboardList, LayoutDashboard, ListTodo, MessagesSquare, Package, Settings2, Users } from 'lucide-react'
 import { LocalizedText, useLanguage } from '@/context/language-provider'
+import { toast } from 'sonner'
 export function ProfileDropdown() {
   const { translate } = useLanguage()
   const [open, setOpen] = useDialogState()
@@ -23,6 +25,44 @@ export function ProfileDropdown() {
   const username = useAuthStore((state) => state.auth.user?.username)
   const displayName = useAuthStore((state) => state.auth.user?.displayName)
   const avatar = useAuthStore((state) => state.auth.user?.avatar)
+  const user = useAuthStore((state) => state.auth.user)
+  const setUser = useAuthStore((state) => state.auth.setUser)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+
+  async function changePhoto(file?: File) {
+    if (!file || !user) return
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      toast.error('Use uma imagem PNG, JPG ou WEBP.')
+      return
+    }
+    if (file.size > 600 * 1024) {
+      toast.error('A foto deve ter no máximo 600 KB.')
+      return
+    }
+    setUploadingPhoto(true)
+    try {
+      const nextAvatar = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'))
+        reader.readAsDataURL(file)
+      })
+      const response = await fetch('/api/profile', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: displayName || username || 'Usuário', avatar: nextAvatar }),
+      })
+      const result = await response.json() as { profile?: { displayName?: string; avatar?: string }; error?: string }
+      if (!response.ok || !result.profile) throw new Error(result.error || 'Não foi possível atualizar a foto.')
+      setUser({ ...user, displayName: result.profile.displayName || user.displayName, avatar: result.profile.avatar || '' })
+      toast.success('Foto de perfil atualizada.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível atualizar a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
 
   return (
     <>
@@ -37,11 +77,29 @@ export function ProfileDropdown() {
         </DropdownMenuTrigger>
         <DropdownMenuContent className='max-h-[75svh] w-64 overflow-y-auto' align='end' forceMount>
           <DropdownMenuLabel className='font-normal'>
-            <div className='flex flex-col gap-1.5'>
-              <p className='text-sm leading-none font-medium'>{displayName || username || translate('Equipe Verdant')}</p>
-              <p className='text-xs leading-none text-muted-foreground'>
-                {email || translate('Acesso interno')}
-              </p>
+            <div className='flex items-center gap-3'>
+              <Avatar className='h-11 w-11 shrink-0'>
+                <AvatarImage src={avatar || '/images/verdant-heart.webp'} width={256} height={256} alt={displayName || username || 'Perfil'} />
+                <AvatarFallback>{(displayName || username || 'V').slice(0, 1).toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <div className='min-w-0 flex-1'>
+                <p className='truncate text-sm leading-none font-medium'>{displayName || username || translate('Equipe Verdant')}</p>
+                <p className='mt-1 truncate text-xs leading-none text-muted-foreground'>{email || translate('Acesso interno')}</p>
+                <label className='mt-2 inline-flex cursor-pointer text-xs font-medium text-primary hover:underline' onClick={(event) => event.stopPropagation()}>
+                  {uploadingPhoto ? 'Salvando foto…' : 'Trocar foto'}
+                  <input
+                    className='sr-only'
+                    type='file'
+                    accept='image/png,image/jpeg,image/webp'
+                    disabled={uploadingPhoto}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => {
+                      void changePhoto(event.currentTarget.files?.[0])
+                      event.currentTarget.value = ''
+                    }}
+                  />
+                </label>
+              </div>
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
