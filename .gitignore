@@ -12,7 +12,13 @@ dist
 dist-ssr
 *.local
 
-.env
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
 
 # Editor directories and files
 .vscode/*
@@ -30,7 +36,10 @@ dist-ssr
 /coverage
 
 # Inscrições locais de teste nunca devem entrar no Git.
-/storage/verdant.json
+/storage/
+/uploads/
+*.tmp
+*.temp
 
 # Vitest artifacts (browser screenshots/attachments)
 **/__screenshots__/

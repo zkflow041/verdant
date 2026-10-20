@@ -1,8 +1,8 @@
 import { createServer } from 'node:http'
-import { createCipheriv, createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -21,6 +21,8 @@ const chatsPath = process.env.VERDANT_CHATS_FILE || path.join(root, 'storage', '
 const customersPath = process.env.VERDANT_CUSTOMERS_FILE || path.join(root, 'storage', 'customers.json')
 const sessionsPath = process.env.VERDANT_SESSIONS_FILE || path.join(root, 'storage', 'sessions.json')
 const integrationsPath = process.env.VERDANT_INTEGRATIONS_FILE || path.join(root, 'storage', 'integrations.json')
+const socialPostsPath = process.env.VERDANT_SOCIAL_POSTS_FILE || path.join(root, 'storage', 'social-posts.json')
+const socialArtworkDirectory = process.env.VERDANT_SOCIAL_ARTWORKS_DIR || path.join(root, 'storage', 'social-artworks')
 const port = Number(process.env.PORT || 3000)
 const scrypt = promisify(scryptCallback)
 const SESSION_COOKIE = 'verdant_session'
@@ -40,6 +42,8 @@ const ROLE_CAPABILITIES = {
     'preferences:write',
     'team:assignees',
     'team:chat',
+    'social-posts:read',
+    'social-posts:write',
   ]),
   viewer: new Set([
     'business:read',
@@ -47,11 +51,15 @@ const ROLE_CAPABILITIES = {
     'tasks:read',
     'preferences:read',
     'team:assignees',
+    'social-posts:read',
   ]),
 }
 const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
+const SOCIAL_POST_BODY_LIMIT_BYTES = 12 * 1024 * 1024 + 256 * 1024
+const SOCIAL_POST_IMAGE_LIMIT_BYTES = 12 * 1024 * 1024
+const SOCIAL_POST_STATUSES = new Set(['draft', 'pending_approval', 'approved', 'published'])
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
@@ -70,6 +78,7 @@ let stateMutationQueue = Promise.resolve()
 let sessionMutationQueue = Promise.resolve()
 let teamUserMutationQueue = Promise.resolve()
 let chatMutationQueue = Promise.resolve()
+let socialPostMutationQueue = Promise.resolve()
 let mysqlPool = null
 const mysqlConfigured = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].some((key) => Boolean(String(process.env[key] || '').trim()))
 let mysqlStartupState = mysqlConfigured ? 'starting' : 'json'
@@ -82,6 +91,7 @@ function jsonStoreKey(filePath) {
   if (resolved === path.resolve(teamUsersPath)) return 'team_users'
   if (resolved === path.resolve(chatsPath)) return 'team_chats'
   if (resolved === path.resolve(integrationsPath)) return 'integrations'
+  if (resolved === path.resolve(socialPostsPath)) return 'social_posts'
   if (resolved === path.resolve(customersPath)) return 'customers_legacy'
   return ''
 }
@@ -1015,6 +1025,111 @@ async function bodyJson(request, maxBytes = 1_000_000) {
   }
 }
 
+async function bodyBuffer(request, maxBytes) {
+  const declaredSize = Number(request.headers['content-length'] || 0)
+  if (declaredSize > maxBytes) throw requestError('O arquivo excede o limite permitido.', 413)
+  const chunks = []
+  let bodyBytes = 0
+  for await (const chunk of request) {
+    bodyBytes += chunk.length
+    if (bodyBytes > maxBytes) throw requestError('O arquivo excede o limite permitido.', 413)
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+async function multipartFields(request) {
+  const contentType = String(request.headers['content-type'] || '')
+  const boundary = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i)?.slice(1).find(Boolean)?.trim()
+  if (!contentType.toLowerCase().startsWith('multipart/form-data') || !boundary || boundary.length > 200) {
+    throw requestError('Envie os dados como formulário multipart válido.')
+  }
+  const body = await bodyBuffer(request, SOCIAL_POST_BODY_LIMIT_BYTES)
+  const marker = Buffer.from(`--${boundary}`)
+  const fields = {}
+  let image = null
+  let position = body.indexOf(marker)
+  while (position !== -1) {
+    position += marker.length
+    if (body.subarray(position, position + 2).toString() === '--') break
+    if (body.subarray(position, position + 2).toString() !== '\r\n') throw requestError('O arquivo enviado está malformado.')
+    const headersStart = position + 2
+    const contentStart = body.indexOf(Buffer.from('\r\n\r\n'), headersStart)
+    if (contentStart === -1) throw requestError('O arquivo enviado está malformado.')
+    const headers = body.subarray(headersStart, contentStart).toString('utf8')
+    const disposition = headers.match(/content-disposition:\s*form-data;[^\r\n]*/i)?.[0] || ''
+    const fieldName = disposition.match(/(?:^|;)\s*name="([^"]+)"/i)?.[1]
+    if (!fieldName) throw requestError('O arquivo enviado está malformado.')
+    const nextBoundary = body.indexOf(Buffer.concat([Buffer.from('\r\n'), marker]), contentStart + 4)
+    if (nextBoundary === -1) throw requestError('O arquivo enviado está malformado.')
+    const value = body.subarray(contentStart + 4, nextBoundary)
+    const filename = disposition.match(/(?:^|;)\s*filename="([^"]*)"/i)?.[1]
+    if (filename && fieldName !== 'image') throw requestError('Envie o arquivo no campo de arte da publicação.')
+    if (fieldName === 'image' && filename) {
+      if (image) throw requestError('Envie apenas uma arte por publicação.')
+      const declaredMime = headers.match(/content-type:\s*([^\r\n]+)/i)?.[1]?.trim().toLowerCase() || ''
+      image = { buffer: value, declaredMime }
+    } else {
+      fields[fieldName] = value.toString('utf8')
+    }
+    position = nextBoundary + 2
+  }
+  return { fields, image }
+}
+
+function validIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T12:00:00Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+function validateSocialPost(value, previous) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw requestError('Os dados da publicação são inválidos.')
+  const date = String(value.date ?? previous?.date ?? '')
+  const title = String(value.title ?? previous?.title ?? '').trim()
+  const caption = String(value.caption ?? previous?.caption ?? '')
+  const status = String(value.status ?? previous?.status ?? 'draft')
+  const notes = String(value.notes ?? previous?.notes ?? '')
+  if (!validIsoDate(date)) throw requestError('Informe uma data válida para a publicação.')
+  if (!title || title.length > 140) throw requestError('O título interno deve ter entre 1 e 140 caracteres.')
+  if (caption.length > 8000) throw requestError('A legenda pode ter até 8.000 caracteres.')
+  if (notes.length > 3000) throw requestError('As observações podem ter até 3.000 caracteres.')
+  if (!SOCIAL_POST_STATUSES.has(status)) throw requestError('Selecione um status válido para a publicação.')
+  return { date, title, caption, status, notes }
+}
+
+function identifySocialArtwork(image) {
+  if (!image || image.buffer.length === 0) throw requestError('Selecione uma imagem para enviar.')
+  if (image.buffer.length > SOCIAL_POST_IMAGE_LIMIT_BYTES) throw requestError('A arte pode ter até 12 MB.')
+  const isPng = image.buffer.length >= 8 && image.buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  const isJpeg = image.buffer.length >= 3 && image.buffer[0] === 0xff && image.buffer[1] === 0xd8 && image.buffer[2] === 0xff
+  const isWebp = image.buffer.length >= 12 && image.buffer.toString('ascii', 0, 4) === 'RIFF' && image.buffer.toString('ascii', 8, 12) === 'WEBP'
+  const detected = isPng ? { extension: '.png', type: 'image/png' } : isJpeg ? { extension: '.jpg', type: 'image/jpeg' } : isWebp ? { extension: '.webp', type: 'image/webp' } : null
+  if (!detected || image.declaredMime !== detected.type) throw requestError('Envie uma imagem PNG, JPEG ou WebP válida.')
+  return detected
+}
+
+function socialArtworkPath(post) {
+  const match = String(post?.imageFilename || '').match(/^([a-f\d-]{36})\.(png|jpg|webp)$/i)
+  const expectedType = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[match?.[2]?.toLowerCase()]
+  if (!match || post.imageType !== expectedType) return null
+  return path.join(socialArtworkDirectory, post.imageFilename)
+}
+
+async function saveSocialArtwork(image) {
+  const type = identifySocialArtwork(image)
+  await mkdir(socialArtworkDirectory, { recursive: true })
+  const filename = `${randomUUID()}${type.extension}`
+  await writeFile(path.join(socialArtworkDirectory, filename), image.buffer, { flag: 'wx' })
+  return { filename, type: type.type }
+}
+
+function queueSocialPostMutation(operation) {
+  const result = socialPostMutationQueue.then(operation, operation)
+  socialPostMutationQueue = result.catch(() => {})
+  return result
+}
+
 function dateTime(value) {
   if (!value) return Number.NaN
   const text = String(value)
@@ -1453,7 +1568,7 @@ const server = createServer(async (request, response) => {
       const user = await requireCapability(request, response, 'preferences:write')
       if (!user) return
       const value = await bodyJson(request)
-      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
+      const allowedNavigation = new Set(['/', '/tasks', '/apps', '/chats', '/users', '/verdant/agenda', '/verdant/publicacoes', '/verdant/formularios', '/verdant/inscricoes', '/verdant/djs', '/verdant/influencers', '/verdant/configuracoes', '/help-center', '/settings', '/settings/account', '/settings/appearance', '/settings/notifications', '/settings/display'])
       const allowedDashboardWidgets = new Set(['registration-count', 'active-events', 'enabled-forms', 'professionals', 'period-chart', 'recent-registrations', 'list-operation'])
       const hasNavigation = Array.isArray(value?.navigation)
       const hasDashboardWidgets = Array.isArray(value?.dashboardWidgets)
@@ -1514,6 +1629,110 @@ const server = createServer(async (request, response) => {
       await writeJsonFile(integrationsPath, settings)
       response.setHeader('Cache-Control', 'no-store')
       return sendJson(response, 200, { settings: integrationSettingsForAdmin(settings) })
+    }
+    if (url.pathname === '/api/social-posts' && request.method === 'GET') {
+      if (!(await requireCapability(request, response, 'social-posts:read'))) return
+      const from = url.searchParams.get('from')
+      const to = url.searchParams.get('to')
+      if ((from && !validIsoDate(from)) || (to && !validIsoDate(to)) || (from && to && from > to)) {
+        return sendJson(response, 400, { error: 'O intervalo de datas das publicações é inválido.' })
+      }
+      const posts = await readJsonFile(socialPostsPath, [])
+      const items = Array.isArray(posts) ? posts : []
+      const filtered = items
+        .filter((post) => (!from || post.date >= from) && (!to || post.date <= to))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'pt-BR'))
+      response.setHeader('Cache-Control', 'private, no-store')
+      return sendJson(response, 200, { posts: filtered })
+    }
+    if (url.pathname === '/api/social-posts' && request.method === 'POST') {
+      if (!(await requireCapability(request, response, 'social-posts:write'))) return
+      const { fields, image } = await multipartFields(request)
+      const metadata = validateSocialPost(fields)
+      const id = randomUUID()
+      const artwork = image ? await saveSocialArtwork(image) : null
+      const post = {
+        id,
+        ...metadata,
+        imageFilename: artwork?.filename || '',
+        imageType: artwork?.type || '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+      try {
+        await queueSocialPostMutation(async () => {
+          const stored = await readJsonFile(socialPostsPath, [])
+          const posts = Array.isArray(stored) ? stored : []
+          await writeJsonFile(socialPostsPath, [post, ...posts])
+        })
+      } catch (error) {
+        if (artwork) await unlink(path.join(socialArtworkDirectory, artwork.filename)).catch((cleanupError) => {
+          if (cleanupError?.code !== 'ENOENT') throw cleanupError
+        })
+        throw error
+      }
+      return sendJson(response, 201, { post })
+    }
+    const socialPostImageMatch = url.pathname.match(/^\/api\/social-posts\/([a-f0-9-]+)\/image$/i)
+    if (socialPostImageMatch && request.method === 'GET') {
+      if (!(await requireCapability(request, response, 'social-posts:read'))) return
+      const posts = await readJsonFile(socialPostsPath, [])
+      const post = (Array.isArray(posts) ? posts : []).find((item) => item.id === socialPostImageMatch[1])
+      if (!post?.imageFilename) return sendJson(response, 404, { error: 'A arte desta publicação não foi encontrada.' })
+      const artworkPath = socialArtworkPath(post)
+      if (!artworkPath) return sendJson(response, 404, { error: 'A arte desta publicação não foi encontrada.' })
+      const artwork = await readFile(artworkPath).catch((error) => {
+        if (error?.code === 'ENOENT') return null
+        throw error
+      })
+      if (!artwork) return sendJson(response, 404, { error: 'O arquivo da arte não está disponível no armazenamento.' })
+      response.writeHead(200, {
+        'Content-Type': post.imageType,
+        'Content-Length': artwork.length,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      })
+      return response.end(artwork)
+    }
+    const socialPostMatch = url.pathname.match(/^\/api\/social-posts\/([a-f0-9-]+)$/i)
+    if (socialPostMatch && request.method === 'PUT') {
+      if (!(await requireCapability(request, response, 'social-posts:write'))) return
+      const contentType = String(request.headers['content-type'] || '').toLowerCase()
+      const { fields, image } = contentType.startsWith('multipart/form-data')
+        ? await multipartFields(request)
+        : { fields: await bodyJson(request), image: null }
+      const id = socialPostMatch[1]
+      const artwork = image ? await saveSocialArtwork(image) : null
+      let previousArtwork = ''
+      let updated
+      try {
+        updated = await queueSocialPostMutation(async () => {
+          const stored = await readJsonFile(socialPostsPath, [])
+          const posts = Array.isArray(stored) ? stored : []
+          const index = posts.findIndex((item) => item.id === id)
+          if (index === -1) throw requestError('Publicação não encontrada.', 404)
+          const previous = posts[index]
+          const metadata = validateSocialPost(fields, previous)
+          previousArtwork = artwork && previous.imageFilename !== artwork.filename ? socialArtworkPath(previous) || '' : ''
+          const next = {
+            ...previous,
+            ...metadata,
+            ...(artwork ? { imageFilename: artwork.filename, imageType: artwork.type } : {}),
+            updatedAt: new Date().toISOString(),
+          }
+          const nextPosts = [...posts]
+          nextPosts[index] = next
+          await writeJsonFile(socialPostsPath, nextPosts)
+          return next
+        })
+      } catch (error) {
+        if (artwork) await unlink(path.join(socialArtworkDirectory, artwork.filename)).catch((cleanupError) => {
+          if (cleanupError?.code !== 'ENOENT') throw cleanupError
+        })
+        throw error
+      }
+      if (previousArtwork) await unlink(previousArtwork)
+      return sendJson(response, 200, { post: updated })
     }
     if (url.pathname === '/api/public/meta-pixel' && request.method === 'GET') {
       const pixelId = String((await readJsonFile(integrationsPath, {}))?.metaPixelId || '')

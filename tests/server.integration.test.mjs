@@ -673,3 +673,139 @@ test('Admin Master/DEV account has full access and is hidden from the team list 
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+test('social publications persist artwork and enforce viewer/operator permissions', { timeout: 30000 }, async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'verdant-social-posts-test-'))
+  const port = await freePort()
+  const makeHash = (password) => {
+    const salt = randomBytes(16)
+    const derived = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+    return `scrypt$16384$8$1$${salt.toString('hex')}$${derived.toString('hex')}`
+  }
+  const users = [
+    { username: 'social-admin', email: 'social-admin@example.com', role: 'admin', passwordHash: makeHash('social-admin-password-2026') },
+    { username: 'social-operator', email: 'social-operator@example.com', role: 'operator', passwordHash: makeHash('social-operator-password-2026') },
+    { username: 'social-viewer', email: 'social-viewer@example.com', role: 'viewer', passwordHash: makeHash('social-viewer-password-2026') },
+  ]
+  const env = {
+    ...process.env,
+    NODE_ENV: 'test',
+    PORT: String(port),
+    VERDANT_USERS_JSON: JSON.stringify(users),
+    VERDANT_SOCIAL_POSTS_FILE: path.join(directory, 'social-posts.json'),
+    VERDANT_SOCIAL_ARTWORKS_DIR: path.join(directory, 'artworks'),
+    VERDANT_SESSIONS_FILE: path.join(directory, 'sessions.json'),
+  }
+  for (const key of ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
+  const baseUrl = `http://127.0.0.1:${port}`
+  let child
+  const login = async (username, password) => {
+    const response = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+    assert.equal(response.status, 200)
+    return response.headers.get('set-cookie').split(';', 1)[0]
+  }
+  try {
+    child = await startServer(env, port)
+    assert.equal((await fetch(`${baseUrl}/api/social-posts`)).status, 401)
+    const adminCookie = await login('social-admin', 'social-admin-password-2026')
+    const operatorCookie = await login('social-operator', 'social-operator-password-2026')
+    const viewerCookie = await login('social-viewer', 'social-viewer-password-2026')
+
+    const noPosts = await fetch(`${baseUrl}/api/social-posts?from=2026-10-19&to=2026-10-25`, { headers: { Cookie: viewerCookie } })
+    assert.equal(noPosts.status, 200)
+    assert.deepEqual((await noPosts.json()).posts, [])
+
+    const viewerWrite = await fetch(`${baseUrl}/api/social-posts`, {
+      method: 'POST',
+      headers: { Cookie: viewerCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Viewer post' }),
+    })
+    assert.equal(viewerWrite.status, 403)
+    const saveNavigation = await fetch(`${baseUrl}/api/preferences`, {
+      method: 'PUT',
+      headers: { Cookie: operatorCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ navigation: ['/verdant/publicacoes'] }),
+    })
+    assert.equal(saveNavigation.status, 200)
+
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000b49444154789c636000020000050001a5f645400000000049454e44ae426082', 'hex')
+    const create = async (cookie) => {
+      const form = new FormData()
+      form.set('date', '2026-10-20')
+      form.set('title', 'Teaser da semana')
+      form.set('caption', 'Uma legenda da publicação.')
+      form.set('status', 'pending_approval')
+      form.set('notes', 'Revisar chamada final.')
+      form.set('image', new Blob([png], { type: 'image/png' }), 'teaser.png')
+      return fetch(`${baseUrl}/api/social-posts`, { method: 'POST', headers: { Cookie: cookie }, body: form })
+    }
+
+    const createdResponse = await create(operatorCookie)
+    assert.equal(createdResponse.status, 201)
+    const post = (await createdResponse.json()).post
+    assert.equal(post.status, 'pending_approval')
+    assert.equal(post.imageType, 'image/png')
+    assert.equal((await readFile(path.join(directory, 'artworks', post.imageFilename))).equals(png), true)
+
+    const imageWithoutSession = await fetch(`${baseUrl}/api/social-posts/${post.id}/image`)
+    assert.equal(imageWithoutSession.status, 401)
+    const imageResponse = await fetch(`${baseUrl}/api/social-posts/${post.id}/image`, { headers: { Cookie: viewerCookie } })
+    assert.equal(imageResponse.status, 200)
+    assert.equal(imageResponse.headers.get('content-type'), 'image/png')
+    assert.equal(Buffer.from(await imageResponse.arrayBuffer()).equals(png), true)
+
+    const outsideRange = await fetch(`${baseUrl}/api/social-posts?from=2026-10-26&to=2026-11-01`, { headers: { Cookie: viewerCookie } })
+    assert.deepEqual((await outsideRange.json()).posts, [])
+    const invalidRange = await fetch(`${baseUrl}/api/social-posts?from=2026-02-30&to=2026-03-01`, { headers: { Cookie: viewerCookie } })
+    assert.equal(invalidRange.status, 400)
+
+    const updateForm = new FormData()
+    updateForm.set('date', '2026-10-21')
+    updateForm.set('title', 'Teaser aprovado')
+    updateForm.set('caption', 'Legenda atualizada.')
+    updateForm.set('status', 'approved')
+    updateForm.set('notes', '')
+    const update = await fetch(`${baseUrl}/api/social-posts/${post.id}`, { method: 'PUT', headers: { Cookie: operatorCookie }, body: updateForm })
+    assert.equal(update.status, 200)
+    const updatedPost = (await update.json()).post
+    assert.equal(updatedPost.date, '2026-10-21')
+    assert.equal(updatedPost.imageFilename, post.imageFilename)
+
+    const viewerUpdate = await fetch(`${baseUrl}/api/social-posts/${post.id}`, {
+      method: 'PUT',
+      headers: { Cookie: viewerCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'published' }),
+    })
+    assert.equal(viewerUpdate.status, 403)
+
+    const invalidImage = new FormData()
+    invalidImage.set('date', '2026-10-22')
+    invalidImage.set('title', 'Arquivo recusado')
+    invalidImage.set('status', 'draft')
+    invalidImage.set('image', new Blob(['not an image'], { type: 'application/pdf' }), 'fake.pdf')
+    const invalidUpload = await fetch(`${baseUrl}/api/social-posts`, { method: 'POST', headers: { Cookie: adminCookie }, body: invalidImage })
+    assert.equal(invalidUpload.status, 400)
+    const invalidStatus = await fetch(`${baseUrl}/api/social-posts/${post.id}`, {
+      method: 'PUT',
+      headers: { Cookie: operatorCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'unrecognized' }),
+    })
+    assert.equal(invalidStatus.status, 400)
+
+    await stopServer(child)
+    child = await startServer(env, port)
+    const afterRestart = await fetch(`${baseUrl}/api/social-posts?from=2026-10-19&to=2026-10-25`, { headers: { Cookie: viewerCookie } })
+    assert.equal(afterRestart.status, 200)
+    assert.deepEqual((await afterRestart.json()).posts.map((item) => item.id), [post.id])
+    const imageAfterRestart = await fetch(`${baseUrl}/api/social-posts/${post.id}/image`, { headers: { Cookie: viewerCookie } })
+    assert.equal(imageAfterRestart.status, 200)
+    assert.equal(Buffer.from(await imageAfterRestart.arrayBuffer()).equals(png), true)
+  } finally {
+    await stopServer(child)
+    await rm(directory, { recursive: true, force: true })
+  }
+})
