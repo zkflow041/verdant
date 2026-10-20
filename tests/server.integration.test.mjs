@@ -105,6 +105,35 @@ test('DB_PORT alone keeps the server in JSON storage mode', { timeout: 15000 }, 
   }
 })
 
+test('production refuses publication artwork stored inside the deploy directory', { timeout: 10000 }, async () => {
+  const port = await freePort()
+  const env = {
+    ...process.env,
+    NODE_ENV: 'production',
+    PORT: String(port),
+    VERDANT_SOCIAL_ARTWORKS_DIR: path.join(projectRoot, 'storage', 'social-artworks'),
+  }
+  for (const key of ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) delete env[key]
+  const child = spawn(process.execPath, [serverPath], { cwd: projectRoot, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  let logs = ''
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { logs += chunk })
+  child.stderr.setEncoding('utf8').on('data', (chunk) => { logs += chunk })
+  const exited = once(child, 'exit')
+  let timeoutId
+  const result = await Promise.race([
+    exited,
+    new Promise((resolve) => {
+      timeoutId = setTimeout(() => {
+        child.kill('SIGKILL')
+        resolve([null, null])
+      }, 5000)
+    }),
+  ])
+  clearTimeout(timeoutId)
+  assert.equal(result[0], 1)
+  assert.match(logs, /VERDANT_SOCIAL_ARTWORKS_DIR deve apontar para fora do diretório do deploy/)
+})
+
 test('MySQL startup failure keeps the HTTP service available and returns a clear API status', { timeout: 15000 }, async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'verdant-mysql-startup-test-'))
   const port = await freePort()

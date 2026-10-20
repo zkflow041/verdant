@@ -83,6 +83,25 @@ let mysqlPool = null
 const mysqlConfigured = ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].some((key) => Boolean(String(process.env[key] || '').trim()))
 let mysqlStartupState = mysqlConfigured ? 'starting' : 'json'
 
+function assertPersistentSocialStorage() {
+  if (process.env.NODE_ENV !== 'production') return
+  const paths = [['VERDANT_SOCIAL_ARTWORKS_DIR', process.env.VERDANT_SOCIAL_ARTWORKS_DIR]]
+  if (!mysqlConfigured) paths.push(['VERDANT_SOCIAL_POSTS_FILE', process.env.VERDANT_SOCIAL_POSTS_FILE])
+  for (const [name, configuredPath] of paths) {
+    if (!configuredPath || !path.isAbsolute(configuredPath)) {
+      throw new Error(`${name} deve ser configurado com um caminho absoluto persistente em produção.`)
+    }
+    const absolutePath = path.resolve(configuredPath)
+    const relativePath = path.relative(root, absolutePath)
+    if (relativePath === '' || (relativePath !== '..' && !relativePath.startsWith(`..${path.sep}`) && !path.isAbsolute(relativePath))) {
+      throw new Error(`${name} deve apontar para fora do diretório do deploy (${root}).`)
+    }
+    if (absolutePath.split(path.sep).some((segment) => ['hbuilds', 'public_html'].includes(segment.toLowerCase()))) {
+      throw new Error(`${name} não pode apontar para hbuilds/ ou public_html/ da Hostinger.`)
+    }
+  }
+}
+
 function jsonStoreKey(filePath) {
   const resolved = path.resolve(filePath)
   if (resolved === path.resolve(dataPath)) return 'verdant_state'
@@ -245,10 +264,19 @@ async function initializeMySql() {
     ['team_users', teamUsersPath, []],
     ['team_chats', chatsPath, []],
     ['integrations', integrationsPath, {}],
+    ['social_posts', socialPostsPath, []],
   ]
   for (const [key, filePath, fallback] of stores) {
     const [existing] = await mysqlPool.execute('SELECT store_key FROM verdant_app_data WHERE store_key = ?', [key])
     if (!existing.length) {
+      if (key === 'social_posts') {
+        try {
+          await stat(filePath)
+        } catch (error) {
+          if (error?.code === 'ENOENT') continue
+          throw error
+        }
+      }
       const value = await readJsonFileFromDisk(filePath, fallback)
       await mysqlPool.execute('INSERT IGNORE INTO verdant_app_data (store_key, payload) VALUES (?, ?)', [key, JSON.stringify(value)])
     }
@@ -1835,6 +1863,7 @@ const server = createServer(async (request, response) => {
   }
 })
 
+assertPersistentSocialStorage()
 server.listen(port, '0.0.0.0', () => {
   console.log(`Central Verdant disponível na porta ${port} (${mysqlConfigured ? 'MySQL iniciando' : 'JSON'})`)
 })
