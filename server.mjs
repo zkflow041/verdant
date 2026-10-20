@@ -2,10 +2,10 @@ import { testStaffChanges } from './lib/test-staff.mjs'
 import { validateRoster, teamStatus } from './lib/rosters.mjs'
 import { applicationStatuses, registryIdentity, registryPhone, groupRegistryClients, latestTeam, promotedTeam } from './lib/registry.mjs'
 import { createServer } from 'node:http'
-import { createCipheriv, createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { isIP } from 'node:net'
 import { createReadStream } from 'node:fs'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -21,6 +21,10 @@ const seedPath = path.join(root, 'src', 'features', 'verdant', 'seed.json')
 const dataPath = process.env.VERDANT_DATA_FILE || path.join(root, 'storage', 'verdant.json')
 const tasksPath = process.env.VERDANT_TASKS_FILE || path.join(root, 'storage', 'tasks.json')
 const contentPlanPath = process.env.VERDANT_CONTENT_PLAN_FILE || path.join(root, 'storage', 'content-plan.json')
+const contentArtworkDirectory = process.env.VERDANT_CONTENT_ARTWORKS_DIR || path.join(root, 'storage', 'content-artworks')
+const CONTENT_ARTWORK_LIMIT_BYTES = 12 * 1024 * 1024
+const CONTENT_CHANNELS = ['instagram', 'facebook']
+let contentPlanQueue = Promise.resolve()
 const preferencesPath = process.env.VERDANT_PREFERENCES_FILE || path.join(root, 'storage', 'preferences.json')
 const teamUsersPath = process.env.VERDANT_TEAM_USERS_FILE || path.join(root, 'storage', 'team-users.json')
 const chatsPath = process.env.VERDANT_CHATS_FILE || path.join(root, 'storage', 'chats.json')
@@ -241,6 +245,60 @@ function contentBriefFor(item) {
   return key ? CONTENT_EVENT_BRIEFS[key] : null
 }
 
+function queueContentPlan(operation) {
+  const result = contentPlanQueue.then(operation, operation)
+  contentPlanQueue = result.catch(() => {})
+  return result
+}
+
+// Em produção as artes precisam ficar fora do deploy (Hostinger recria hbuilds/ e public_html/).
+function contentArtworkStorageError() {
+  if (process.env.NODE_ENV !== 'production') return ''
+  const configured = process.env.VERDANT_CONTENT_ARTWORKS_DIR
+  if (!configured || !path.isAbsolute(configured)) return 'VERDANT_CONTENT_ARTWORKS_DIR deve ser um caminho absoluto persistente em produção.'
+  const absolute = path.resolve(configured)
+  const relative = path.relative(root, absolute)
+  if (relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))) {
+    return `VERDANT_CONTENT_ARTWORKS_DIR deve apontar para fora do diretório do deploy (${root}).`
+  }
+  if (absolute.split(path.sep).some((segment) => ['hbuilds', 'public_html', 'public', 'dist'].includes(segment.toLowerCase()))) {
+    return 'VERDANT_CONTENT_ARTWORKS_DIR não pode apontar para hbuilds/, public_html/, public/ ou dist/.'
+  }
+  return ''
+}
+
+function identifyContentArtwork(buffer, declaredType) {
+  if (!buffer?.length) throw requestError('Selecione uma imagem para enviar.')
+  if (buffer.length > CONTENT_ARTWORK_LIMIT_BYTES) throw requestError('A arte pode ter até 12 MB.', 413)
+  const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+  const isWebp = buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
+  const detected = isPng ? { extension: '.png', type: 'image/png' } : isJpeg ? { extension: '.jpg', type: 'image/jpeg' } : isWebp ? { extension: '.webp', type: 'image/webp' } : null
+  if (!detected || String(declaredType || '').split(';', 1)[0].trim().toLowerCase() !== detected.type) throw requestError('Envie uma imagem PNG, JPEG ou WebP válida.', 415)
+  return detected
+}
+
+function contentArtworkPath(item) {
+  const match = String(item?.imageFilename || '').match(/^([a-f\d-]{36})\.(png|jpg|webp)$/i)
+  const expectedType = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[match?.[2]?.toLowerCase()]
+  if (!match || item.imageType !== expectedType) return null
+  return path.join(contentArtworkDirectory, item.imageFilename)
+}
+
+async function removeContentArtworkFile(item) {
+  const file = contentArtworkPath(item)
+  if (file) await unlink(file).catch((error) => { if (error?.code !== 'ENOENT') throw error })
+}
+
+function contentChannelsFor(value, previous = {}) {
+  const requested = Array.isArray(value?.channels) ? value.channels : Array.isArray(previous?.channels) ? previous.channels : null
+  if (requested) return CONTENT_CHANNELS.filter((channel) => requested.includes(channel))
+  const inferred = []
+  if (String(value?.instagramCaption ?? previous?.instagramCaption ?? value?.caption ?? previous?.caption ?? '').trim()) inferred.push('instagram')
+  if (String(value?.facebookCaption ?? previous?.facebookCaption ?? '').trim()) inferred.push('facebook')
+  return inferred
+}
+
 function enrichContentPlan(items) {
   let changed = false
   const enriched = items.map((item) => {
@@ -294,6 +352,9 @@ function validContentPlanItem(value, previous = {}) {
     facebookEventUrl: clean('facebookEventUrl', 2048),
     caption: clean('caption', 12000),
     notes: clean('notes', 4000),
+    channels: contentChannelsFor(value, previous),
+    imageFilename: previous.imageFilename || '',
+    imageType: previous.imageType || '',
     createdAt: previous.createdAt || now,
     updatedAt: now,
   }
@@ -1230,6 +1291,18 @@ function publicFormData(state, slug) {
   return { key, description: state.formDescriptions?.[key] || '', logo: state.formLogos?.[key] || '', events, forms: configs, people }
 }
 
+async function bodyBuffer(request, maxBytes) {
+  if (Number(request.headers['content-length'] || 0) > maxBytes) throw requestError('A arte pode ter até 12 MB.', 413)
+  const chunks = []
+  let bodyBytes = 0
+  for await (const chunk of request) {
+    bodyBytes += chunk.length
+    if (bodyBytes > maxBytes) throw requestError('A arte pode ter até 12 MB.', 413)
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
 async function bodyJson(request, maxBytes = 1_000_000) {
   const chunks = []
   let bodyBytes = 0
@@ -1713,37 +1786,109 @@ const server = createServer(async (request, response) => {
     if (url.pathname === '/api/content-plan' && request.method === 'GET') {
       if (!(await requireCapability(request, response, 'business:read'))) return
       response.setHeader('Cache-Control', 'no-store')
-      const stored = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
-      const enriched = enrichContentPlan(stored)
-      if (enriched.changed) await writeJsonFile(contentPlanPath, enriched.items)
-      return sendJson(response, 200, { items: enriched.items })
+      const items = await queueContentPlan(async () => {
+        const stored = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+        const enriched = enrichContentPlan(stored)
+        if (enriched.changed) await writeJsonFile(contentPlanPath, enriched.items)
+        return enriched.items
+      })
+      return sendJson(response, 200, { items: items.map((item) => ({ ...item, channels: contentChannelsFor(item), imageUrl: contentArtworkPath(item) ? `/api/content-plan/${encodeURIComponent(item.id)}/image` : '' })) })
     }
     if (url.pathname === '/api/content-plan' && request.method === 'POST') {
       if (!(await requireCapability(request, response, 'business:write'))) return
       const value = await bodyJson(request, 20_000)
-      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
       const item = validContentPlanItem(value)
-      await writeJsonFile(contentPlanPath, [...items, item])
+      await queueContentPlan(async () => {
+        const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+        await writeJsonFile(contentPlanPath, [...items, item])
+      })
       return sendJson(response, 201, item)
+    }
+    const contentImageMatch = url.pathname.match(/^\/api\/content-plan\/([^/]+)\/image$/)
+    if (contentImageMatch && request.method === 'GET') {
+      if (!(await requireCapability(request, response, 'business:read'))) return
+      const id = decodeURIComponent(contentImageMatch[1])
+      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+      const artworkPath = contentArtworkPath(items.find((item) => item.id === id))
+      const artwork = artworkPath ? await readFile(artworkPath).catch((error) => { if (error?.code === 'ENOENT') return null; throw error }) : null
+      if (!artwork) return sendJson(response, 404, { error: 'A arte desta publicação não foi encontrada.' })
+      const type = items.find((item) => item.id === id).imageType
+      response.writeHead(200, { 'Content-Type': type, 'Content-Length': artwork.length, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline' })
+      return response.end(artwork)
+    }
+    if (contentImageMatch && request.method === 'PUT') {
+      if (!(await requireCapability(request, response, 'business:write'))) return
+      const storageError = contentArtworkStorageError()
+      if (storageError) { console.error(storageError); return sendJson(response, 503, { error: 'O armazenamento de artes não está configurado com segurança neste ambiente.' }) }
+      const id = decodeURIComponent(contentImageMatch[1])
+      const buffer = await bodyBuffer(request, CONTENT_ARTWORK_LIMIT_BYTES)
+      const type = identifyContentArtwork(buffer, request.headers['content-type'])
+      const filename = `${randomUUID()}${type.extension}`
+      await mkdir(contentArtworkDirectory, { recursive: true })
+      await writeFile(path.join(contentArtworkDirectory, filename), buffer, { flag: 'wx' })
+      let previous
+      let updated
+      try {
+        updated = await queueContentPlan(async () => {
+          const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+          const index = items.findIndex((item) => item.id === id)
+          if (index < 0) throw requestError('Publicação não encontrada.', 404)
+          previous = items[index]
+          const next = [...items]
+          next[index] = { ...previous, imageFilename: filename, imageType: type.type, updatedAt: new Date().toISOString() }
+          await writeJsonFile(contentPlanPath, next)
+          return next[index]
+        })
+      } catch (error) {
+        await unlink(path.join(contentArtworkDirectory, filename)).catch(() => {})
+        throw error
+      }
+      await removeContentArtworkFile(previous)
+      return sendJson(response, 200, { ...updated, imageUrl: `/api/content-plan/${encodeURIComponent(id)}/image` })
+    }
+    if (contentImageMatch && request.method === 'DELETE') {
+      if (!(await requireCapability(request, response, 'business:write'))) return
+      const id = decodeURIComponent(contentImageMatch[1])
+      let previous
+      const updated = await queueContentPlan(async () => {
+        const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+        const index = items.findIndex((item) => item.id === id)
+        if (index < 0) throw requestError('Publicação não encontrada.', 404)
+        previous = items[index]
+        const next = [...items]
+        next[index] = { ...previous, imageFilename: '', imageType: '', updatedAt: new Date().toISOString() }
+        await writeJsonFile(contentPlanPath, next)
+        return next[index]
+      })
+      await removeContentArtworkFile(previous)
+      return sendJson(response, 200, { ...updated, imageUrl: '' })
     }
     if (url.pathname.startsWith('/api/content-plan/') && request.method === 'PUT') {
       if (!(await requireCapability(request, response, 'business:write'))) return
       const id = decodeURIComponent(url.pathname.slice('/api/content-plan/'.length))
       const value = await bodyJson(request, 20_000)
-      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
-      const index = items.findIndex((item) => item.id === id)
-      if (index < 0) return sendJson(response, 404, { error: 'Publicação não encontrada.' })
-      const next = [...items]
-      next[index] = validContentPlanItem(value, items[index])
-      await writeJsonFile(contentPlanPath, next)
-      return sendJson(response, 200, next[index])
+      const saved = await queueContentPlan(async () => {
+        const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+        const index = items.findIndex((item) => item.id === id)
+        if (index < 0) throw requestError('Publicação não encontrada.', 404)
+        const next = [...items]
+        next[index] = validContentPlanItem(value, items[index])
+        await writeJsonFile(contentPlanPath, next)
+        return next[index]
+      })
+      return sendJson(response, 200, { ...saved, imageUrl: contentArtworkPath(saved) ? `/api/content-plan/${encodeURIComponent(id)}/image` : '' })
     }
     if (url.pathname.startsWith('/api/content-plan/') && request.method === 'DELETE') {
       if (!(await requireCapability(request, response, 'business:write'))) return
       const id = decodeURIComponent(url.pathname.slice('/api/content-plan/'.length))
-      const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
-      if (!items.some((item) => item.id === id)) return sendJson(response, 404, { error: 'Publicação não encontrada.' })
-      await writeJsonFile(contentPlanPath, items.filter((item) => item.id !== id))
+      const removed = await queueContentPlan(async () => {
+        const items = await readJsonFile(contentPlanPath, INITIAL_CONTENT_PLAN)
+        const target = items.find((item) => item.id === id)
+        if (!target) throw requestError('Publicação não encontrada.', 404)
+        await writeJsonFile(contentPlanPath, items.filter((item) => item.id !== id))
+        return target
+      })
+      await removeContentArtworkFile(removed)
       return sendJson(response, 200, { ok: true })
     }
     if (url.pathname === '/api/preferences' && request.method === 'GET') {

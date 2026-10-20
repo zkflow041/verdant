@@ -51,6 +51,7 @@ import { Route as AuthenticatedVerdantFormulariosRouteImport } from './routes/_a
 import { Route as AuthenticatedVerdantInfluencersRouteImport } from './routes/_authenticated/verdant/influencers'
 import { Route as AuthenticatedVerdantInscricoesRouteImport } from './routes/_authenticated/verdant/inscricoes'
 import { Route as AuthenticatedVerdantListasRouteImport } from './routes/_authenticated/verdant/listas'
+import { Route as AuthenticatedVerdantPublicacoesRouteImport } from './routes/_authenticated/verdant/publicacoes'
 import { Route as AuthenticatedVerdantRespostasRouteImport } from './routes/_authenticated/verdant/respostas'
 import { Route as ClerkauthSignInRouteImport } from './routes/clerk/(auth)/sign-in'
 import { Route as ClerkauthSignUpRouteImport } from './routes/clerk/(auth)/sign-up'
@@ -234,11 +235,12 @@ const AuthenticatedVerdantConfiguracoesRoute =
     path: '/verdant/configuracoes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedVerdantConteudoRoute = AuthenticatedVerdantConteudoRouteImport.update({
-  id: '/verdant/conteudo',
-  path: '/verdant/conteudo',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedVerdantConteudoRoute =
+  AuthenticatedVerdantConteudoRouteImport.update({
+    id: '/verdant/conteudo',
+    path: '/verdant/conteudo',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVerdantDjsRoute = AuthenticatedVerdantDjsRouteImport.update({
   id: '/verdant/djs',
   path: '/verdant/djs',
@@ -272,6 +274,24 @@ const AuthenticatedVerdantInscricoesRoute =
   AuthenticatedVerdantInscricoesRouteImport.update({
     id: '/verdant/inscricoes',
     path: '/verdant/inscricoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVerdantListasRoute =
+  AuthenticatedVerdantListasRouteImport.update({
+    id: '/verdant/listas',
+    path: '/verdant/listas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVerdantPublicacoesRoute =
+  AuthenticatedVerdantPublicacoesRouteImport.update({
+    id: '/verdant/publicacoes',
+    path: '/verdant/publicacoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVerdantRespostasRoute =
+  AuthenticatedVerdantRespostasRouteImport.update({
+    id: '/verdant/respostas',
+    path: '/verdant/respostas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const ClerkauthSignInRoute = ClerkauthSignInRouteImport.update({
@@ -325,6 +345,7 @@ export interface FileRoutesByFullPath {
   '/verdant/influencers': typeof AuthenticatedVerdantInfluencersRoute
   '/verdant/inscricoes': typeof AuthenticatedVerdantInscricoesRoute
   '/verdant/listas': typeof AuthenticatedVerdantListasRoute
+  '/verdant/publicacoes': typeof AuthenticatedVerdantPublicacoesRoute
   '/verdant/respostas': typeof AuthenticatedVerdantRespostasRoute
   '/clerk/sign-in': typeof ClerkauthSignInRoute
   '/clerk/sign-up': typeof ClerkauthSignUpRoute
@@ -369,6 +390,7 @@ export interface FileRoutesByTo {
   '/verdant/influencers': typeof AuthenticatedVerdantInfluencersRoute
   '/verdant/inscricoes': typeof AuthenticatedVerdantInscricoesRoute
   '/verdant/listas': typeof AuthenticatedVerdantListasRoute
+  '/verdant/publicacoes': typeof AuthenticatedVerdantPublicacoesRoute
   '/verdant/respostas': typeof AuthenticatedVerdantRespostasRoute
   '/clerk/sign-in': typeof ClerkauthSignInRoute
   '/clerk/sign-up': typeof ClerkauthSignUpRoute
@@ -418,6 +440,7 @@ export interface FileRoutesById {
   '/_authenticated/verdant/influencers': typeof AuthenticatedVerdantInfluencersRoute
   '/_authenticated/verdant/inscricoes': typeof AuthenticatedVerdantInscricoesRoute
   '/_authenticated/verdant/listas': typeof AuthenticatedVerdantListasRoute
+  '/_authenticated/verdant/publicacoes': typeof AuthenticatedVerdantPublicacoesRoute
   '/_authenticated/verdant/respostas': typeof AuthenticatedVerdantRespostasRoute
   '/clerk/(auth)/sign-in': typeof ClerkauthSignInRoute
   '/clerk/(auth)/sign-up': typeof ClerkauthSignUpRoute
@@ -465,6 +488,7 @@ export interface FileRouteTypes {
     | '/verdant/influencers'
     | '/verdant/inscricoes'
     | '/verdant/listas'
+    | '/verdant/publicacoes'
     | '/verdant/respostas'
     | '/clerk/sign-in'
     | '/clerk/sign-up'
@@ -509,6 +533,7 @@ export interface FileRouteTypes {
     | '/verdant/influencers'
     | '/verdant/inscricoes'
     | '/verdant/listas'
+    | '/verdant/publicacoes'
     | '/verdant/respostas'
     | '/clerk/sign-in'
     | '/clerk/sign-up'
@@ -557,6 +582,7 @@ export interface FileRouteTypes {
     | '/_authenticated/verdant/influencers'
     | '/_authenticated/verdant/inscricoes'
     | '/_authenticated/verdant/listas'
+    | '/_authenticated/verdant/publicacoes'
     | '/_authenticated/verdant/respostas'
     | '/clerk/(auth)/sign-in'
     | '/clerk/(auth)/sign-up'
@@ -884,6 +910,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVerdantListasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/verdant/publicacoes': {
+      id: '/_authenticated/verdant/publicacoes'
+      path: '/verdant/publicacoes'
+      fullPath: '/verdant/publicacoes'
+      preLoaderRoute: typeof AuthenticatedVerdantPublicacoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/verdant/respostas': {
       id: '/_authenticated/verdant/respostas'
       path: '/verdant/respostas'
@@ -953,6 +986,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedVerdantInfluencersRoute: typeof AuthenticatedVerdantInfluencersRoute
   AuthenticatedVerdantInscricoesRoute: typeof AuthenticatedVerdantInscricoesRoute
   AuthenticatedVerdantListasRoute: typeof AuthenticatedVerdantListasRoute
+  AuthenticatedVerdantPublicacoesRoute: typeof AuthenticatedVerdantPublicacoesRoute
   AuthenticatedVerdantRespostasRoute: typeof AuthenticatedVerdantRespostasRoute
   AuthenticatedAppsIndexRoute: typeof AuthenticatedAppsIndexRoute
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
@@ -969,13 +1003,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedVerdantCadastrosRoute: AuthenticatedVerdantCadastrosRoute,
   AuthenticatedVerdantConfiguracoesRoute:
     AuthenticatedVerdantConfiguracoesRoute,
-  AuthenticatedVerdantConteudoRoute,
+  AuthenticatedVerdantConteudoRoute: AuthenticatedVerdantConteudoRoute,
   AuthenticatedVerdantDjsRoute: AuthenticatedVerdantDjsRoute,
   AuthenticatedVerdantEscalasRoute: AuthenticatedVerdantEscalasRoute,
   AuthenticatedVerdantExportacoesRoute: AuthenticatedVerdantExportacoesRoute,
   AuthenticatedVerdantFormulariosRoute: AuthenticatedVerdantFormulariosRoute,
   AuthenticatedVerdantInfluencersRoute: AuthenticatedVerdantInfluencersRoute,
   AuthenticatedVerdantInscricoesRoute: AuthenticatedVerdantInscricoesRoute,
+  AuthenticatedVerdantListasRoute: AuthenticatedVerdantListasRoute,
+  AuthenticatedVerdantPublicacoesRoute: AuthenticatedVerdantPublicacoesRoute,
+  AuthenticatedVerdantRespostasRoute: AuthenticatedVerdantRespostasRoute,
   AuthenticatedAppsIndexRoute: AuthenticatedAppsIndexRoute,
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,

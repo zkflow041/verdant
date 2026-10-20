@@ -9,7 +9,7 @@
     "start": "node server.mjs",
     "auth:hash": "node scripts/hash-password.mjs",
     "lint": "eslint .",
-    "test:server": "node tests/server.integration.test.mjs && node lib/public-form-meta.test.mjs && node lib/registry.test.mjs && node lib/rosters.test.mjs",
+    "test:server": "node tests/server.integration.test.mjs && node tests/content-plan.integration.test.mjs && node lib/public-form-meta.test.mjs && node lib/registry.test.mjs && node lib/rosters.test.mjs",
     "preview": "vite preview",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
