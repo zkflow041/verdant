@@ -62,7 +62,7 @@ const SOCIAL_POST_IMAGE_LIMIT_BYTES = 12 * 1024 * 1024
 const SOCIAL_POST_STATUSES = new Set(['draft', 'pending_approval', 'approved', 'published'])
 const loginAttempts = new Map()
 const submissionAttempts = new Map()
-const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
+const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://www.verdantcwb.com'
 const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO' }
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',

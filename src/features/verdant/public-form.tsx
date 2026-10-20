@@ -278,7 +278,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
         )}
       </div>
       <footer className='verdant-public-foot'>
-        <div className='verdant-public-legal'><span>{<LocalizedText text={"© Verdant Curitiba · Direitos reservados"} />}</span><nav aria-label='Links legais'><a href='https://verdantcwb.com/politica-de-privacidade.html' target='_blank' rel='noreferrer'>{<LocalizedText text={"Privacidade"} />}</a><a href='https://verdantcwb.com/termos-de-uso.html' target='_blank' rel='noreferrer'>{<LocalizedText text={"Termos de uso"} />}</a><a href='https://verdantcwb.com/exclusao-de-dados.html' target='_blank' rel='noreferrer'>{<LocalizedText text={"Exclusão de dados"} />}</a></nav></div>
+        <div className='verdant-public-legal'><span>{<LocalizedText text={"© Verdant Curitiba · Direitos reservados"} />}</span><nav aria-label='Links legais'><a href='https://www.verdantcwb.com/politica-de-privacidade.html' target='_blank' rel='noreferrer'>{<LocalizedText text={"Privacidade"} />}</a><a href='https://www.verdantcwb.com/termos-de-uso.html' target='_blank' rel='noreferrer'>{<LocalizedText text={"Termos de uso"} />}</a><a href='https://www.verdantcwb.com/exclusao-de-dados.html' target='_blank' rel='noreferrer'>{<LocalizedText text={"Exclusão de dados"} />}</a></nav></div>
         <a className='verdant-public-scope' href='https://www.instagram.com/scope.deal' target='_blank' rel='noreferrer' aria-label='Desenvolvido por Scope Deal no Instagram'><span>{<LocalizedText text={"Desenvolvido por"} />}</span><img src='/images/scope-connect-colorida.webp' width={512} height={139} loading='lazy' decoding='async' alt='Scope Connect' /></a>
       </footer>
     </PublicShell>
