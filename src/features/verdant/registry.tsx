@@ -50,6 +50,7 @@ const statuses = {
   rejected: 'Não selecionado',
 }
 const teamStatuses = {pending:'Pendente de avaliação',active:'Ativo',inactive:'Inativo'}
+const weekDays = ['Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
 const roles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro']
 const date = (value?: string) =>
   value && !Number.isNaN(Date.parse(value))
@@ -97,6 +98,9 @@ export function RegistryPage({
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState<RecordRow | null>(null)
   const [showTools, setShowTools] = useState(false)
+  const [editing, setEditing] = useState<RecordRow | null>(null)
+  const [editRoles, setEditRoles] = useState<string[]>([])
+  const [editDays, setEditDays] = useState<string[]>([])
   const csvInput = useRef<HTMLInputElement>(null)
   const [importMessage, setImportMessage] = useState('')
   async function importTeamCsv(file?: File) {
@@ -225,8 +229,37 @@ export function RegistryPage({
       setRevision(value=>value+1)
     } catch(cause) {setError((cause as Error).message)} finally {setBusy(false)}
   }
+  function startEdit(row: RecordRow) {
+    setEditing(row)
+    setEditRoles(row.roles || [])
+    setEditDays(row.availability || [])
+  }
+  async function saveEdit() {
+    if (!editing) return
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/registry/team/${encodeURIComponent(editing.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roles: editRoles, availability: editDays }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível salvar o cadastro.')
+      setSelected((current) => (current?.id === editing.id ? { ...current, ...payload.record } : current))
+      setEditing(null)
+      setRevision((value) => value + 1)
+    } catch (cause) {
+      setError((cause as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  function toggle(list: string[], value: string) {
+    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
+  }
   function teamActions(row: RecordRow) {
-    return <select aria-label={`Status de ${row.name}`} value={row.status || 'pending'} disabled={busy || !admin} onChange={e=>void updateTeamStatus(row,e.target.value)}>{Object.entries(teamStatuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
+    return <div className='registry-actions'><select aria-label={`Status de ${row.name}`} value={row.status || 'pending'} disabled={busy || !admin} onChange={e=>void updateTeamStatus(row,e.target.value)}>{Object.entries(teamStatuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>{admin && <Button size='sm' variant='outline' disabled={busy} onClick={() => startEdit(row)}>Editar função</Button>}</div>
   }
   function candidateActions(row: RecordRow) {
     return (
@@ -530,7 +563,36 @@ export function RegistryPage({
           )}
         </>
       )}
-      <Dialog
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null) }}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Editar {editing?.name}</DialogTitle>
+            <DialogDescription>Adicione ou troque funções e dias disponíveis.</DialogDescription>
+          </DialogHeader>
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Funções</legend>
+            {roles.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editRoles.includes(item)} onChange={() => setEditRoles((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Dias disponíveis</legend>
+            {weekDays.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editDays.includes(item)} onChange={() => setEditDays((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <div className='flex justify-end gap-2'>
+            <Button variant='outline' onClick={() => setEditing(null)}>Cancelar</Button>
+            <Button disabled={busy || !editRoles.length || !editDays.length} onClick={() => void saveEdit()}>Salvar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>      <Dialog
         open={Boolean(selected)}
         onOpenChange={(open) => {
           if (!open) setSelected(null)
