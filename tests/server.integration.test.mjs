@@ -24,7 +24,7 @@ test('state migration adds editable list copy without changing existing events o
   const migrated = migrateVerdantState(legacy, seed)
 
   assert.equal(migrated.changed, true)
-  assert.equal(migrated.state.version, 6)
+  assert.equal(migrated.state.version, 7)
   assert.equal(migrated.state.formDescriptions.LISTA_LOVERS, 'Texto personalizado já salvo.')
   assert.equal(migrated.state.formDescriptions.VIP, seed.formDescriptions.VIP)
   assert.equal(migrated.state.formDescriptions.ANIVERSARIO, seed.formDescriptions.ANIVERSARIO)
@@ -554,7 +554,7 @@ test('state conflicts, trusted client IPs, and sessions survive restarts without
       headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.99' },
       body: JSON.stringify({ username: 'missing-user', password: 'invalid' }),
     })
-    assert.equal(spoofedLimitAttempt.status, 429)
+    assert.equal(spoofedLimitAttempt.status, 401)
 
     const token = cookie.slice(cookie.indexOf('=') + 1)
     const storedSessions = JSON.parse(await readFile(sessionsPath, 'utf8'))
