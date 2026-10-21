@@ -17,6 +17,9 @@ const allowedRoles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombe
 const allowedDays = ['Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
 
 function parseCsv(text: string) {
+  text = text.replace(/^\uFEFF/, '')
+  const firstLine = text.split(/\r?\n/, 1)[0] || ''
+  const delimiter = [';', '\t', ','].reduce((best, item) => (firstLine.split(item).length > firstLine.split(best).length ? item : best), ',')
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''
@@ -28,7 +31,7 @@ function parseCsv(text: string) {
       index += 1
     } else if (char === '"') {
       quoted = !quoted
-    } else if (!quoted && char === ',') {
+    } else if (!quoted && char === delimiter) {
       row.push(cell)
       cell = ''
     } else if (!quoted && (char === '\n' || char === '\r')) {
@@ -60,14 +63,14 @@ function brazilTimestamp(value: string) {
 function prepareImport(text: string) {
   const [header = [], ...rows] = parseCsv(text)
   const columns = header.map(normalizedHeader)
-  const findColumn = (part: string) => columns.findIndex((value) => value.includes(part))
-  const dateIndex = findColumn('carimbo de data')
-  const nameIndex = findColumn('nome completo')
-  const phoneIndex = findColumn('telefone de contato')
-  const daysIndex = findColumn('selecione os dias')
-  const roleIndex = findColumn('selecione o setor')
+  const findColumn = (...parts: string[]) => columns.findIndex((value) => parts.some((part) => value.includes(part)))
+  const dateIndex = findColumn('carimbo', 'data de cadastro', 'data')
+  const nameIndex = findColumn('nome')
+  const phoneIndex = findColumn('telefone', 'whatsapp', 'celular')
+  const daysIndex = findColumn('dias', 'disponibilidade')
+  const roleIndex = findColumn('setor', 'funcao', 'cargo', 'area')
   if ([nameIndex, phoneIndex, daysIndex, roleIndex].some((index) => index < 0)) {
-    throw new Error('A planilha precisa conter Nome completo, Telefone de contato, disponibilidade e setor.')
+    throw new Error('A planilha precisa ter as colunas: Nome, Telefone/WhatsApp, Dias disponíveis e Setor/Função.')
   }
   const people = new Map<string, { name: string; whatsapp: string; roles: string[]; availability: string[]; createdAt?: string }>()
   for (const values of rows) {
@@ -76,11 +79,12 @@ function prepareImport(text: string) {
     if (!name || !whatsapp) continue
     const key = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()}|${whatsapp}`
     const person = people.get(key) || { name, whatsapp, roles: [], availability: [] }
-    const role = (values[roleIndex] || '').trim()
-    if (allowedRoles.includes(role) && !person.roles.includes(role)) person.roles.push(role)
+    for (const role of allowedRoles) {
+      if (normalizedHeader(values[roleIndex] || '').includes(normalizedHeader(role)) && !person.roles.includes(role)) person.roles.push(role)
+    }
     const dayText = values[daysIndex] || ''
     for (const day of allowedDays) {
-      if (dayText.includes(day) && !person.availability.includes(day)) person.availability.push(day)
+      if (normalizedHeader(dayText).includes(normalizedHeader(day.replace('-feira',''))) && !person.availability.includes(day)) person.availability.push(day)
     }
     const timestamp = dateIndex >= 0 ? brazilTimestamp(values[dateIndex] || '') : undefined
     if (timestamp && (!person.createdAt || timestamp > person.createdAt)) person.createdAt = timestamp
@@ -108,14 +112,20 @@ function TeamRegistrationsContent() {
     try {
       const records = prepareImport(await file.text())
       if (!records.length) throw new Error('Nenhum cadastro válido foi encontrado na planilha.')
-      const response = await fetch('/api/team-registrations/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ records }),
-      })
-      const result = (await response.json()) as { imported?: number; skipped?: number; error?: string }
-      if (!response.ok) throw new Error(result.error || 'Não foi possível importar a planilha.')
-      setImportResult(`${result.imported || 0} cadastros importados; ${result.skipped || 0} duplicados ignorados. Chaves Pix ficam pendentes de atualização.`)
+      let imported = 0
+      let skipped = 0
+      for (let start = 0; start < records.length; start += 400) {
+        const response = await fetch('/api/team-registrations/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ records: records.slice(start, start + 400) }),
+        })
+        const result = (await response.json()) as { imported?: number; skipped?: number; error?: string }
+        if (!response.ok) throw new Error(result.error || 'Não foi possível importar a planilha.')
+        imported += result.imported || 0
+        skipped += result.skipped || 0
+      }
+      setImportResult(`${imported} cadastros importados; ${skipped} duplicados ignorados. Chaves Pix ficam pendentes de atualização.`)
       await load()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Falha ao importar a planilha.')
