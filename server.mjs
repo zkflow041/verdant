@@ -2026,6 +2026,46 @@ const server = createServer(async (request, response) => {
       }
       return sendJson(response, 201, { ok: true })
     }
+    if (request.method === 'POST' && url.pathname === '/api/team-registrations/import') {
+      if (!(await requireCapability(request, response, 'team:manage'))) return
+      const payload = await bodyJson(request, 512_000)
+      if (!payload || !Array.isArray(payload.records) || payload.records.length > 500) return sendJson(response, 400, { error: 'Envie até 500 cadastros por importação.' })
+      const records = payload.records.map((row) => {
+        const fields = validateJobApplication(row, normalizeBrazilWhatsapp)
+        if (!fields.roles.length || !fields.availability.length) throw requestError('Cada pessoa precisa ter função e disponibilidade válidas.', 400)
+        const parsedDate = typeof row.createdAt === 'string' ? Date.parse(row.createdAt) : NaN
+        return { id: `team-${randomBytes(16).toString('hex')}`, ...fields, pixKey: '', createdAt: Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : new Date().toISOString(), source: 'legacy-import' }
+      })
+      let existing
+      if (mysqlPool) {
+        const [rows] = await mysqlPool.query('SELECT payload FROM verdant_team_registrations')
+        existing = rows.map((row) => JSON.parse(row.payload))
+      } else {
+        existing = await readJsonFile(teamRegistrationsPath, [])
+      }
+      const identities = new Set(existing.map(registryIdentity))
+      const imported = records.filter((row) => {
+        const key = registryIdentity(row)
+        if (identities.has(key)) return false
+        identities.add(key)
+        return true
+      })
+      if (mysqlPool) {
+        for (const row of imported) await mysqlPool.execute('INSERT INTO verdant_team_registrations (id, created_at, payload) VALUES (?, ?, ?)', [row.id, row.createdAt, JSON.stringify(row)])
+      } else if (imported.length) {
+        const operation = teamRegistrationQueue.then(async () => {
+          const applications = await readJsonFile(teamRegistrationsPath, [])
+          const current = new Set(applications.map(registryIdentity))
+          const fresh = imported.filter((row) => !current.has(registryIdentity(row)))
+          await writeJsonFile(teamRegistrationsPath, [...fresh, ...applications])
+          return fresh.length
+        })
+        teamRegistrationQueue = operation.catch(() => {})
+        const inserted = await operation
+        return sendJson(response, 200, { ok: true, imported: inserted, skipped: records.length - inserted })
+      }
+      return sendJson(response, 200, { ok: true, imported: imported.length, skipped: records.length - imported.length })
+    }
     if (request.method === 'GET' && url.pathname === '/api/team-registrations') {
       if (!(await requireCapability(request, response, 'team:manage'))) return
       response.setHeader('Cache-Control', 'no-store')

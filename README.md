@@ -92,7 +92,7 @@ Para divulgar `https://verdantcwb.com/trabalhe-conosco`, o domínio principal pr
 
 `POST /api/public/team-registrations` recebe os dados e confirma somente após a gravação. Os registros ficam separados das candidaturas em `verdant_team_registrations` no MySQL ou `storage/team-registrations.json` no modo JSON. O caminho local pode ser alterado com `VERDANT_TEAM_REGISTRATIONS_FILE` e precisa de armazenamento persistente.
 
-A consulta com Pix está disponível apenas para administradores, em **Formulários → Equipe — Atualização cadastral**, e em `GET /api/team-registrations`, protegido por `team:manage`, sem cache. O envio público não retorna dados cadastrais nem permite consultar ou sobrescrever registros de outras pessoas.
+A consulta com Pix está disponível apenas para administradores, em **Formulários → Equipe — Atualização cadastral**, e em `GET /api/team-registrations`, protegido por `team:manage`, sem cache. O envio público não retorna dados cadastrais nem permite consultar ou sobrescrever registros de outras pessoas. Administradores também podem importar respostas CSV da equipe nessa tela. A importação consolida respostas repetidas por nome e telefone, preserva funções e disponibilidade, ignora cadastros já existentes e deixa a chave Pix vazia para atualização posterior.
 
 ## Resumo da operação
 
