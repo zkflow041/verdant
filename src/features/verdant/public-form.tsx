@@ -83,6 +83,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   const [serverConnected, setServerConnected] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [eventId, setEventId] = useState('')
+  const [personId, setPersonId] = useState('')
   const [message, setMessage] = useState('')
   const [complete, setComplete] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -223,6 +224,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       setComplete(true)
       form.reset()
       setEventId('')
+      setPersonId('')
       const refreshed = await fetch(`/api/public/forms/${slug.toLowerCase()}`, { cache: 'no-store' })
       if (refreshed.ok) setData(await refreshed.json())
     } catch (error) {
