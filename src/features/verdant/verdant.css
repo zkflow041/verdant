@@ -256,6 +256,9 @@
 .verdant-consent-options { display: flex; gap: 14px; padding: 4px 0; }
 .verdant-consent-options label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 400; }
 .verdant-consent-options input { accent-color: #347352; }
+.verdant-event-options { display: grid; gap: 8px; padding: 4px 0; }
+.verdant-event-options label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 400; cursor: pointer; }
+.verdant-event-options input { accent-color: #347352; }
 .verdant-public-alert { border-radius: 9px; padding: 10px 12px; color: #7f402c; background: #fff0e8; font-size: 12px; line-height: 1.5; }
 .verdant-public-alert.success { color: #235f41; background: #e9f6eb; }
 .dark .verdant-public-alert { color: #ffc9b1; background: #3b2824; }
