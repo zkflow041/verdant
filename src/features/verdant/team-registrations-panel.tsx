@@ -60,7 +60,7 @@ function brazilTimestamp(value: string) {
   return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour) + 3, Number(minute), Number(second))).toISOString()
 }
 
-function prepareImport(text: string) {
+export function prepareImport(text: string) {
   const [header = [], ...rows] = parseCsv(text)
   const columns = header.map(normalizedHeader)
   const findColumn = (...parts: string[]) => columns.findIndex((value) => parts.some((part) => value.includes(part)))
@@ -93,6 +93,23 @@ function prepareImport(text: string) {
   return [...people.values()].filter((person) => person.roles.length && person.availability.length)
 }
 
+export async function postTeamRecords(records: ReturnType<typeof prepareImport>) {
+  let imported = 0
+  let skipped = 0
+  for (let start = 0; start < records.length; start += 400) {
+    const response = await fetch('/api/team-registrations/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ records: records.slice(start, start + 400) }),
+    })
+    const result = (await response.json()) as { imported?: number; skipped?: number; error?: string }
+    if (!response.ok) throw new Error(result.error || 'Não foi possível importar a planilha.')
+    imported += result.imported || 0
+    skipped += result.skipped || 0
+  }
+  return { imported, skipped }
+}
+
 function TeamRegistrationsContent() {
   const [open, setOpen] = useState(() => window.location.hash === '#equipe')
   const [applications, setApplications] = useState<Application[]>([])
@@ -112,19 +129,7 @@ function TeamRegistrationsContent() {
     try {
       const records = prepareImport(await file.text())
       if (!records.length) throw new Error('Nenhum cadastro válido foi encontrado na planilha.')
-      let imported = 0
-      let skipped = 0
-      for (let start = 0; start < records.length; start += 400) {
-        const response = await fetch('/api/team-registrations/import', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ records: records.slice(start, start + 400) }),
-        })
-        const result = (await response.json()) as { imported?: number; skipped?: number; error?: string }
-        if (!response.ok) throw new Error(result.error || 'Não foi possível importar a planilha.')
-        imported += result.imported || 0
-        skipped += result.skipped || 0
-      }
+      const { imported, skipped } = await postTeamRecords(records)
       setImportResult(`${imported} cadastros importados; ${skipped} duplicados ignorados. Chaves Pix ficam pendentes de atualização.`)
       await load()
     } catch (cause) {
