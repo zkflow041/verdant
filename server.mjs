@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import mysql from 'mysql2/promise'
 import { validateTeamRegistration } from './lib/team-registrations.mjs'
-import { validateJobApplication } from './lib/job-applications.mjs'
+import { validateJobApplication, ROLES as TEAM_ROLES, DAYS as TEAM_DAYS } from './lib/job-applications.mjs'
 import { migrateVerdantState } from './lib/verdant-state-migration.mjs'
 import { PUBLIC_FORM_META, personalizeFormShareHtml } from './lib/public-form-meta.mjs'
 
@@ -1916,6 +1916,37 @@ const server = createServer(async (request, response) => {
         return roster
       })
       return sendJson(response,request.method==='POST'?201:200,{roster:result})
+    }
+    const memberEditMatch = url.pathname.match(/^\/api\/registry\/team\/([a-zA-Z0-9-]+)$/)
+    if (memberEditMatch && request.method==='PATCH') {
+      const user = await requireCapability(request,response,'team:manage')
+      if (!user) return
+      const payload = await bodyJson(request,4096)
+      const pick = (input,allowed) => Array.isArray(input) && input.every(item=>allowed.includes(item)) ? [...new Set(input)] : null
+      const roles = pick(payload.roles,TEAM_ROLES)
+      const availability = pick(payload.availability,TEAM_DAYS)
+      if (!roles || !availability || !roles.length || !availability.length) return sendJson(response,400,{error:'Selecione ao menos uma função e um dia válidos.'})
+      const id = memberEditMatch[1]
+      const operation = teamRegistrationQueue.then(async()=>{
+        if (mysqlPool) {
+          const [rows] = await mysqlPool.execute('SELECT payload FROM verdant_team_registrations WHERE id = ?',[id])
+          if (!rows.length) return null
+          const record = {...JSON.parse(rows[0].payload),roles,availability}
+          await mysqlPool.execute('UPDATE verdant_team_registrations SET payload = ? WHERE id = ?',[JSON.stringify(record),id])
+          return record
+        }
+        const applications = await readJsonFile(teamRegistrationsPath,[])
+        const index = applications.findIndex(row=>row.id===id)
+        if (index<0) return null
+        applications[index] = {...applications[index],roles,availability}
+        await writeJsonFile(teamRegistrationsPath,applications)
+        return applications[index]
+      })
+      teamRegistrationQueue = operation.catch(()=>{})
+      const record = await operation
+      if (!record) return sendJson(response,404,{error:'Cadastro não encontrado. Recarregue a equipe.'})
+      response.setHeader('Cache-Control','no-store')
+      return sendJson(response,200,{record})
     }
     const memberMatch = url.pathname.match(/^\/api\/registry\/team\/([a-zA-Z0-9-]+)\/status$/)
     if (memberMatch && request.method==='PATCH') {
