@@ -1976,7 +1976,11 @@ const server = createServer(async (request, response) => {
       const status = String(url.searchParams.get('status') || '')
       const role = String(url.searchParams.get('role') || '')
       const availability = String(url.searchParams.get('availability') || '')
-      records = records.filter(row => (!q || `${row.name} ${row.whatsapp}`.toLowerCase().includes(q)) && (!status || (row.status || 'new') === status) && (!role || row.roles.includes(role)) && (!availability || row.availability.includes(availability)))
+      records = records.filter(row => (!q || `${row.name} ${row.whatsapp}`.toLowerCase().includes(q) || (/\d/.test(q) && String(row.whatsapp || '').replace(/\D/g,'').includes(q.replace(/\D/g,'')))) && (!status || (row.status || 'new') === status) && (!role || row.roles.includes(role)) && (!availability || row.availability.includes(availability)))
+      const sortKey = ['name','contact','roles','status'].includes(url.searchParams.get('sort')) ? url.searchParams.get('sort') : 'name'
+      const direction = url.searchParams.get('dir') === 'desc' ? -1 : 1
+      const sortValue = row => sortKey === 'contact' ? String(row.whatsapp || '') : sortKey === 'roles' ? [...(row.roles || [])].sort().join(', ') : sortKey === 'status' ? String(row.status || '') : String(row.name || '')
+      records = [...records].sort((a,b) => direction * sortValue(a).localeCompare(sortValue(b),'pt-BR',{sensitivity:'base'}) || String(a.name || '').localeCompare(String(b.name || ''),'pt-BR',{sensitivity:'base'}))
       const offset = Math.max(0,Number(url.searchParams.get('offset')) || 0)
       response.setHeader('Cache-Control','no-store')
       return sendJson(response,200,{ records: records.slice(offset,offset+50), total: records.length })
