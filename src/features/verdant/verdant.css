@@ -256,6 +256,9 @@
 .verdant-consent-options { display: flex; gap: 14px; padding: 4px 0; }
 .verdant-consent-options label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 400; }
 .verdant-consent-options input { accent-color: #347352; }
+.verdant-choice-list { display: grid; gap: 8px; padding: 4px 0; }
+.verdant-choice { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 400; cursor: pointer; }
+.verdant-choice input { accent-color: #347352; flex: none; }
 .verdant-public-alert { border-radius: 9px; padding: 10px 12px; color: #7f402c; background: #fff0e8; font-size: 12px; line-height: 1.5; }
 .verdant-public-alert.success { color: #235f41; background: #e9f6eb; }
 .dark .verdant-public-alert { color: #ffc9b1; background: #3b2824; }
@@ -473,7 +476,7 @@
 @media(min-width:640px) {
  .verdant-public-form {grid-template-columns:repeat(2,minmax(0,1fr))}
  .verdant-public-form > :not(.verdant-field) {grid-column:1/-1}
- .verdant-public-form > .verdant-field:has(.verdant-consent-options) {grid-column:1/-1}
+ .verdant-public-form > .verdant-field:has(.verdant-consent-options),.verdant-public-form > .verdant-choice-field {grid-column:1/-1}
  .verdant-jobs-fields {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
  .verdant-jobs-fields > label:has(textarea),.verdant-jobs-fields > label:has(input[name=pixKey]) {grid-column:1/-1}
  .verdant-guest-inputs {grid-template-columns:repeat(2,minmax(0,1fr))}
