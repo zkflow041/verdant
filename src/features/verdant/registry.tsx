@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useAuthStore } from '@/stores/auth-store'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { birthdayGuestNames } from './birthday-guests'
 import type { Person, VerdantState, Registration } from './data'
+import { postTeamRecords, prepareImport } from './team-registrations-panel'
 import './registry.css'
 
 type Category = 'clients' | 'djs' | 'influencers' | 'team' | 'candidates'
@@ -96,6 +97,26 @@ export function RegistryPage({
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState<RecordRow | null>(null)
   const [showTools, setShowTools] = useState(false)
+  const csvInput = useRef<HTMLInputElement>(null)
+  const [importMessage, setImportMessage] = useState('')
+  async function importTeamCsv(file?: File) {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    setImportMessage('')
+    try {
+      const records = prepareImport(await file.text())
+      if (!records.length) throw new Error('Nenhum cadastro válido foi encontrado na planilha.')
+      const { imported, skipped } = await postTeamRecords(records)
+      setImportMessage(`${imported} cadastros importados; ${skipped} duplicados ignorados. Chaves Pix ficam pendentes de atualização.`)
+      setRevision((value) => value + 1)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Falha ao importar a planilha.')
+    } finally {
+      setBusy(false)
+      if (csvInput.current) csvInput.current.value = ''
+    }
+  }
   const professional = category === 'djs' || category === 'influencers'
   const permitted = category !== 'team' || admin
   const label = categories.find((item) => item.id === category)!.label
@@ -372,6 +393,12 @@ export function RegistryPage({
               {label}
               {result ? ` · ${result.total}` : ''}
             </b>
+            {category === 'team' && (
+              <>
+                <input ref={csvInput} type='file' accept='.csv,text/csv' hidden aria-label='Arquivo CSV da equipe' onChange={(e) => void importTeamCsv(e.target.files?.[0])} />
+                <Button variant='outline' size='sm' disabled={busy} onClick={() => csvInput.current?.click()}>{busy ? 'Importando…' : 'Importar planilha CSV'}</Button>
+              </>
+            )}
             {category !== 'clients' && (
               <a
                 className='inline-flex min-h-11 items-center underline'
@@ -383,6 +410,7 @@ export function RegistryPage({
               </a>
             )}
           </div>
+          {importMessage && <p role='status'>{importMessage}</p>}
           {error && (
             <p
               role='alert'
