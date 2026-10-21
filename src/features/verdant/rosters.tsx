@@ -200,7 +200,7 @@ export function RostersPage({
         person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
         !draft?.entries.some((entry) => entry.memberId === person.id) &&
         person.roles.some((r) => allowed.some((a) => baseRole(a) === r)) &&
-        (!availabilityFilter || person.availability.includes(availabilityFilter))
+        (!availabilityFilter || person.availability.some((day) => day.toLowerCase() === availabilityFilter.toLowerCase()))
     )
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))
 
@@ -449,7 +449,7 @@ export function RostersPage({
                 Disponibilidade
                 <select
                   aria-label='Disponibilidade para adicionar'
-                  value={availabilityFilter}
+                  value={['Quinta-feira','Sexta-feira','Sábado','Domingo'].find((day) => day.toLowerCase() === availabilityFilter.toLowerCase()) ?? ''}
                   onChange={(e) => setAvailabilityFilter(e.target.value)}
                 >
                   <option value=''>Todas as disponibilidades</option>
