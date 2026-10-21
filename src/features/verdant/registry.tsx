@@ -100,6 +100,8 @@ export function RegistryPage({
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState<RecordRow | null>(null)
   const [showTools, setShowTools] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [form, setForm] = useState({ name: '', whatsapp: '', pixKey: '', experience: '' })
   const [editing, setEditing] = useState<RecordRow | null>(null)
   const [editRoles, setEditRoles] = useState<string[]>([])
   const [editDays, setEditDays] = useState<string[]>([])
@@ -256,7 +258,32 @@ export function RegistryPage({
       setRevision(value=>value+1)
     } catch(cause) {setError((cause as Error).message)} finally {setBusy(false)}
   }
-  function startEdit(row: RecordRow) {
+  function startCreate() {
+    setForm({ name: '', whatsapp: '', pixKey: '', experience: '' })
+    setEditRoles([])
+    setEditDays([])
+    setCreating(true)
+  }
+  async function saveCreate() {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/registry/${category}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, roles: editRoles, availability: editDays }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível salvar o cadastro.')
+      setCreating(false)
+      setImportMessage(`${payload.record.name} cadastrado.`)
+      setRevision((value) => value + 1)
+    } catch (cause) {
+      setError((cause as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }  function startEdit(row: RecordRow) {
     setEditing(row)
     setEditRoles(row.roles || [])
     setEditDays(row.availability || [])
@@ -447,6 +474,9 @@ export function RegistryPage({
             >
               Atualizar
             </Button>
+            {admin && (category === 'team' || category === 'candidates') && (
+              <Button disabled={busy || loading} onClick={startCreate}>Cadastrar</Button>
+            )}
             {category === 'team' && (
               <>
                 <input ref={csvInput} type='file' accept='.csv,text/csv' hidden aria-label='Arquivo CSV da equipe' onChange={(e) => void importTeamCsv(e.target.files?.[0])} />
@@ -590,7 +620,55 @@ export function RegistryPage({
           )}
         </>
       )}
-      <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null) }}>
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className='max-h-[85dvh] overflow-y-auto sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Novo cadastro · {category === 'team' ? 'Equipe' : 'Candidato'}</DialogTitle>
+            <DialogDescription>Preencha os dados e escolha funções e dias.</DialogDescription>
+          </DialogHeader>
+          <label className='block space-y-1 text-sm'>
+            Nome completo
+            <input className='w-full' value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </label>
+          <label className='block space-y-1 text-sm'>
+            Telefone / WhatsApp (com DDD)
+            <input className='w-full' inputMode='tel' value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
+          </label>
+          {category === 'team' ? (
+            <label className='block space-y-1 text-sm'>
+              Chave Pix (opcional)
+              <input className='w-full' value={form.pixKey} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} />
+            </label>
+          ) : (
+            <label className='block space-y-1 text-sm'>
+              Experiência (opcional)
+              <input className='w-full' value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} />
+            </label>
+          )}
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Funções</legend>
+            {roles.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editRoles.includes(item)} onChange={() => setEditRoles((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Dias disponíveis</legend>
+            {weekDays.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editDays.includes(item)} onChange={() => setEditDays((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <div className='flex justify-end gap-2'>
+            <Button variant='outline' onClick={() => setCreating(false)}>Cancelar</Button>
+            <Button disabled={busy || !form.name.trim() || !form.whatsapp.trim() || !editRoles.length || !editDays.length} onClick={() => void saveCreate()}>Salvar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>      <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null) }}>
         <DialogContent className='sm:max-w-md'>
           <DialogHeader>
             <DialogTitle>Editar {editing?.name}</DialogTitle>

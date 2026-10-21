@@ -2061,6 +2061,37 @@ const server = createServer(async (request, response) => {
       }
       return sendJson(response, 201, { ok: true })
     }
+    if (request.method === 'POST' && ['/api/registry/team','/api/registry/candidates'].includes(url.pathname)) {
+      const team = url.pathname.endsWith('/team')
+      if (!(await requireCapability(request, response, 'team:manage'))) return
+      const payload = await bodyJson(request, 16_384)
+      const fields = validateJobApplication(payload, normalizeBrazilWhatsapp)
+      if (!fields.roles.length || !fields.availability.length) return sendJson(response, 400, { error: 'Selecione ao menos uma função e um dia.' })
+      const pixKey = typeof payload.pixKey === 'string' ? payload.pixKey.trim().slice(0, 254) : ''
+      const createdAt = new Date().toISOString()
+      const record = team
+        ? { id: `team-${randomBytes(16).toString('hex')}`, ...fields, pixKey, createdAt, source: 'manual' }
+        : { id: `job-${randomBytes(16).toString('hex')}`, ...fields, createdAt }
+      const table = team ? 'verdant_team_registrations' : 'verdant_job_applications'
+      const queue = team ? teamRegistrationQueue : jobApplicationQueue
+      const operation = queue.then(async () => {
+        if (mysqlPool) {
+          const [rows] = await mysqlPool.query(`SELECT payload FROM ${table}`)
+          if (rows.some((row) => registryIdentity(JSON.parse(row.payload)) === registryIdentity(record))) return false
+          await mysqlPool.execute(`INSERT INTO ${table} (id, created_at, payload) VALUES (?, ?, ?)`, [record.id, record.createdAt, JSON.stringify(record)])
+          return true
+        }
+        const file = team ? teamRegistrationsPath : jobApplicationsPath
+        const current = await readJsonFile(file, [])
+        if (current.some((row) => registryIdentity(row) === registryIdentity(record))) return false
+        await writeJsonFile(file, [record, ...current])
+        return true
+      })
+      if (team) teamRegistrationQueue = operation.catch(() => {}); else jobApplicationQueue = operation.catch(() => {})
+      if (!(await operation)) return sendJson(response, 409, { error: 'Já existe um cadastro com esse nome e telefone.' })
+      response.setHeader('Cache-Control', 'no-store')
+      return sendJson(response, 201, { record })
+    }
     if (request.method === 'POST' && url.pathname === '/api/team-registrations/import') {
       if (!(await requireCapability(request, response, 'team:manage'))) return
       const payload = await bodyJson(request, 512_000)
