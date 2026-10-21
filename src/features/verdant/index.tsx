@@ -1144,7 +1144,11 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   const [formKey, setFormKey] = useState('')
   const [date, setDate] = useState('')
   const [status, setStatus] = useState<ListStatusFilter>('active')
-  const now = Date.now()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const rows = data.forms
     .map((config) => ({ config, event: eventById(data, config.eventId), status: listStatus(data, config, now) }))
@@ -1841,7 +1845,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
     params.delete('close')
     const query = params.toString()
     window.history.replaceState(null, '', query ? `${window.location.pathname}?${query}` : window.location.pathname)
-    void downloadReportPdf('portaria').finally(() => {
+    void Promise.resolve().then(() => downloadReportPdf('portaria')).finally(() => {
       if (closeAfter) window.setTimeout(() => window.close(), 700)
     })
   }, [event])

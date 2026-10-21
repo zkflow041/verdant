@@ -153,8 +153,8 @@ export function ContentPlanner() {
   const [editing, setEditing] = useState<ContentItem | null>(null)
   const [creating, setCreating] = useState(false)
 
-  async function refresh() {
-    setLoading(true)
+  async function refresh(showLoading = true) {
+    if (showLoading) setLoading(true)
     try {
       const response = await fetch('/api/content-plan', { credentials: 'same-origin', cache: 'no-store' })
       const data = await response.json() as { items?: ContentItem[]; error?: string }
@@ -171,7 +171,7 @@ export function ContentPlanner() {
     }
   }
 
-  useEffect(() => { void refresh() }, [])
+  useEffect(() => { void Promise.resolve().then(() => refresh(false)) }, [])
 
   const monthCells = useMemo(() => {
     const year = cursor.getFullYear()
