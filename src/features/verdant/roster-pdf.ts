@@ -360,8 +360,7 @@ export async function createRosterPdf(roster: Roster) {
       right(
         x + C - 2,
         y,
-        (entry.exit || '--:--') +
-          (entry.exit && entry.entry && entry.exit < entry.entry ? ' +1' : ''),
+        entry.exit || '--:--',
         7.7,
         model === 1 ? bold : regular
       )

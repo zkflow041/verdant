@@ -46,18 +46,22 @@ export const roles = [
   'Caixa-Bar',
   'Chapelaria',
   'Encarregado Bar',
+  'Líder de Bar',
   'Bar',
   'Limpeza',
   'Segurança',
+  'Líder de Segurança',
   'Cozinha',
   'Bombeiro',
 ]
 export const baseRole = (role: string) =>
   ['Caixa-Bar', 'Chapelaria'].includes(role)
     ? 'Caixa'
-    : role === 'Encarregado Bar'
+    : ['Encarregado Bar', 'Líder de Bar'].includes(role)
       ? 'Bar'
-      : role
+      : role === 'Líder de Segurança'
+        ? 'Segurança'
+        : role
 export const weekday = (date: string) =>
   date
     ? new Intl.DateTimeFormat('pt-BR', {
