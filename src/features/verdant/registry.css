@@ -168,3 +168,16 @@
   .verdant-workspace-header [aria-keyshortcuts] > span { display: none; }
   .verdant-workspace-header [aria-keyshortcuts] svg { left: 50%; transform: translate(-50%,-50%); }
 }
+
+.registry-sort {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.registry-sort:hover {
+  text-decoration: underline;
+}

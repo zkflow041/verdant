@@ -88,6 +88,8 @@ export function RegistryPage({
     () => new URLSearchParams(window.location.search).get('event') || ''
   )
   const [page, setPage] = useState(0)
+  const [sort, setSort] = useState('name')
+  const [dir, setDir] = useState<'asc' | 'desc'>('asc')
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<{
     rows: RecordRow[]
@@ -139,6 +141,8 @@ export function RegistryPage({
           role: category === 'clients' ? '' : role,
           availability: category === 'clients' ? '' : availability,
           event: category === 'clients' ? event : '',
+          sort,
+          dir,
         })
         const response = await fetch(`/api/registry/${category}?${params}`, {
           cache: 'no-store',
@@ -177,13 +181,36 @@ export function RegistryPage({
     availability,
     event,
     page,
+    sort,
+    dir,
     revision,
     professional,
     permitted,
   ])
-  function choose(value: Category) {
+  function sortHeader(key: string, text: string) {
+    if (category === 'clients') return text
+    const active = sort === key
+    return (
+      <button
+        type='button'
+        className='registry-sort'
+        aria-label={`Ordenar por ${text}`}
+        aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+        onClick={() => {
+          setDir(active && dir === 'asc' ? 'desc' : 'asc')
+          setSort(key)
+          setPage(0)
+        }}
+      >
+        {text}
+        <span aria-hidden='true'>{active ? (dir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}</span>
+      </button>
+    )
+  }  function choose(value: Category) {
     void navigate({ to: '/verdant/cadastros', search: { category: value } })
     setPage(0)
+    setSort('name')
+    setDir('asc')
     setQuery('')
     setStatus('')
     setRole('')
@@ -459,15 +486,15 @@ export function RegistryPage({
               <table className='registry-table'>
                 <thead>
                   <tr>
-                    <th>Nome</th>
-                    <th>Contato</th>
+                    <th>{sortHeader('name', 'Nome')}</th>
+                    <th>{sortHeader('contact', 'Contato')}</th>
                     <th>
                       {category === 'clients'
                         ? 'Histórico'
-                        : 'Funções / disponibilidade'}
+                        : sortHeader('roles', 'Funções / disponibilidade')}
                     </th>
                     <th>
-                      {category === 'candidates' ? 'Avaliação' : category === 'team' ? 'Status da equipe' : 'Origem'}
+                      {category === 'candidates' ? sortHeader('status', 'Avaliação') : category === 'team' ? sortHeader('status', 'Status da equipe') : 'Origem'}
                     </th>
                     <th>Ações</th>
                   </tr>
