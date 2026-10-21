@@ -519,3 +519,4 @@
 .verdant-public-form .verdant-choice-field .verdant-choice span { flex: 1; min-width: 0; }
 
 .verdant-consent-options.verdant-choice-list { flex-direction: column; align-items: flex-start; gap: 10px; }
+.verdant-public-form .verdant-choice-field input[type=radio] { width: 16px; height: 16px; min-width: 16px; min-height: 16px; padding: 0; margin: 0; flex: none; accent-color: #347352; }
