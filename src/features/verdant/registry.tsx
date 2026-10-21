@@ -420,18 +420,18 @@ export function RegistryPage({
             >
               Atualizar
             </Button>
+            {category === 'team' && (
+              <>
+                <input ref={csvInput} type='file' accept='.csv,text/csv' hidden aria-label='Arquivo CSV da equipe' onChange={(e) => void importTeamCsv(e.target.files?.[0])} />
+                <Button variant='outline' disabled={busy || loading} onClick={() => csvInput.current?.click()}>{busy ? 'Importando…' : 'Importar planilha CSV'}</Button>
+              </>
+            )}
           </div>
           <div className='flex flex-wrap items-center justify-between gap-2 text-sm'>
             <b>
               {label}
               {result ? ` · ${result.total}` : ''}
             </b>
-            {category === 'team' && (
-              <>
-                <input ref={csvInput} type='file' accept='.csv,text/csv' hidden aria-label='Arquivo CSV da equipe' onChange={(e) => void importTeamCsv(e.target.files?.[0])} />
-                <Button variant='outline' size='sm' disabled={busy} onClick={() => csvInput.current?.click()}>{busy ? 'Importando…' : 'Importar planilha CSV'}</Button>
-              </>
-            )}
             {category !== 'clients' && (
               <a
                 className='inline-flex min-h-11 items-center underline'
