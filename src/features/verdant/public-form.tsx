@@ -288,11 +288,6 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   )
 }
 
-function compact(date: string) {
-  const [, month, day] = date.split('-')
-  return `${day}/${month}`
-}
-
 export function PublicShell({ children, listIcon, officialLogo = false, customLogo }: { children: React.ReactNode; listIcon?: string; officialLogo?: boolean; customLogo?: string }) {
   const { translate } = useLanguage()
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
