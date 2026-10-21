@@ -190,8 +190,8 @@ export function RostersPage({
     )
   const allowed = roles.filter((r) =>
     draft?.kind === 'security'
-      ? ['Segurança', 'Bombeiro'].includes(r)
-      : !['Segurança', 'Bombeiro'].includes(r)
+      ? ['Segurança', 'Líder de Segurança', 'Bombeiro'].includes(r)
+      : !['Segurança', 'Líder de Segurança', 'Bombeiro'].includes(r)
   )
   const candidatePool = team
     .filter(
@@ -653,9 +653,6 @@ export function RostersPage({
                         updateEntry(index, { exit: e.target.value })
                       }
                     />
-                    {entry.exit && entry.entry && entry.exit < entry.entry && (
-                      <small>Dia seguinte (+1)</small>
-                    )}
                   </label>
                 </div>
               </article>
