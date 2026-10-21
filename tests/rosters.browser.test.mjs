@@ -16,7 +16,7 @@ const passwordHash=`scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync('local
 const env={...process.env,NODE_ENV:'test',PORT:String(port),VERDANT_USERS_JSON:JSON.stringify([{username:'qa-admin',passwordHash,role:'admin',active:true}])}
 for(const key of ['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'])delete env[key]
 for(const key of ['DATA','TASKS','PREFERENCES','TEAM_USERS','CHATS','CUSTOMERS','SESSIONS','INTEGRATIONS','JOB_APPLICATIONS','TEAM_REGISTRATIONS','OPERATIONS'])env[`VERDANT_${key}_FILE`]=`${directory}/${key}.json`
-await writeFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,JSON.stringify([{id:'team-qa1',name:'Ana Exemplo',whatsapp:'41999999999',roles:['Segurança'],availability:['Domingo'],pixKey:'local@example.com',createdAt:'2026-10-17T12:00:00Z'},{id:'team-qa2',name:'Carlos Exemplo',whatsapp:'41999999998',roles:['Segurança'],availability:['Sábado'],pixKey:'local2@example.com',createdAt:'2026-10-17T12:00:00Z'}]))
+await writeFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,JSON.stringify([{id:'team-qa1',name:'Ana Exemplo',whatsapp:'41999999999',roles:['Segurança'],source:'test',availability:['Domingo'],pixKey:'local@example.com',createdAt:'2026-10-17T12:00:00Z'},{id:'team-qa2',name:'Carlos Exemplo',whatsapp:'41999999998',roles:['Segurança'],source:'test',availability:['Sábado'],pixKey:'local2@example.com',createdAt:'2026-10-17T12:00:00Z'}]))
 await writeFile(env.VERDANT_OPERATIONS_FILE,JSON.stringify({teamStatuses:{'ana exemplo|41999999999':{status:'active'},'carlos exemplo|41999999998':{status:'active'}},rosters:[]}))
 
 const child=spawn(process.execPath,['server.mjs'],{env,stdio:['ignore','pipe','pipe']})
@@ -32,12 +32,12 @@ assert.equal(login.status(),200)
 const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message))
 await page.goto(`${base}/verdant/escalas`);await page.getByRole('button',{name:'Nova escala',exact:true}).click()
 await page.getByLabel('Data',{exact:true}).fill('2026-10-18')
-await page.getByLabel('Função para adicionar',{exact:true}).selectOption('Segurança')
-await page.getByLabel('Profissional',{exact:true}).selectOption('team-qa1')
+await page.getByLabel('Adicionar Segurança',{exact:true}).selectOption('team-qa1')
 await page.getByText('Selecionar postos',{exact:true}).click()
 await page.getByLabel('Porta',{exact:true}).check();await page.getByLabel('SKY - Pista',{exact:true}).check()
 await page.getByLabel('Entrada',{exact:true}).fill('18:00');await page.getByLabel('Saída',{exact:true}).fill('04:00')
-await page.getByLabel('Profissional',{exact:true}).selectOption('team-qa2')
+await page.getByLabel('Disponibilidade para adicionar',{exact:true}).selectOption('')
+await page.getByLabel('Adicionar Segurança',{exact:true}).selectOption('team-qa2')
 const second=page.locator('.roster-entry').filter({hasText:'Carlos Exemplo'})
 await second.getByLabel('Entrada',{exact:true}).fill('19:00');await second.getByLabel('Saída',{exact:true}).fill('04:00')
 await page.getByRole('button',{name:'Subir Carlos Exemplo',exact:true}).click()
@@ -47,7 +47,7 @@ await page.setViewportSize({width:390,height:844});
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Mobile must not overflow')
 await page.getByRole('button',{name:'Finalizar escala',exact:true}).click();await page.getByText('Escala finalizada e salva.',{exact:true}).waitFor()
 const saved=await (await context.request.get(base+'/api/rosters')).json();assert.deepEqual(saved.rosters[0].entries.map(row=>row.memberId),['team-qa2','team-qa1'])
-const download=page.waitForEvent('download');await page.getByRole('button',{name:'Gerar PDF salvo',exact:true}).click();await (await download).saveAs(directory+'/roster.pdf')
+const download=page.waitForEvent('download');await page.getByRole('button',{name:'Gerar PDF do rascunho salvo',exact:true}).click();await (await download).saveAs(directory+'/roster.pdf')
 await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.getByRole('button',{name:'Duplicar',exact:true}).click();assert.equal(await page.getByLabel('Data',{exact:true}).inputValue(),'')
 await page.getByRole('button',{name:'Voltar',exact:true}).click()
 await page.goto(`${base}/verdant/cadastros?category=team`);await page.getByLabel('Status de Ana Exemplo',{exact:true}).selectOption('inactive');await page.getByLabel('Status de Ana Exemplo',{exact:true}).selectOption('active')
