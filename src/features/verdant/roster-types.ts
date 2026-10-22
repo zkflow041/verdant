@@ -29,7 +29,7 @@ export type Roster = {
 }
 export const posts = [
   'Saída principal',
-  'Saída revista',
+  'Revista',
   'Apoio',
   'LAND - Pista',
   'SKY - Pista',
