@@ -28,7 +28,8 @@ export type Roster = {
   updatedAt?: string
 }
 export const posts = [
-  'Porta',
+  'Saída principal',
+  'Saída revista',
   'Apoio',
   'LAND - Pista',
   'SKY - Pista',

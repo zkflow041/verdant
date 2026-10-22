@@ -34,7 +34,7 @@ await page.goto(`${base}/verdant/escalas`);await page.getByRole('button',{name:'
 await page.getByLabel('Data',{exact:true}).fill('2026-10-18')
 await page.getByLabel('Adicionar Segurança',{exact:true}).selectOption('team-qa1')
 await page.getByText('Selecionar postos',{exact:true}).click()
-await page.getByLabel('Porta',{exact:true}).check();await page.getByLabel('SKY - Pista',{exact:true}).check()
+await page.getByLabel('Saída revista',{exact:true}).check();await page.getByLabel('SKY - Pista',{exact:true}).check()
 await page.getByLabel('Entrada',{exact:true}).fill('18:00');await page.getByLabel('Saída',{exact:true}).fill('04:00')
 await page.getByLabel('Disponibilidade para adicionar',{exact:true}).selectOption('')
 await page.getByLabel('Adicionar Segurança',{exact:true}).selectOption('team-qa2')
