@@ -1730,7 +1730,7 @@ const letterheadOptions = [
   { id: 'variacao-4', label: 'Modelo 4 · logo à direita', image: '/images/timbrado-variacao-4.jpg' },
 ]
 
-function portariaSections(data: VerdantState, eventId: string): PortariaSection[] {
+export function portariaSections(data: VerdantState, eventId: string): PortariaSection[] {
   const eventRows = visibleRegistrations(data).filter((row) => row.eventId === eventId)
   const definitions: { key: FormKey; title: string }[] = [
     { key: 'VIP', title: 'LISTA VIP' },
@@ -1738,6 +1738,7 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
     { key: 'ANIVERSARIO', title: 'LISTA ANIVERSÁRIO' },
     { key: 'DJS', title: 'LISTA DJS' },
     { key: 'LISTA_LOVERS', title: 'LISTA AMIGA' },
+    { key: 'ENTRADA_GRATUITA', title: 'LISTA FREE' },
   ]
   return definitions.flatMap(({ key, title }) => {
     const rows = eventRows.filter((row) => row.formKey === key)
@@ -1750,6 +1751,8 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
     const consumptionLabel = config?.consumption && !(key === 'ANIVERSARIO' && config.guestPriceMode === 'PORTARIA') ? ' CONSUMAÇÃO' : ''
     const detail = key === 'VIP'
       ? config?.openBarTime ? ` · ${config.openBarTime}` : ' · entrada gratuita após o Open Bar'
+      : key === 'ENTRADA_GRATUITA'
+        ? ' · entrada gratuita até 00H'
       : config
         ? ` (${price}${consumptionLabel})${hours}`
         : ''
@@ -1772,6 +1775,9 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
         grouped.set(label, [...(grouped.get(label) ?? []), row.name])
       })
       return [{ title: `${title}${detail}`, groups: [...grouped].map(([label, names]) => ({ label, names })) }]
+    }
+    if (key === 'ENTRADA_GRATUITA') {
+      return [{ title: `${title}${detail}`, groups: [{ label: `Total: ${rows.length} inscrições`, names: rows.map((row) => row.name) }] }]
     }
     return [{ title: `${title}${detail}`, groups: [{ label: '', names: rows.map((row) => row.name) }] }]
   })
