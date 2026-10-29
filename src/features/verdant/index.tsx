@@ -863,6 +863,11 @@ function EventFormConfigDraftCard({
 
 function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
   const [filter, setFilter] = useState<FormKey | 'TODOS'>('TODOS')
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   return (
     <>
       <SectionHeading section='formularios' />
@@ -906,7 +911,6 @@ function FormsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
       <div className='verdant-form-card-grid'>
         {FORM_DEFS.filter((form) => filter === 'TODOS' || filter === form.key).map((definition) => {
           const configs = data.forms.filter((form) => form.key === definition.key).sort((a, b) => (eventById(data, a.eventId)?.date ?? '').localeCompare(eventById(data, b.eventId)?.date ?? ''))
-          const now = Date.now()
           const futureConfigs = configs.filter((form) => {
             const event = eventById(data, form.eventId)
             if (!event || !event.active || form.deletedAt || form.archivedAt) return false
@@ -1956,4 +1960,3 @@ function SettingsPage({ data }: { data: VerdantState }) {
     </>
   )
 }
-

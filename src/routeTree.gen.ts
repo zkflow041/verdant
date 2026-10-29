@@ -26,6 +26,7 @@ import { Route as errors500RouteImport } from './routes/(errors)/500'
 import { Route as errors503RouteImport } from './routes/(errors)/503'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedSettingsRouteRouteImport } from './routes/_authenticated/settings/route'
+import { Route as AuthenticatedTestesRouteImport } from './routes/_authenticated/testes'
 import { Route as ClerkauthRouteRouteImport } from './routes/clerk/(auth)/route'
 import { Route as ClerkAuthenticatedRouteRouteImport } from './routes/clerk/_authenticated/route'
 import { Route as ListaSlugRouteImport } from './routes/lista/$slug'
@@ -141,6 +142,11 @@ const AuthenticatedSettingsRouteRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTestesRoute = AuthenticatedTestesRouteImport.update({
+  id: '/testes',
+  path: '/testes',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ClerkauthRouteRoute = ClerkauthRouteRouteImport.update({
   id: '/(auth)',
   getParentRoute: () => ClerkRouteRoute,
@@ -234,11 +240,12 @@ const AuthenticatedVerdantConfiguracoesRoute =
     path: '/verdant/configuracoes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedVerdantConteudoRoute = AuthenticatedVerdantConteudoRouteImport.update({
-  id: '/verdant/conteudo',
-  path: '/verdant/conteudo',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedVerdantConteudoRoute =
+  AuthenticatedVerdantConteudoRouteImport.update({
+    id: '/verdant/conteudo',
+    path: '/verdant/conteudo',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVerdantDjsRoute = AuthenticatedVerdantDjsRouteImport.update({
   id: '/verdant/djs',
   path: '/verdant/djs',
@@ -272,6 +279,18 @@ const AuthenticatedVerdantInscricoesRoute =
   AuthenticatedVerdantInscricoesRouteImport.update({
     id: '/verdant/inscricoes',
     path: '/verdant/inscricoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVerdantListasRoute =
+  AuthenticatedVerdantListasRouteImport.update({
+    id: '/verdant/listas',
+    path: '/verdant/listas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVerdantRespostasRoute =
+  AuthenticatedVerdantRespostasRouteImport.update({
+    id: '/verdant/respostas',
+    path: '/verdant/respostas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const ClerkauthSignInRoute = ClerkauthSignInRouteImport.update({
@@ -308,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/testes': typeof AuthenticatedTestesRoute
   '/lista/$slug': typeof ListaSlugRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
@@ -351,6 +371,7 @@ export interface FileRoutesByTo {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/503': typeof errors503Route
+  '/testes': typeof AuthenticatedTestesRoute
   '/lista/$slug': typeof ListaSlugRoute
   '/': typeof AuthenticatedIndexRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
@@ -400,6 +421,7 @@ export interface FileRoutesById {
   '/(errors)/404': typeof errors404Route
   '/(errors)/500': typeof errors500Route
   '/(errors)/503': typeof errors503Route
+  '/_authenticated/testes': typeof AuthenticatedTestesRoute
   '/lista/$slug': typeof ListaSlugRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
@@ -448,6 +470,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/503'
+    | '/testes'
     | '/lista/$slug'
     | '/errors/$error'
     | '/settings/account'
@@ -491,6 +514,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/503'
+    | '/testes'
     | '/lista/$slug'
     | '/'
     | '/errors/$error'
@@ -539,6 +563,7 @@ export interface FileRouteTypes {
     | '/(errors)/404'
     | '/(errors)/500'
     | '/(errors)/503'
+    | '/_authenticated/testes'
     | '/lista/$slug'
     | '/_authenticated/'
     | '/_authenticated/errors/$error'
@@ -707,6 +732,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/testes': {
+      id: '/_authenticated/testes'
+      path: '/testes'
+      fullPath: '/testes'
+      preLoaderRoute: typeof AuthenticatedTestesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/clerk/(auth)': {
@@ -940,6 +972,7 @@ const AuthenticatedSettingsRouteRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
+  AuthenticatedTestesRoute: typeof AuthenticatedTestesRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
   AuthenticatedVerdantAgendaRoute: typeof AuthenticatedVerdantAgendaRoute
@@ -963,19 +996,22 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
+  AuthenticatedTestesRoute: AuthenticatedTestesRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
   AuthenticatedVerdantAgendaRoute: AuthenticatedVerdantAgendaRoute,
   AuthenticatedVerdantCadastrosRoute: AuthenticatedVerdantCadastrosRoute,
   AuthenticatedVerdantConfiguracoesRoute:
     AuthenticatedVerdantConfiguracoesRoute,
-  AuthenticatedVerdantConteudoRoute,
+  AuthenticatedVerdantConteudoRoute: AuthenticatedVerdantConteudoRoute,
   AuthenticatedVerdantDjsRoute: AuthenticatedVerdantDjsRoute,
   AuthenticatedVerdantEscalasRoute: AuthenticatedVerdantEscalasRoute,
   AuthenticatedVerdantExportacoesRoute: AuthenticatedVerdantExportacoesRoute,
   AuthenticatedVerdantFormulariosRoute: AuthenticatedVerdantFormulariosRoute,
   AuthenticatedVerdantInfluencersRoute: AuthenticatedVerdantInfluencersRoute,
   AuthenticatedVerdantInscricoesRoute: AuthenticatedVerdantInscricoesRoute,
+  AuthenticatedVerdantListasRoute: AuthenticatedVerdantListasRoute,
+  AuthenticatedVerdantRespostasRoute: AuthenticatedVerdantRespostasRoute,
   AuthenticatedAppsIndexRoute: AuthenticatedAppsIndexRoute,
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
   AuthenticatedHelpCenterIndexRoute: AuthenticatedHelpCenterIndexRoute,
