@@ -55,6 +55,15 @@ export function RostersPage({
     lastUrl = useRef('')
   const [dirty, setDirty] = useState(false)
   const rosterDate = draft?.date || ''
+  const registrationStart = draft?.registrationStart
+  const registrationEnd = draft?.registrationEnd
+  const teamQuery = new URLSearchParams()
+  if (rosterDate) teamQuery.set('date', rosterDate)
+  if (registrationStart !== undefined || registrationEnd !== undefined) {
+    teamQuery.set('startDate', registrationStart || '')
+    teamQuery.set('endDate', registrationEnd || '')
+  }
+  const teamUrl = `/api/rosters?${teamQuery}`
   const [teamDate, setTeamDate] = useState('')
   const teamRequest = useRef(0)
   useEffect(
@@ -77,12 +86,12 @@ export function RostersPage({
     if (!admin) return
     let active = true
     const request = ++teamRequest.current
-    api(rosterDate ? `/api/rosters?date=${encodeURIComponent(rosterDate)}` : '/api/rosters')
+    api(teamUrl)
       .then((result) => {
         if (active && request === teamRequest.current) {
           setRosters(result.rosters)
           setTeam(result.team)
-          setTeamDate(rosterDate)
+          setTeamDate(teamUrl)
           setError('')
         }
       })
@@ -95,16 +104,16 @@ export function RostersPage({
     return () => {
       active = false
     }
-  }, [admin, rosterDate])
+  }, [admin, teamUrl])
   async function refresh() {
     const request = ++teamRequest.current
     try {
       setLoading(true)
-      const result = await api(rosterDate ? `/api/rosters?date=${encodeURIComponent(rosterDate)}` : '/api/rosters')
+      const result = await api(teamUrl)
       if (request !== teamRequest.current) return
       setRosters(result.rosters)
       setTeam(result.team)
-      setTeamDate(rosterDate)
+      setTeamDate(teamUrl)
       setError('')
     } catch (cause) {
       if (request === teamRequest.current) setError((cause as Error).message)
@@ -206,7 +215,7 @@ export function RostersPage({
     .filter(
       (person) =>
         Boolean(rosterDate) &&
-        teamDate === rosterDate &&
+        teamDate === teamUrl &&
         person.status === 'active' &&
         person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
         !draft?.entries.some((entry) => entry.memberId === person.id) &&
@@ -338,6 +347,8 @@ export function RostersPage({
                               id: undefined,
                               version: undefined,
                               date: '',
+                              registrationStart: undefined,
+                              registrationEnd: undefined,
                               eventId: '',
                               status: 'draft',
                               entries: row.entries.map((entry) => ({
@@ -453,11 +464,48 @@ export function RostersPage({
               <a className='underline' href='/verdant/cadastros?category=team'>
                 Cadastros → Equipe
               </a>
-              . São exibidas somente inscrições recebidas na semana da data da
-              escala (segunda a domingo, no horário de São Paulo), respeitando
-              função/cargo e disponibilidade selecionados.
+              . Selecione o período de envio dos formulários, incluindo as duas
+              datas no horário de São Paulo. Sem período personalizado, usamos
+              a semana da escala (segunda a domingo). Função, status ativo e
+              disponibilidade continuam sendo respeitados.
             </p>
             <div className='roster-toolbar'>
+              <label>
+                Formulários enviados de
+                <input
+                  type='date'
+                  value={registrationStart || ''}
+                  required={registrationStart !== undefined || registrationEnd !== undefined}
+                  max={registrationEnd || undefined}
+                  disabled={busy}
+                  onChange={(e) => change({
+                    registrationStart: e.target.value,
+                    registrationEnd: registrationEnd || e.target.value,
+                  })}
+                />
+              </label>
+              <label>
+                Formulários enviados até
+                <input
+                  type='date'
+                  value={registrationEnd || ''}
+                  required={registrationStart !== undefined || registrationEnd !== undefined}
+                  min={registrationStart || undefined}
+                  disabled={busy}
+                  onChange={(e) => change({
+                    registrationStart: registrationStart || e.target.value,
+                    registrationEnd: e.target.value,
+                  })}
+                />
+              </label>
+              <Button
+                type='button'
+                variant='outline'
+                disabled={busy}
+                onClick={() => change({ registrationStart: undefined, registrationEnd: undefined })}
+              >
+                Usar semana da escala
+              </Button>
               <label>
                 Disponibilidade
                 <select
@@ -593,8 +641,10 @@ export function RostersPage({
                   'active'
                     ? ' · Cadastro não está ativo'
                     : ''}
-                  {rosterDate && teamDate === rosterDate && !team.some((person) => person.id === entry.memberId)
-                    ? ' · Inscrição fora da semana selecionada; remova e selecione uma inscrição desta semana'
+                  {rosterDate && teamDate === teamUrl && !team.some((person) => person.id === entry.memberId)
+                    ? registrationStart !== undefined || registrationEnd !== undefined
+                      ? ' · Inscrição fora do período selecionado; remova e selecione uma inscrição deste período'
+                      : ' · Inscrição fora da semana selecionada; remova e selecione uma inscrição desta semana'
                     : ''}
                 </p>
                 <div className='roster-grid'>

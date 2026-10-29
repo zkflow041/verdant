@@ -19,6 +19,8 @@ export type Roster = {
   id?: string
   version?: number
   date: string
+  registrationStart?: string
+  registrationEnd?: string
   eventId: string
   eventName: string
   kind: 'security' | 'staff'
