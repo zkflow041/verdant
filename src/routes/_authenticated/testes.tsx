@@ -1,13 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 
-const dates = [
-  { iso: '2026-10-29', label: 'Qui · 29/10' },
-  { iso: '2026-10-30', label: 'Sex · 30/10' },
-  { iso: '2026-10-31', label: 'Sáb · 31/10' },
-  { iso: '2026-11-01', label: 'Dom · 01/11' },
-]
-
 function EquipeTestes() {
   const [selected, setSelected] = useState<string[]>([])
   const [week, setWeek] = useState('2026-10-26')
