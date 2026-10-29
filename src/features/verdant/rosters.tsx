@@ -54,6 +54,9 @@ export function RostersPage({
   const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null),
     lastUrl = useRef('')
   const [dirty, setDirty] = useState(false)
+  const rosterDate = draft?.date || ''
+  const [teamDate, setTeamDate] = useState('')
+  const teamRequest = useRef(0)
   useEffect(
     () => () => {
       if (lastUrl.current) URL.revokeObjectURL(lastUrl.current)
@@ -73,34 +76,40 @@ export function RostersPage({
   useEffect(() => {
     if (!admin) return
     let active = true
-    api('/api/rosters')
+    const request = ++teamRequest.current
+    api(rosterDate ? `/api/rosters?date=${encodeURIComponent(rosterDate)}` : '/api/rosters')
       .then((result) => {
-        if (active) {
+        if (active && request === teamRequest.current) {
           setRosters(result.rosters)
           setTeam(result.team)
+          setTeamDate(rosterDate)
+          setError('')
         }
       })
       .catch((cause) => {
-        if (active) setError(cause.message)
+        if (active && request === teamRequest.current) setError(cause.message)
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active && request === teamRequest.current) setLoading(false)
       })
     return () => {
       active = false
     }
-  }, [admin])
+  }, [admin, rosterDate])
   async function refresh() {
+    const request = ++teamRequest.current
     try {
       setLoading(true)
-      const result = await api('/api/rosters')
+      const result = await api(rosterDate ? `/api/rosters?date=${encodeURIComponent(rosterDate)}` : '/api/rosters')
+      if (request !== teamRequest.current) return
       setRosters(result.rosters)
       setTeam(result.team)
+      setTeamDate(rosterDate)
       setError('')
     } catch (cause) {
-      setError((cause as Error).message)
+      if (request === teamRequest.current) setError((cause as Error).message)
     } finally {
-      setLoading(false)
+      if (request === teamRequest.current) setLoading(false)
     }
   }
   function change(patch: Partial<Roster>) {
@@ -196,6 +205,8 @@ export function RostersPage({
   const candidatePool = team
     .filter(
       (person) =>
+        Boolean(rosterDate) &&
+        teamDate === rosterDate &&
         person.status === 'active' &&
         person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
         !draft?.entries.some((entry) => entry.memberId === person.id) &&
@@ -442,7 +453,9 @@ export function RostersPage({
               <a className='underline' href='/verdant/cadastros?category=team'>
                 Cadastros → Equipe
               </a>
-              . A inclusão abaixo respeita função/cargo e disponibilidade selecionados.
+              . São exibidas somente inscrições recebidas na semana da data da
+              escala (segunda a domingo, no horário de São Paulo), respeitando
+              função/cargo e disponibilidade selecionados.
             </p>
             <div className='roster-toolbar'>
               <label>
@@ -480,7 +493,7 @@ export function RostersPage({
                       value=''
                       disabled={!draft.date || busy || !matches.length}
                       onChange={(e) => {
-                        const person = team.find((row) => row.id === e.target.value)
+                        const person = matches.find((row) => row.id === e.target.value)
                         if (!person) return
                         change({
                           entries: [
@@ -579,6 +592,9 @@ export function RostersPage({
                   {team.find((p) => p.id === entry.memberId)?.status !==
                   'active'
                     ? ' · Cadastro não está ativo'
+                    : ''}
+                  {rosterDate && teamDate === rosterDate && !team.some((person) => person.id === entry.memberId)
+                    ? ' · Inscrição fora da semana selecionada; remova e selecione uma inscrição desta semana'
                     : ''}
                 </p>
                 <div className='roster-grid'>

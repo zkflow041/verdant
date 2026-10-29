@@ -94,6 +94,8 @@ Para divulgar `https://verdantcwb.com/trabalhe-conosco`, o domínio principal pr
 
 A consulta com Pix está disponível apenas para administradores, em **Formulários → Equipe — Atualização cadastral**, e em `GET /api/team-registrations`, protegido por `team:manage`, sem cache. O envio público não retorna dados cadastrais nem permite consultar ou sobrescrever registros de outras pessoas. Administradores também podem importar respostas CSV da equipe nessa tela. A importação consolida respostas repetidas por nome e telefone, preserva funções e disponibilidade, ignora cadastros já existentes e deixa a chave Pix vazia para atualização posterior.
 
+Em **Escalas**, a data da escala define a semana das inscrições da equipe: segunda a domingo, considerando o envio no fuso `America/Sao_Paulo`. Os seletores exibem somente inscrições daquela semana, mantendo os filtros de status ativo, função e disponibilidade. `GET /api/rosters?date=AAAA-MM-DD` retorna a última inscrição de cada profissional dentro dessa semana, mesmo quando há atualizações posteriores. Ao salvar ou finalizar, o servidor também rejeita inscrições de outras semanas; ao mudar a data ou duplicar uma escala, remova as inscrições sinalizadas e selecione as da nova semana. O histórico e os PDFs salvos permanecem disponíveis.
+
 ## Resumo da operação
 
 O Resumo apresenta o próximo evento por padrão, com seleção de evento e período (hoje, semana ou mês). Os indicadores e o gráfico contam inscrições pela data de envio no fuso `America/Sao_Paulo`; o total do evento conta cadastros, sem somar convidados. As listas mostram abertura, encerramento, datas futuras e configurações incompletas. Os atalhos para inscrições e portaria mantêm o evento selecionado.

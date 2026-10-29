@@ -16,7 +16,16 @@ const passwordHash=`scrypt$16384$8$1$${salt.toString('hex')}$${scryptSync('local
 const env={...process.env,NODE_ENV:'test',PORT:String(port),VERDANT_USERS_JSON:JSON.stringify([{username:'qa-admin',passwordHash,role:'admin',active:true}])}
 for(const key of ['DB_HOST','DB_NAME','DB_USER','DB_PASSWORD'])delete env[key]
 for(const key of ['DATA','TASKS','PREFERENCES','TEAM_USERS','CHATS','CUSTOMERS','SESSIONS','INTEGRATIONS','JOB_APPLICATIONS','TEAM_REGISTRATIONS','OPERATIONS'])env[`VERDANT_${key}_FILE`]=`${directory}/${key}.json`
-await writeFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,JSON.stringify([{id:'team-qa1',name:'Ana Exemplo',whatsapp:'41999999999',roles:['Segurança'],source:'test',availability:['Domingo'],pixKey:'local@example.com',createdAt:'2026-10-17T12:00:00Z'},{id:'team-qa2',name:'Carlos Exemplo',whatsapp:'41999999998',roles:['Segurança'],source:'test',availability:['Sábado'],pixKey:'local2@example.com',createdAt:'2026-10-17T12:00:00Z'}]))
+await writeFile(env.VERDANT_TEAM_REGISTRATIONS_FILE,JSON.stringify([
+ {id:'team-qa1',name:'Ana Exemplo',whatsapp:'41999999999',roles:['Segurança'],source:'test',availability:['Domingo'],pixKey:'local@example.com',createdAt:'2026-10-17T12:00:00Z'},
+ {id:'team-qa2',name:'Carlos Exemplo',whatsapp:'41999999998',roles:['Segurança'],source:'test',availability:['Sábado'],pixKey:'local2@example.com',createdAt:'2026-10-17T12:00:00Z'},
+ {id:'team-old',name:'Semana Anterior',roles:['Segurança'],source:'test',availability:['Domingo'],createdAt:'2026-10-12T02:59:59Z'},
+ {id:'team-next',name:'Semana Seguinte',roles:['Segurança'],source:'test',availability:['Domingo'],createdAt:'2026-10-19T03:00:00Z'},
+ {id:'team-later',name:'Ana Exemplo',whatsapp:'41999999999',roles:['Segurança'],source:'test',availability:['Domingo'],createdAt:'2026-10-20T12:00:00Z'},
+ {id:'team-inactive',name:'Cadastro Pendente',roles:['Segurança'],availability:['Domingo'],createdAt:'2026-10-17T12:00:00Z'},
+ {id:'team-bar',name:'Bar Nesta Semana',roles:['Bar'],source:'test',availability:['Domingo'],createdAt:'2026-10-17T12:00:00Z'},
+ {id:'team-old-bar',name:'Bar Semana Anterior',roles:['Bar'],source:'test',availability:['Domingo'],createdAt:'2026-10-10T12:00:00Z'},
+]))
 await writeFile(env.VERDANT_OPERATIONS_FILE,JSON.stringify({teamStatuses:{'ana exemplo|41999999999':{status:'active'},'carlos exemplo|41999999998':{status:'active'}},rosters:[]}))
 
 const child=spawn(process.execPath,['server.mjs'],{env,stdio:['ignore','pipe','pipe']})
@@ -31,6 +40,18 @@ const login=await context.request.post(`${base}/api/auth/login`,{data:{username:
 assert.equal(login.status(),200)
 const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message))
 await page.goto(`${base}/verdant/escalas`);await page.getByRole('button',{name:'Nova escala',exact:true}).click()
+await page.getByLabel('Data',{exact:true}).fill('2026-10-18')
+const security=page.getByLabel('Adicionar Segurança',{exact:true})
+await security.locator('option[value="team-qa1"]').waitFor({state:'attached'})
+assert.deepEqual(await security.locator('option').evaluateAll(options=>options.map(option=>option.value)),['','team-qa1'])
+await page.getByLabel('Disponibilidade para adicionar',{exact:true}).selectOption('')
+assert.deepEqual(await security.locator('option').evaluateAll(options=>options.map(option=>option.value)),['','team-qa1','team-qa2'],'All availability must still exclude previous/next weeks and inactive members')
+await page.getByLabel('Data',{exact:true}).fill('2026-10-25')
+await security.locator('option[value="team-later"]').waitFor({state:'attached'})
+assert.deepEqual(await security.locator('option').evaluateAll(options=>options.map(option=>option.value)),['','team-later','team-next'])
+await page.getByLabel('Data',{exact:true}).fill('2026-11-01')
+await security.locator('option[value="team-later"]').waitFor({state:'detached'})
+assert.equal(await security.isDisabled(),true,'Empty week must not allow selection')
 await page.getByLabel('Data',{exact:true}).fill('2026-10-18')
 await page.getByLabel('Adicionar Segurança',{exact:true}).selectOption('team-qa1')
 await page.getByText('Selecionar postos',{exact:true}).click()
@@ -49,11 +70,31 @@ await page.getByRole('button',{name:'Finalizar escala',exact:true}).click();awai
 const saved=await (await context.request.get(base+'/api/rosters')).json();assert.deepEqual(saved.rosters[0].entries.map(row=>row.memberId),['team-qa2','team-qa1'])
 const download=page.waitForEvent('download');await page.getByRole('button',{name:'Gerar PDF do rascunho salvo',exact:true}).click();await (await download).saveAs(directory+'/roster.pdf')
 await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.getByRole('button',{name:'Duplicar',exact:true}).click();assert.equal(await page.getByLabel('Data',{exact:true}).inputValue(),'')
+await page.getByLabel('Data',{exact:true}).fill('2026-10-25')
+await security.locator('option[value="team-later"]').waitFor({state:'attached'})
+assert.equal(await page.getByText('Inscrição fora da semana selecionada',{exact:false}).count(),2)
+await page.getByRole('button',{name:'Salvar rascunho',exact:true}).click()
+await page.getByRole('alert').filter({hasText:'Selecione somente inscrições da semana'}).waitFor()
+page.once('dialog',dialog=>dialog.accept())
 await page.getByRole('button',{name:'Voltar',exact:true}).click()
+await page.getByRole('button',{name:'Nova escala',exact:true}).click()
+await page.getByLabel('Tipo').selectOption('staff')
+await page.getByLabel('Data',{exact:true}).fill('2026-10-18')
+const bar=page.getByLabel('Adicionar Bar',{exact:true})
+await bar.locator('option[value="team-bar"]').waitFor({state:'attached'})
+assert.deepEqual(await bar.locator('option').evaluateAll(options=>options.map(option=>option.value)),['','team-bar'],'STAFF must use the same weekly filter')
+await page.getByLabel('Buscar profissional',{exact:true}).fill('Semana Anterior')
+assert.equal(await bar.isDisabled(),true,'Search cannot reveal registrations from another week')
+await page.getByLabel('Buscar profissional',{exact:true}).fill('')
+await bar.selectOption('team-bar')
+await page.getByLabel('Data',{exact:true}).fill('2026-10-17')
+await page.getByLabel('Disponibilidade para adicionar',{exact:true}).selectOption('')
+assert.ok((await page.locator('.roster-entry').textContent()).includes('Bar Nesta Semana'),'Changing the day in the same week must preserve selected members')
+page.once('dialog',dialog=>dialog.accept())
 await page.goto(`${base}/verdant/cadastros?category=team`);await page.getByLabel('Status de Ana Exemplo',{exact:true}).selectOption('inactive');await page.getByLabel('Status de Ana Exemplo',{exact:true}).selectOption('active')
 for(const path of ['/equipe','/trabalhe-conosco','/lovers','/aniversario','/djs','/influencers','/vip']){await page.goto(base+path);await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Mobile overflow ${path}`)}
 await page.goto(`${base}/equipe`);;await page.setViewportSize({width:1440,height:1100});
-assert.deepEqual(errors,[]);console.log('UI: create/finalize/PDF/duplicate/team activation + seven public forms mobile checks passed')
+assert.deepEqual(errors,[]);console.log('UI: weekly registration filtering for security and STAFF, week changes, empty weeks, duplicated roster rejection, create/finalize/PDF/team activation + public forms mobile checks passed')
 await browser.close()
 
 } finally {if(browser)await browser.close();const exited=once(child,'exit');child.kill('SIGTERM');await exited;await rm(directory,{recursive:true,force:true})}
