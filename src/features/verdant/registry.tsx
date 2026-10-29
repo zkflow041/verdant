@@ -24,6 +24,7 @@ type RecordRow = {
   roles?: string[]
   availability?: string[]
   experience?: string
+  notes?: string
   pixKey?: string
   status?: string
   teamId?: string
@@ -51,7 +52,7 @@ const statuses = {
 }
 const teamStatuses = {pending:'Pendente de avaliação',active:'Ativo',inactive:'Inativo'}
 const weekDays = ['Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
-const roles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro']
+const roles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro', 'Outros']
 const date = (value?: string) =>
   value && !Number.isNaN(Date.parse(value))
     ? new Intl.DateTimeFormat('pt-BR', {
@@ -99,6 +100,8 @@ export function RegistryPage({
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState<RecordRow | null>(null)
+  const [editNotes, setEditNotes] = useState('')
+  const [editError, setEditError] = useState('')
   const [showTools, setShowTools] = useState(false)
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ name: '', whatsapp: '', pixKey: '', experience: '' })
@@ -284,9 +287,12 @@ export function RegistryPage({
       setBusy(false)
     }
   }  function startEdit(row: RecordRow) {
+    setSelected(null)
     setEditing(row)
     setEditRoles(row.roles || [])
     setEditDays(row.availability || [])
+    setEditNotes(row.notes || '')
+    setEditError('')
   }
   async function saveEdit() {
     if (!editing) return
@@ -296,7 +302,7 @@ export function RegistryPage({
       const response = await fetch(`/api/registry/team/${encodeURIComponent(editing.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roles: editRoles, availability: editDays }),
+        body: JSON.stringify({ roles: editRoles, availability: editDays, notes: editNotes }),
       })
       const payload = await response.json()
       if (!response.ok) throw new Error(payload.error || 'Não foi possível salvar o cadastro.')
@@ -304,7 +310,7 @@ export function RegistryPage({
       setEditing(null)
       setRevision((value) => value + 1)
     } catch (cause) {
-      setError((cause as Error).message)
+      setEditError((cause as Error).message)
     } finally {
       setBusy(false)
     }
@@ -669,10 +675,10 @@ export function RegistryPage({
           </div>
         </DialogContent>
       </Dialog>      <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null) }}>
-        <DialogContent className='sm:max-w-md'>
+        <DialogContent className='max-h-[85dvh] overflow-y-auto sm:max-w-md'>
           <DialogHeader>
             <DialogTitle>Editar {editing?.name}</DialogTitle>
-            <DialogDescription>Adicione ou troque funções e dias disponíveis.</DialogDescription>
+            <DialogDescription>Adicione ou troque funções, dias disponíveis e observações.</DialogDescription>
           </DialogHeader>
           <fieldset className='space-y-2'>
             <legend className='text-sm font-medium'>Funções</legend>
@@ -692,6 +698,19 @@ export function RegistryPage({
               </label>
             ))}
           </fieldset>
+          <div className='space-y-2'>
+            <label htmlFor='team-edit-notes' className='block text-sm font-medium'>Observação</label>
+            <textarea
+              id='team-edit-notes'
+              className='w-full rounded-md border p-3'
+              rows={4}
+              maxLength={4000}
+              value={editNotes}
+              disabled={busy}
+              onChange={(event) => setEditNotes(event.target.value)}
+            />
+          </div>
+          {editError && <p role='alert' className='text-destructive'>{editError}</p>}
           <div className='flex justify-end gap-2'>
             <Button variant='outline' onClick={() => setEditing(null)}>Cancelar</Button>
             <Button disabled={busy || !editRoles.length || !editDays.length} onClick={() => void saveEdit()}>Salvar</Button>
@@ -747,6 +766,14 @@ export function RegistryPage({
               </dl>
               {category === 'candidates' && candidateActions(selected)}
               {category === 'team' && teamActions(selected)}
+              {category === 'team' && (
+                <div className='space-y-2'>
+                  <h3 className='font-semibold'>
+                    Observação
+                  </h3>
+                  <p className='whitespace-pre-wrap'>{selected.notes || 'Não informada'}</p>
+                </div>
+              )}
               {category === 'clients' && (
                 <div>
                   <h3 className='font-semibold'>Histórico de inscrições</h3>

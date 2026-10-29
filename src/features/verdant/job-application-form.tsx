@@ -6,7 +6,7 @@ import { loadMetaPixel, trackPixelEvent } from './meta-pixel'
 import { PublicShell } from './public-form'
 import './verdant.css'
 
-const roles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro']
+const roles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro', 'Outros']
 const days = ['Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
 
 export function JobApplicationForm() {

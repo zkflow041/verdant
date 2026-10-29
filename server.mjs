@@ -1924,24 +1924,33 @@ const server = createServer(async (request, response) => {
     if (memberEditMatch && request.method==='PATCH') {
       const user = await requireCapability(request,response,'team:manage')
       if (!user) return
-      const payload = await bodyJson(request,4096)
+      const payload = await bodyJson(request,32_768)
       const pick = (input,allowed) => Array.isArray(input) && input.every(item=>allowed.includes(item)) ? [...new Set(input)] : null
-      const roles = pick(payload.roles,TEAM_ROLES)
-      const availability = pick(payload.availability,TEAM_DAYS)
-      if (!roles || !availability || !roles.length || !availability.length) return sendJson(response,400,{error:'Selecione ao menos uma função e um dia válidos.'})
+      const patch = {}
+      if (payload.roles !== undefined || payload.availability !== undefined) {
+        const roles = pick(payload.roles,TEAM_ROLES)
+        const availability = pick(payload.availability,TEAM_DAYS)
+        if (!roles || !availability || !roles.length || !availability.length) return sendJson(response,400,{error:'Selecione ao menos uma função e um dia válidos.'})
+        Object.assign(patch,{roles,availability})
+      }
+      if (payload.notes !== undefined) {
+        if (typeof payload.notes !== 'string' || payload.notes.length > 4000) return sendJson(response,400,{error:'A observação deve ter até 4.000 caracteres.'})
+        patch.notes = payload.notes.trim()
+      }
+      if (!Object.keys(patch).length) return sendJson(response,400,{error:'Informe os campos que deseja atualizar.'})
       const id = memberEditMatch[1]
       const operation = teamRegistrationQueue.then(async()=>{
         if (mysqlPool) {
           const [rows] = await mysqlPool.execute('SELECT payload FROM verdant_team_registrations WHERE id = ?',[id])
           if (!rows.length) return null
-          const record = {...JSON.parse(rows[0].payload),roles,availability}
+          const record = {...JSON.parse(rows[0].payload),...patch}
           await mysqlPool.execute('UPDATE verdant_team_registrations SET payload = ? WHERE id = ?',[JSON.stringify(record),id])
           return record
         }
         const applications = await readJsonFile(teamRegistrationsPath,[])
         const index = applications.findIndex(row=>row.id===id)
         if (index<0) return null
-        applications[index] = {...applications[index],roles,availability}
+        applications[index] = {...applications[index],...patch}
         await writeJsonFile(teamRegistrationsPath,applications)
         return applications[index]
       })
