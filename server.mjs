@@ -1,5 +1,5 @@
 import { testStaffChanges } from './lib/test-staff.mjs'
-import { validateRoster, teamStatus, teamForRosterWeek } from './lib/rosters.mjs'
+import { validateRoster, teamStatus, teamForRosterWeek, teamForRosterPeriod } from './lib/rosters.mjs'
 import { applicationStatuses, registryIdentity, registryPhone, groupRegistryClients, latestTeam, promotedTeam } from './lib/registry.mjs'
 import { createServer } from 'node:http'
 import { createCipheriv, createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
@@ -495,10 +495,11 @@ async function cleanupTeamAndRostersOnce() {
 
 // One locked document keeps team status and roster edits consistent across processes.
 async function readOperations() { return readJsonFile(operationsPath,{teamStatuses:{},rosters:[]}) }
-async function readRosterTeam(date) {
+async function readRosterTeam(date, start, end) {
   let records
   if (mysqlPool) { const [rows] = await mysqlPool.query('SELECT payload FROM verdant_team_registrations ORDER BY created_at DESC, id DESC'); records = rows.map(row=>JSON.parse(row.payload)) }
   else records = await readJsonFile(teamRegistrationsPath,[])
+  if (start !== undefined || end !== undefined) return teamForRosterPeriod(records, start, end)
   return date === undefined ? latestTeam(records) : teamForRosterWeek(records, date)
 }
 async function changeOperations(change) {
@@ -1903,7 +1904,7 @@ const server = createServer(async (request, response) => {
       if (!user) return
       response.setHeader('Cache-Control','no-store')
       if (request.method==='GET') {
-        const [operations,team] = await Promise.all([readOperations(),readRosterTeam(url.searchParams.get('date') ?? undefined)])
+        const [operations,team] = await Promise.all([readOperations(),readRosterTeam(url.searchParams.get('date') ?? undefined, url.searchParams.get('startDate') ?? undefined, url.searchParams.get('endDate') ?? undefined)])
         return sendJson(response,200,{rosters:operations.rosters,team:team.map(row=>({id:row.id,name:row.name,roles:row.roles,availability:row.availability,status:teamStatus(row,operations)}))})
       }
       if ((request.method==='POST' && rosterMatch[1]) || (request.method==='PUT' && !rosterMatch[1])) return sendJson(response,405,{error:'Método inválido.'})
@@ -1912,7 +1913,7 @@ const server = createServer(async (request, response) => {
         const previous = rosterMatch[1] ? document.rosters.find(row=>row.id===rosterMatch[1]) : null
         if (rosterMatch[1] && !previous) throw requestError('Escala não encontrada.',404)
         if (previous && previous.version!==payload.version) throw requestError('A escala foi alterada por outra pessoa. Reabra antes de salvar.',409)
-        const fields = validateRoster(payload,await readRosterTeam(payload.date),document,(await readState()).events)
+        const fields = validateRoster(payload,await readRosterTeam(payload.date, payload.registrationStart, payload.registrationEnd),document,(await readState()).events)
         const roster = {...fields,id:previous?.id || `roster-${randomBytes(16).toString('hex')}`,version:(previous?.version || 0)+1,createdAt:previous?.createdAt || new Date().toISOString(),updatedAt:new Date().toISOString(),updatedBy:user.username}
         document.rosters = [roster,...document.rosters.filter(row=>row.id!==roster.id)]
         return roster
