@@ -168,7 +168,10 @@ const sections = [
 
 function HelpCenter() {
   return <>
-    <Header fixed><Search className='me-auto' /><ThemeSwitch /><ProfileDropdown /></Header>
+    <Header fixed>
+      <div className='min-w-0 flex-1'><Search /></div>
+      <div className='flex shrink-0 items-center gap-0.5'><ThemeSwitch /><ProfileDropdown /></div>
+    </Header>
     <Main className='flex flex-1 flex-col gap-5 sm:gap-6'>
       <div className='flex flex-wrap items-end justify-between gap-3'>
         <div><div className='text-xs font-semibold tracking-[.16em] text-emerald-700 dark:text-emerald-300'>CENTRAL VERDANT</div><h1 className='mt-1 text-2xl font-bold tracking-tight'>Central de ajuda</h1><p className='mt-1 max-w-3xl text-sm text-muted-foreground'>Passo a passo das telas, dos formulários e dos relatórios. O guia também aponta o que ainda não está conectado ou não salva dados.</p></div>

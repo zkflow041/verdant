@@ -53,7 +53,7 @@ function wrap(value: string, font: PDFFont, size: number, width: number) {
   if (line) result.push(line)
   return result.length ? result : ['']
 }
-export async function createRosterPdf(roster: Roster) {
+async function buildRosterPdf(roster: Roster, s: number) {
   const pdf = await PDFDocument.create()
   const regular = await pdf.embedFont(StandardFonts.Helvetica),
     bold = await pdf.embedFont(StandardFonts.HelveticaBold)
@@ -232,14 +232,6 @@ export async function createRosterPdf(roster: Roster) {
       muted
     )
     right(W - L, 44, `Página ${pdf.getPageCount()}`, 6.2, regular, muted)
-    text(
-      L,
-      83,
-      'Saída marcada com +1: expediente termina no dia seguinte.',
-      6.5,
-      regular,
-      muted
-    )
   }
   const top = () =>
     H -
@@ -259,12 +251,12 @@ export async function createRosterPdf(roster: Roster) {
       labels = wrap(
         label + (continued ? ' (continuação)' : ''),
         bold,
-        8,
+        8 * s,
         C - 33
       )
     const h = Math.max(
-      model === 3 || model === 4 ? 20 : 24,
-      labels.length * 11 + 10
+      (model === 3 || model === 4 ? 20 : 24) * s,
+      labels.length * 11 * s + 10 * s
     )
     if (model === 1)
       page.drawRectangle({ x, y: y - h, width: C, height: h, color: navy })
@@ -278,53 +270,58 @@ export async function createRosterPdf(roster: Roster) {
       })
       page.drawRectangle({ x, y: y - h, width: 3, height: h, color: green })
     }
-    labels.forEach((s, i) =>
+    labels.forEach((line, i) =>
       text(
         x + (model < 3 ? 9 : 0),
-        y - 14 - i * 11,
-        s,
-        8,
+        y - 14 * s - i * 11 * s,
+        line,
+        8 * s,
         bold,
         model === 1 ? rgb(1, 1, 1) : ink
       )
     )
     right(
       x + C - 6,
-      y - 14,
+      y - 14 * s,
       String(count).padStart(2, '0'),
-      7,
+      7 * s,
       bold,
       model === 1 ? rgb(1, 1, 1) : muted
     )
     if (model >= 3) line(x, y - h)
-    y -= h + 14
+    y -= h + 14 * s
     headers(x, y)
-    y -= 18
+    y -= 18 * s
   }
   newPage()
   // Sequential reading order: left column, right column, next page.
   const rowHeight = (entry: Roster['entries'][number]) =>
     Math.max(
-      22,
-      wrap(entry.name, model < 3 ? bold : regular, 8.1, C - 105).length * 11 + 8
+      22 * s,
+      wrap(entry.name, model < 3 ? bold : regular, 8.1 * s, C - 105).length *
+        11 *
+        s +
+        8 * s
     ) +
     (roster.kind === 'staff' && entry.posts.length
-      ? wrap(entry.posts.join(' / '), regular, 7, C - 6).length * 10 + 3
+      ? wrap(entry.posts.join(' / '), regular, 7 * s, C - 6).length * 10 * s +
+        3 * s
       : 0)
   const totalHeight = groups.reduce(
     (sum, [, entries]) =>
-      sum + 60 + entries.reduce((height, e) => height + rowHeight(e), 0),
+      sum + 60 * s + entries.reduce((height, e) => height + rowHeight(e), 0),
     0
   )
   const capacity = top() - 110
   const firstBottom =
-    totalHeight <= capacity * 2
+    s === 1 && totalHeight <= capacity * 2
       ? Math.max(110, top() - totalHeight / 2 - 30)
       : 110
   const bottom = () => (column === 0 ? firstBottom : 110)
   for (const [label, entries] of groups) {
-    const height = 60 + entries.reduce((sum, e) => sum + rowHeight(e), 0)
-    if (y < top() && y - Math.min(height, capacity) < bottom()) nextColumn()
+    const height = 60 * s + entries.reduce((sum, e) => sum + rowHeight(e), 0)
+    const needed = s === 1 ? Math.min(height, capacity) : Math.min(height, 84 * s)
+    if (y < top() && y - needed < bottom()) nextColumn()
     heading(label, entries.length)
     entries.forEach((entry, index) => {
       const h = rowHeight(entry)
@@ -336,7 +333,7 @@ export async function createRosterPdf(roster: Roster) {
       if (model === 1 && index % 2 === 1)
         page.drawRectangle({
           x,
-          y: y - h + 12,
+          y: y - h + 12 * s,
           width: C,
           height: h,
           color: color('F7F9FA'),
@@ -344,42 +341,50 @@ export async function createRosterPdf(roster: Roster) {
       const nameLines = wrap(
         entry.name,
         model < 3 ? bold : regular,
-        8.1,
+        8.1 * s,
         C - 105
       )
-      nameLines.forEach((s, i) =>
-        text(x + 3, y - i * 11, s, 8.1, model < 3 ? bold : regular)
+      nameLines.forEach((line, i) =>
+        text(x + 3, y - i * 11 * s, line, 8.1 * s, model < 3 ? bold : regular)
       )
       text(
         x + C - 88,
         y,
         entry.entry || '--:--',
-        8.1,
+        8.1 * s,
         model === 1 ? bold : regular
       )
       right(
         x + C - 2,
         y,
-        (entry.exit || '--:--') +
-          (entry.exit && entry.entry && entry.exit < entry.entry ? ' +1' : ''),
-        7.7,
+        entry.exit || '--:--',
+        7.7 * s,
         model === 1 ? bold : regular
       )
       if (roster.kind === 'staff' && entry.posts.length)
-        wrap(entry.posts.join(' / '), regular, 7, C - 6).forEach((s, i) =>
+        wrap(entry.posts.join(' / '), regular, 7 * s, C - 6).forEach((line, i) =>
           text(
             x + 3,
-            y - nameLines.length * 11 - 1 - i * 10,
-            s,
-            7,
+            y - nameLines.length * 11 * s - s - i * 10 * s,
+            line,
+            7 * s,
             regular,
             muted
           )
         )
       y -= h
-      if (model === 1) line(x, y + 9)
+      if (model === 1) line(x, y + 9 * s)
     })
-    y -= 16
+    y -= 16 * s
+  }
+  return pdf
+}
+
+// Shrinks the content until the whole roster fits on a single page.
+export async function createRosterPdf(roster: Roster) {
+  let pdf = await buildRosterPdf(roster, 1)
+  for (let s = 0.92; pdf.getPageCount() > 1 && s >= 0.5; s -= 0.04) {
+    pdf = await buildRosterPdf(roster, s)
   }
   return pdf.save()
 }

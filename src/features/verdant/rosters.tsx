@@ -190,8 +190,8 @@ export function RostersPage({
     )
   const allowed = roles.filter((r) =>
     draft?.kind === 'security'
-      ? ['Segurança', 'Bombeiro'].includes(r)
-      : !['Segurança', 'Bombeiro'].includes(r)
+      ? ['Segurança', 'Líder de Segurança', 'Bombeiro'].includes(r)
+      : !['Segurança', 'Líder de Segurança', 'Bombeiro'].includes(r)
   )
   const candidatePool = team
     .filter(
@@ -200,7 +200,7 @@ export function RostersPage({
         person.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
         !draft?.entries.some((entry) => entry.memberId === person.id) &&
         person.roles.some((r) => allowed.some((a) => baseRole(a) === r)) &&
-        (!availabilityFilter || person.availability.includes(availabilityFilter))
+        (!availabilityFilter || person.availability.some((day) => day.toLowerCase() === availabilityFilter.toLowerCase()))
     )
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }))
 
@@ -449,7 +449,7 @@ export function RostersPage({
                 Disponibilidade
                 <select
                   aria-label='Disponibilidade para adicionar'
-                  value={availabilityFilter}
+                  value={['Quinta-feira','Sexta-feira','Sábado','Domingo'].find((day) => day.toLowerCase() === availabilityFilter.toLowerCase()) ?? ''}
                   onChange={(e) => setAvailabilityFilter(e.target.value)}
                 >
                   <option value=''>Todas as disponibilidades</option>
@@ -653,9 +653,6 @@ export function RostersPage({
                         updateEntry(index, { exit: e.target.value })
                       }
                     />
-                    {entry.exit && entry.entry && entry.exit < entry.entry && (
-                      <small>Dia seguinte (+1)</small>
-                    )}
                   </label>
                 </div>
               </article>

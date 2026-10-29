@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useAuthStore } from '@/stores/auth-store'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { birthdayGuestNames } from './birthday-guests'
 import type { Person, VerdantState, Registration } from './data'
+import { postTeamRecords, prepareImport } from './team-registrations-panel'
 import './registry.css'
 
 type Category = 'clients' | 'djs' | 'influencers' | 'team' | 'candidates'
@@ -49,6 +50,7 @@ const statuses = {
   rejected: 'Não selecionado',
 }
 const teamStatuses = {pending:'Pendente de avaliação',active:'Ativo',inactive:'Inativo'}
+const weekDays = ['Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
 const roles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro']
 const date = (value?: string) =>
   value && !Number.isNaN(Date.parse(value))
@@ -86,6 +88,8 @@ export function RegistryPage({
     () => new URLSearchParams(window.location.search).get('event') || ''
   )
   const [page, setPage] = useState(0)
+  const [sort, setSort] = useState('name')
+  const [dir, setDir] = useState<'asc' | 'desc'>('asc')
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<{
     rows: RecordRow[]
@@ -96,6 +100,31 @@ export function RegistryPage({
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState<RecordRow | null>(null)
   const [showTools, setShowTools] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [form, setForm] = useState({ name: '', whatsapp: '', pixKey: '', experience: '' })
+  const [editing, setEditing] = useState<RecordRow | null>(null)
+  const [editRoles, setEditRoles] = useState<string[]>([])
+  const [editDays, setEditDays] = useState<string[]>([])
+  const csvInput = useRef<HTMLInputElement>(null)
+  const [importMessage, setImportMessage] = useState('')
+  async function importTeamCsv(file?: File) {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    setImportMessage('')
+    try {
+      const records = prepareImport(await file.text())
+      if (!records.length) throw new Error('Nenhum cadastro válido foi encontrado na planilha.')
+      const { imported, skipped } = await postTeamRecords(records)
+      setImportMessage(`${imported} cadastros importados; ${skipped} duplicados ignorados. Chaves Pix ficam pendentes de atualização.`)
+      setRevision((value) => value + 1)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Falha ao importar a planilha.')
+    } finally {
+      setBusy(false)
+      if (csvInput.current) csvInput.current.value = ''
+    }
+  }
   const professional = category === 'djs' || category === 'influencers'
   const permitted = category !== 'team' || admin
   const label = categories.find((item) => item.id === category)!.label
@@ -114,6 +143,8 @@ export function RegistryPage({
           role: category === 'clients' ? '' : role,
           availability: category === 'clients' ? '' : availability,
           event: category === 'clients' ? event : '',
+          sort,
+          dir,
         })
         const response = await fetch(`/api/registry/${category}?${params}`, {
           cache: 'no-store',
@@ -152,13 +183,36 @@ export function RegistryPage({
     availability,
     event,
     page,
+    sort,
+    dir,
     revision,
     professional,
     permitted,
   ])
-  function choose(value: Category) {
+  function sortHeader(key: string, text: string) {
+    if (category === 'clients') return text
+    const active = sort === key
+    return (
+      <button
+        type='button'
+        className='registry-sort'
+        aria-label={`Ordenar por ${text}`}
+        aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+        onClick={() => {
+          setDir(active && dir === 'asc' ? 'desc' : 'asc')
+          setSort(key)
+          setPage(0)
+        }}
+      >
+        {text}
+        <span aria-hidden='true'>{active ? (dir === 'asc' ? ' ▲' : ' ▼') : ' ⇅'}</span>
+      </button>
+    )
+  }  function choose(value: Category) {
     void navigate({ to: '/verdant/cadastros', search: { category: value } })
     setPage(0)
+    setSort('name')
+    setDir('asc')
     setQuery('')
     setStatus('')
     setRole('')
@@ -204,8 +258,62 @@ export function RegistryPage({
       setRevision(value=>value+1)
     } catch(cause) {setError((cause as Error).message)} finally {setBusy(false)}
   }
+  function startCreate() {
+    setForm({ name: '', whatsapp: '', pixKey: '', experience: '' })
+    setEditRoles([])
+    setEditDays([])
+    setCreating(true)
+  }
+  async function saveCreate() {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/registry/${category}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, roles: editRoles, availability: editDays }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível salvar o cadastro.')
+      setCreating(false)
+      setImportMessage(`${payload.record.name} cadastrado.`)
+      setRevision((value) => value + 1)
+    } catch (cause) {
+      setError((cause as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }  function startEdit(row: RecordRow) {
+    setEditing(row)
+    setEditRoles(row.roles || [])
+    setEditDays(row.availability || [])
+  }
+  async function saveEdit() {
+    if (!editing) return
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/registry/team/${encodeURIComponent(editing.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roles: editRoles, availability: editDays }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível salvar o cadastro.')
+      setSelected((current) => (current?.id === editing.id ? { ...current, ...payload.record } : current))
+      setEditing(null)
+      setRevision((value) => value + 1)
+    } catch (cause) {
+      setError((cause as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  function toggle(list: string[], value: string) {
+    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
+  }
   function teamActions(row: RecordRow) {
-    return <select aria-label={`Status de ${row.name}`} value={row.status || 'pending'} disabled={busy || !admin} onChange={e=>void updateTeamStatus(row,e.target.value)}>{Object.entries(teamStatuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
+    return <div className='registry-actions'><select aria-label={`Status de ${row.name}`} value={row.status || 'pending'} disabled={busy || !admin} onChange={e=>void updateTeamStatus(row,e.target.value)}>{Object.entries(teamStatuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>{admin && <Button size='sm' variant='outline' disabled={busy} onClick={() => startEdit(row)}>Editar função</Button>}</div>
   }
   function candidateActions(row: RecordRow) {
     return (
@@ -366,6 +474,15 @@ export function RegistryPage({
             >
               Atualizar
             </Button>
+            {admin && (category === 'team' || category === 'candidates') && (
+              <Button disabled={busy || loading} onClick={startCreate}>Cadastrar</Button>
+            )}
+            {category === 'team' && (
+              <>
+                <input ref={csvInput} type='file' accept='.csv,text/csv' hidden aria-label='Arquivo CSV da equipe' onChange={(e) => void importTeamCsv(e.target.files?.[0])} />
+                <Button variant='outline' disabled={busy || loading} onClick={() => csvInput.current?.click()}>{busy ? 'Importando…' : 'Importar planilha CSV'}</Button>
+              </>
+            )}
           </div>
           <div className='flex flex-wrap items-center justify-between gap-2 text-sm'>
             <b>
@@ -383,6 +500,7 @@ export function RegistryPage({
               </a>
             )}
           </div>
+          {importMessage && <p role='status'>{importMessage}</p>}
           {error && (
             <p
               role='alert'
@@ -398,15 +516,15 @@ export function RegistryPage({
               <table className='registry-table'>
                 <thead>
                   <tr>
-                    <th>Nome</th>
-                    <th>Contato</th>
+                    <th>{sortHeader('name', 'Nome')}</th>
+                    <th>{sortHeader('contact', 'Contato')}</th>
                     <th>
                       {category === 'clients'
                         ? 'Histórico'
-                        : 'Funções / disponibilidade'}
+                        : sortHeader('roles', 'Funções / disponibilidade')}
                     </th>
                     <th>
-                      {category === 'candidates' ? 'Avaliação' : category === 'team' ? 'Status da equipe' : 'Origem'}
+                      {category === 'candidates' ? sortHeader('status', 'Avaliação') : category === 'team' ? sortHeader('status', 'Status da equipe') : 'Origem'}
                     </th>
                     <th>Ações</th>
                   </tr>
@@ -502,7 +620,84 @@ export function RegistryPage({
           )}
         </>
       )}
-      <Dialog
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent className='max-h-[85dvh] overflow-y-auto sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Novo cadastro · {category === 'team' ? 'Equipe' : 'Candidato'}</DialogTitle>
+            <DialogDescription>Preencha os dados e escolha funções e dias.</DialogDescription>
+          </DialogHeader>
+          <label className='block space-y-1 text-sm'>
+            Nome completo
+            <input className='w-full' value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </label>
+          <label className='block space-y-1 text-sm'>
+            Telefone / WhatsApp (com DDD)
+            <input className='w-full' inputMode='tel' value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
+          </label>
+          {category === 'team' ? (
+            <label className='block space-y-1 text-sm'>
+              Chave Pix (opcional)
+              <input className='w-full' value={form.pixKey} onChange={(e) => setForm({ ...form, pixKey: e.target.value })} />
+            </label>
+          ) : (
+            <label className='block space-y-1 text-sm'>
+              Experiência (opcional)
+              <input className='w-full' value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} />
+            </label>
+          )}
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Funções</legend>
+            {roles.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editRoles.includes(item)} onChange={() => setEditRoles((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Dias disponíveis</legend>
+            {weekDays.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editDays.includes(item)} onChange={() => setEditDays((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <div className='flex justify-end gap-2'>
+            <Button variant='outline' onClick={() => setCreating(false)}>Cancelar</Button>
+            <Button disabled={busy || !form.name.trim() || !form.whatsapp.trim() || !editRoles.length || !editDays.length} onClick={() => void saveCreate()}>Salvar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>      <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null) }}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Editar {editing?.name}</DialogTitle>
+            <DialogDescription>Adicione ou troque funções e dias disponíveis.</DialogDescription>
+          </DialogHeader>
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Funções</legend>
+            {roles.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editRoles.includes(item)} onChange={() => setEditRoles((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset className='space-y-2'>
+            <legend className='text-sm font-medium'>Dias disponíveis</legend>
+            {weekDays.map((item) => (
+              <label key={item} className='flex items-center gap-2 text-sm'>
+                <input type='checkbox' className='size-4' checked={editDays.includes(item)} onChange={() => setEditDays((list) => toggle(list, item))} />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+          <div className='flex justify-end gap-2'>
+            <Button variant='outline' onClick={() => setEditing(null)}>Cancelar</Button>
+            <Button disabled={busy || !editRoles.length || !editDays.length} onClick={() => void saveEdit()}>Salvar</Button>
+          </div>
+        </DialogContent>
+      </Dialog>      <Dialog
         open={Boolean(selected)}
         onOpenChange={(open) => {
           if (!open) setSelected(null)

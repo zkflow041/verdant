@@ -44,10 +44,12 @@ export function Settings() {
     <>
       {/* ===== Top Heading ===== */}
       <Header>
-        <Search className='me-auto' />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
+        <div className='min-w-0 flex-1'><Search /></div>
+        <div className='flex shrink-0 items-center gap-0.5'>
+          <ThemeSwitch />
+          <div className='hidden sm:block'><ConfigDrawer /></div>
+          <ProfileDropdown />
+        </div>
       </Header>
 
       <Main fixed>
@@ -60,7 +62,7 @@ export function Settings() {
           <aside className='top-0 lg:sticky lg:w-1/5'>
             <SidebarNav items={sidebarNavItems.map((item) => ({ ...item, title: translate(item.title) }))} />
           </aside>
-          <div className='flex w-full overflow-y-hidden p-1'>
+          <div className='flex w-full min-w-0 overflow-y-auto p-1'>
             <Outlet />
           </div>
         </div>

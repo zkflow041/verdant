@@ -1173,7 +1173,11 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
   const [formKey, setFormKey] = useState('')
   const [date, setDate] = useState('')
   const [status, setStatus] = useState<ListStatusFilter>('active')
-  const now = Date.now()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const rows = data.forms
     .map((config) => ({ config, event: eventById(data, config.eventId), status: listStatus(data, config, now) }))
@@ -1293,7 +1297,7 @@ function RegistrationsPage({
       <Card>
         <CardContent className='pt-6'>
           <div className='mb-4'><h2 className='font-semibold'>{<LocalizedText text={"Inscrições dos formulários"} />}</h2><p className='mt-1 text-sm text-muted-foreground'>{<LocalizedText text={"Respostas novas recebidas nos cinco formulários."} />}</p></div>
-          <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={getCurrentLanguage() === 'en' ? 'Search name, WhatsApp, email, or event' : 'Buscar nome, WhatsApp, e-mail ou evento'} /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Todos os eventos"} />}</option>{data.events.filter((item) => item.active).map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>{<LocalizedText text={"Todas as listas"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>{<LocalizedText text={"Todos os consentimentos"} />}</option><option value='sim'>{<LocalizedText text={"Aceitou novidades"} />}</option><option value='nao'>{<LocalizedText text={"Não aceitou"} />}</option><option value='sem-resposta'>{<LocalizedText text={"Sem resposta"} />}</option></select></div>
+          <div className='verdant-table-filters'><label className='verdant-search-field'><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={getCurrentLanguage() === 'en' ? 'Search name, WhatsApp, email, or event' : 'Buscar nome, WhatsApp, e-mail ou evento'} /></label><select value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Todos os eventos"} />}</option>{data.events.slice().sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, 'pt-BR')).map((event) => <option key={event.id} value={event.id}>{compactDate(event.date)} · {event.name}</option>)}</select><select value={formKey} onChange={(e) => setFormKey(e.target.value)}><option value=''>{<LocalizedText text={"Todas as listas"} />}</option>{FORM_DEFS.map((form) => <option key={form.key} value={form.key}><LocalizedText text={form.title} /></option>)}</select><select value={consent} onChange={(e) => setConsent(e.target.value)}><option value=''>{<LocalizedText text={"Todos os consentimentos"} />}</option><option value='sim'>{<LocalizedText text={"Aceitou novidades"} />}</option><option value='nao'>{<LocalizedText text={"Não aceitou"} />}</option><option value='sem-resposta'>{<LocalizedText text={"Sem resposta"} />}</option></select></div>
                     {groups.map((group) => <details className='verdant-registration-group' key={group.id} open={groups.length === 1}><summary><b>{group.date ? `${compactDate(group.date)} · ` : ''}{group.name}</b> <small>{group.rows.length} {getCurrentLanguage() === 'en' ? 'registrations' : 'inscrições'} · {FORM_DEFS.map((form) => ({ title: form.title, total: group.rows.filter((row) => row.formKey === form.key).length })).filter((item) => item.total).map((item) => `${item.title.replace(/^Lista (de )?/, '').replace(/ Verdant$/, '')}: ${item.total}`).join(' · ')}</small></summary><div className='verdant-table-wrap'><table className='verdant-table'>
             <thead><tr>
               <SortableTableHeader label={<LocalizedText text='Nome' />} active={sortKey === 'name'} direction={sortDirection} onClick={() => toggleSort('name')} />
@@ -1745,7 +1749,7 @@ function BirthdayGuestList({ guests }: { guests: unknown }) {
   return <div className='space-y-1'><b className='text-xs'>{names.length} {english ? 'guests' : 'convidados'}</b><ol className='list-decimal space-y-1 ps-5'>{names.map((name, index) => <li key={index}>{name}</li>)}</ol><p className='text-xs text-muted-foreground'>{english ? `Including birthday person: ${names.length + 1} people` : `Com aniversariante: ${names.length + 1} pessoas`}</p></div>
 }
 
-type PrintReport = 'portaria' | 'leads' | 'djs' | 'influencers' | 'geral'
+type PrintReport = 'portaria' | 'leads' | 'djs' | 'influencers' | 'geral' | 'free'
 
 const letterheadOptions = [
   { id: '', label: 'Sem timbrado', image: '' },
@@ -1755,7 +1759,7 @@ const letterheadOptions = [
   { id: 'variacao-4', label: 'Modelo 4 · logo à direita', image: '/images/timbrado-variacao-4.jpg' },
 ]
 
-function portariaSections(data: VerdantState, eventId: string): PortariaSection[] {
+export function portariaSections(data: VerdantState, eventId: string): PortariaSection[] {
   const eventRows = visibleRegistrations(data).filter((row) => row.eventId === eventId)
   const definitions: { key: FormKey; title: string }[] = [
     { key: 'VIP', title: 'LISTA VIP' },
@@ -1763,6 +1767,7 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
     { key: 'ANIVERSARIO', title: 'LISTA ANIVERSÁRIO' },
     { key: 'DJS', title: 'LISTA DJS' },
     { key: 'LISTA_LOVERS', title: 'LISTA AMIGA' },
+    { key: 'ENTRADA_GRATUITA', title: 'LISTA FREE' },
   ]
   return definitions.flatMap(({ key, title }) => {
     const rows = eventRows.filter((row) => row.formKey === key)
@@ -1775,6 +1780,8 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
     const consumptionLabel = config?.consumption && !(key === 'ANIVERSARIO' && config.guestPriceMode === 'PORTARIA') ? ' CONSUMAÇÃO' : ''
     const detail = key === 'VIP'
       ? config?.openBarTime ? ` · ${config.openBarTime}` : ' · entrada gratuita após o Open Bar'
+      : key === 'ENTRADA_GRATUITA'
+        ? ' · entrada gratuita até 00H'
       : config
         ? ` (${price}${consumptionLabel})${hours}`
         : ''
@@ -1798,6 +1805,9 @@ function portariaSections(data: VerdantState, eventId: string): PortariaSection[
       })
       return [{ title: `${title}${detail}`, groups: [...grouped].map(([label, names]) => ({ label, names })) }]
     }
+    if (key === 'ENTRADA_GRATUITA') {
+      return [{ title: `${title}${detail}`, groups: [{ label: `Total: ${rows.length} inscrições`, names: rows.map((row) => row.name) }] }]
+    }
     return [{ title: `${title}${detail}`, groups: [{ label: '', names: rows.map((row) => row.name) }] }]
   })
 }
@@ -1820,6 +1830,8 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
   const event = eventById(data, eventId)
   const sections = portariaSections(data, eventId)
   const doorCsvRows = sections.flatMap((section) => section.groups.flatMap((group) => [...(group.hostName ? [[section.title, 'Aniversariante', group.hostName]] : []), ...group.names.map((name) => [section.title, group.label, name])]))
+  const freeSections = sections.filter((section) => section.title.startsWith('LISTA FREE'))
+  const freeCsvRows = freeSections.flatMap((section) => section.groups.flatMap((group) => group.names.map((name) => [section.title, name])))
   const activeLetterhead = letterheadOptions.find((item) => item.id === (event?.letterheadId ?? '')) ?? letterheadOptions[0]
   const djRows = reportPeople(data, 'DJ').filter((row) => row.relatedEvent?.id === eventId)
   const influencerRows = reportPeople(data, 'INFLUENCIADORES').filter((row) => row.relatedEvent?.id === eventId)
@@ -1829,9 +1841,11 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
     if ((!event && kind !== 'geral') || pdfBusy) return
     setPdfBusy(true)
     try {
-      const label = { portaria: 'Lista de portaria', djs: 'Lista de DJs', influencers: 'Lista de Influencers', leads: 'Leads com consentimento', geral: 'Lista geral' }[kind]
+      const label = { portaria: 'Lista de portaria', djs: 'Lista de DJs', influencers: 'Lista de Influencers', leads: 'Leads com consentimento',       geral: 'Lista geral', free: 'Lista Free' }[kind]
       let reportSections = sections
-      if (kind === 'djs' || kind === 'influencers') {
+            if (kind === 'free') {
+              reportSections = freeSections
+            } else if (kind === 'djs' || kind === 'influencers') {
         const formKey = kind === 'djs' ? 'DJS' : 'INFLUENCIADORES'
         const professionals = kind === 'djs' ? djRows : influencerRows
         reportSections = professionalDoorList(kind === 'djs' ? 'DJs' : 'Influencers', professionals.map(({ person }) => person.name), visibleRegistrations(data).filter(row => row.eventId === eventId && row.formKey === formKey).map(row => ({ professional: row.optionName || '', name: row.name })))
@@ -1870,7 +1884,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
     params.delete('close')
     const query = params.toString()
     window.history.replaceState(null, '', query ? `${window.location.pathname}?${query}` : window.location.pathname)
-    void downloadReportPdf('portaria').finally(() => {
+    void Promise.resolve().then(() => downloadReportPdf('portaria')).finally(() => {
       if (closeAfter) window.setTimeout(() => window.close(), 700)
     })
   }, [event])
@@ -1907,6 +1921,7 @@ export function VerdantReports({ data, embedded = false }: { data: VerdantState;
       <details className='mb-4 rounded-lg border p-4'><summary className='cursor-pointer font-semibold'>Histórico e PDFs de escalas</summary><div className='mt-4'><RostersPage data={data} historyOnly /></div></details>
       <div className='verdant-export-grid'>
         <Card className='verdant-export-card'><CardHeader><div className='verdant-export-icon'><Printer size={18} /></div><CardTitle>{<LocalizedText text={"Lista de portaria"} />}</CardTitle><CardDescription>{<LocalizedText text={"Nomes inscritos no evento, organizados por lista e profissional."} />}</CardDescription></CardHeader><CardContent><div className='verdant-export-count'>{doorCsvRows.length}<small>{<LocalizedText text={"nomes na lista"} />}</small></div><div className='verdant-export-actions'><Button className='verdant-report-primary' onClick={() => { void downloadReportPdf() }} disabled={!event || pdfBusy}><Printer size={15} />{<LocalizedText text={pdfBusy ? "Gerando PDF…" : "Gerar PDF"} leadingSpace />}</Button><Button variant='outline' onClick={() => csvDownload(`verdant-portaria-${event?.date ?? 'evento'}.csv`, [['Lista', 'Profissional / categoria', 'Nome'], ...doorCsvRows])} disabled={!event}><ArrowDownToLine size={15} />{<LocalizedText text={"Exportar CSV"} leadingSpace />}</Button></div></CardContent></Card>
+        <ReportExportCard icon={<Printer size={18} />} title='Lista Free' description='Nomes da Entrada Gratuita do evento selecionado, também incluídos na lista de portaria.' count={freeCsvRows.length} countLabel='nomes na lista free' onPrint={() => { void downloadReportPdf('free') }} onCsv={() => csvDownload(`verdant-lista-free-${event?.date ?? 'evento'}.csv`, [['Lista', 'Nome'], ...freeCsvRows])} disabled={!event || pdfBusy} />
         <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Lista geral (todos os eventos)' description='Todas as inscrições de todos os eventos ativos, em um único CSV.' count={visibleRegistrations(data).length} countLabel='inscrições'         onPrint={() => { void downloadReportPdf('geral') }} disabled={pdfBusy} onCsv={exportGeneral} />
         <ReportExportCard icon={<FileSpreadsheet size={18} />} title='Leads com consentimento' description='Contatos que aceitaram novidades: nome, WhatsApp e e-mail.' count={leads.length} countLabel='contatos autorizados' onPrint={() => { void downloadReportPdf('leads') }} onCsv={exportLeads} disabled={!event || pdfBusy} />
         <ReportExportCard icon={<Music2 size={18} />} title='Lista de DJs' description='PDF com os nomes dos DJs e seus convidados, agrupados por profissional.' count={djRows.length} countLabel='DJs vinculados' onPrint={() => { void downloadReportPdf('djs') }} onCsv={() => exportPeople('DJ')} disabled={!event || pdfBusy} />

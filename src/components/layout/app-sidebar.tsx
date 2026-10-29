@@ -13,6 +13,7 @@ import { NavGroup } from './nav-group'
 import { type NavGroup as NavGroupType, type NavItem } from './types'
 import { ScopeConnectAttribution } from './scope-connect-attribution'
 import { TeamSwitcher } from './team-switcher'
+import { InstallAppButtons } from './install-app-buttons'
 import { useLanguage } from '@/context/language-provider'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -86,6 +87,7 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter>
+        <InstallAppButtons />
         <ScopeConnectAttribution />
       </SidebarFooter>
       <SidebarRail />

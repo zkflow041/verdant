@@ -153,8 +153,8 @@ export function ContentPlanner() {
   const [editing, setEditing] = useState<ContentItem | null>(null)
   const [creating, setCreating] = useState(false)
 
-  async function refresh() {
-    setLoading(true)
+  async function refresh(showLoading = true) {
+    if (showLoading) setLoading(true)
     try {
       const response = await fetch('/api/content-plan', { credentials: 'same-origin', cache: 'no-store' })
       const data = await response.json() as { items?: ContentItem[]; error?: string }
@@ -171,7 +171,7 @@ export function ContentPlanner() {
     }
   }
 
-  useEffect(() => { void refresh() }, [])
+  useEffect(() => { void Promise.resolve().then(() => refresh(false)) }, [])
 
   const monthCells = useMemo(() => {
     const year = cursor.getFullYear()
@@ -253,12 +253,13 @@ export function ContentPlanner() {
   return (
     <>
       <Header fixed>
-        <div className='flex min-w-0 flex-1 items-center gap-3'>
-          <img src='/images/verdant-heart.webp' alt='Verdant' className='h-8 w-8 object-contain' />
-          <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>Conteúdo</span>
+        <div className='min-w-0 flex-1'>
+          <div className='flex items-center gap-3'>
+            <img src='/images/verdant-heart.webp' alt='Verdant' className='h-8 w-8 object-contain' />
+            <span className='hidden text-sm font-medium text-muted-foreground sm:inline'>Conteúdo</span>
+          </div>
         </div>
-        <ThemeSwitch />
-        <ProfileDropdown />
+        <div className='flex shrink-0 items-center gap-0.5'><ThemeSwitch /><ProfileDropdown /></div>
       </Header>
       <Main className='space-y-5'>
         <section className='overflow-hidden rounded-2xl border bg-card'>
@@ -275,20 +276,20 @@ export function ContentPlanner() {
           </div>
         </section>
 
-        <section className='flex flex-col gap-3 rounded-2xl border bg-card p-4 lg:flex-row lg:items-center lg:justify-between'>
-          <div className='flex flex-wrap items-center gap-2'>
+        <section className='flex flex-col gap-3 rounded-2xl border bg-card p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between'>
+          <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <Button type='button' variant='outline' size='icon' onClick={() => moveCursor(-1)} aria-label='Anterior'><ChevronLeft size={16} /></Button>
             <Button type='button' variant='outline' onClick={() => setCursor(new Date('2026-10-19T12:00:00-03:00'))}>Hoje</Button>
             <Button type='button' variant='outline' size='icon' onClick={() => moveCursor(1)} aria-label='Próximo'><ChevronRight size={16} /></Button>
             <span className='ml-1 min-w-44 text-sm font-semibold'>{view === 'month' ? monthTitle(cursor) : 'Semana de ' + new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(weekCells[0]?.date)}</span>
           </div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <div className='flex rounded-lg border p-1'>
+          <div className='flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto'>
+            <div className='grid w-full grid-cols-3 rounded-lg border p-1 sm:flex sm:w-auto'>
               <button type='button' onClick={() => setView('month')} className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium ${view === 'month' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}><CalendarDays size={14} />Mês</button>
               <button type='button' onClick={() => setView('week')} className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium ${view === 'week' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}><LayoutGrid size={14} />Semana</button>
               <button type='button' onClick={() => setView('kanban')} className={`flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium ${view === 'kanban' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}><Columns3 size={14} />Kanban</button>
             </div>
-            <Button type='button' onClick={() => setCreating(true)}><Plus size={16} />Nova publicação</Button>
+            <Button type='button' className='w-full sm:w-auto' onClick={() => setCreating(true)}><Plus size={16} />Nova publicação</Button>
           </div>
         </section>
 
@@ -319,13 +320,13 @@ export function ContentPlanner() {
         )}
 
         {loading ? <div className='rounded-2xl border bg-card p-10 text-center text-sm text-muted-foreground'>Carregando planejamento…</div> : view === 'month' ? (
-          <section className='overflow-x-auto rounded-2xl border bg-card'>
-            <div className='grid min-w-[980px] grid-cols-7 border-b bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
+          <section className='overflow-hidden rounded-2xl border bg-card md:overflow-x-auto'>
+            <div className='grid grid-cols-7 md:min-w-[980px] border-b bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
               {['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((day) => <div key={day} className='p-3'>{day}</div>)}
             </div>
-            <div className='grid min-w-[980px] grid-cols-7'>
+            <div className='grid grid-cols-7 md:min-w-[980px]'>
               {monthCells.map((cell) => (
-                <div key={cell.key} className={`min-h-36 border-b border-r p-2 ${cell.current ? 'bg-background' : 'bg-muted/20 text-muted-foreground'}`}>
+                <div key={cell.key} className={`min-h-20 border-b border-r p-1 sm:min-h-28 sm:p-2 md:min-h-36 ${cell.current ? 'bg-background' : 'bg-muted/20 text-muted-foreground'}`}>
                   <div className='mb-2 text-xs font-semibold'>{cell.date.getDate()}</div>
                   <div className='space-y-2'>
                     {cell.items.slice(0, 4).map((item) => <CalendarItem key={item.id} item={item} onOpen={setEditing} />)}
@@ -348,13 +349,13 @@ export function ContentPlanner() {
             ))}
           </section>
         ) : (
-          <section className='grid min-w-[920px] gap-3 overflow-x-auto xl:grid-cols-4'>
+          <section className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4'>
             {statuses.map((column) => {
               const columnItems = items.filter((item) => effectiveStatus(item) === column.key)
               return (
                 <div
                   key={column.key}
-                  className='min-h-[520px] rounded-2xl border bg-muted/20 p-3'
+                  className='min-h-0 rounded-2xl border bg-muted/20 p-3 sm:min-h-[360px] xl:min-h-[520px]'
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={(event) => {
                     event.preventDefault()

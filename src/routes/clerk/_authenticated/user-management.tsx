@@ -48,10 +48,12 @@ function UserManagement() {
   return (
     <UsersProvider>
       <Header fixed>
-        <Search className='me-auto' />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <UserButton />
+        <div className='min-w-0 flex-1'><Search /></div>
+        <div className='flex shrink-0 items-center gap-0.5'>
+          <ThemeSwitch />
+          <div className='hidden sm:block'><ConfigDrawer /></div>
+          <UserButton />
+        </div>
       </Header>
 
       <Main className='flex flex-1 flex-col gap-4 sm:gap-6'>

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import mysql from 'mysql2/promise'
 import { validateTeamRegistration } from './lib/team-registrations.mjs'
-import { validateJobApplication } from './lib/job-applications.mjs'
+import { validateJobApplication, ROLES as TEAM_ROLES, DAYS as TEAM_DAYS } from './lib/job-applications.mjs'
 import { migrateVerdantState } from './lib/verdant-state-migration.mjs'
 import { PUBLIC_FORM_META, personalizeFormShareHtml } from './lib/public-form-meta.mjs'
 
@@ -64,7 +64,6 @@ const ROLE_CAPABILITIES = {
 const SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBERED_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const STATE_BODY_LIMIT_BYTES = 25 * 1024 * 1024
-const loginAttempts = new Map()
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://central.verdantcwb.com'
 const PUBLIC_FORM_KEYS = { djs: 'DJS', influencers: 'INFLUENCIADORES', lover: 'LISTA_LOVERS', lovers: 'LISTA_LOVERS', vip: 'VIP', aniversario: 'ANIVERSARIO', 'entrada-gratuita': 'ENTRADA_GRATUITA' }
 const INITIAL_CONTENT_PLAN = [
@@ -1038,6 +1037,7 @@ function publicTeamUsers(users, includeInactive = false) {
     role: USER_ROLES.has(user.role) ? user.role : 'viewer',
     active: user.active !== false,
     managedByEnvironment: user.managedByEnvironment === true,
+    passwordConfigured: typeof user.passwordHash === 'string' && /^scrypt\$\d+\$\d+\$\d+\$[a-f0-9]+\$[a-f0-9]+$/i.test(user.passwordHash),
   })).filter((user) => user.username)
 }
 
@@ -1201,22 +1201,6 @@ function requestIp(request) {
   const chain = [...forwarded, remoteAddress]
   const clientIndex = chain.length - trustedProxyHops - 1
   return clientIndex >= 0 ? chain[clientIndex] : remoteAddress
-}
-
-function loginIsLimited(ip) {
-  const entry = loginAttempts.get(ip)
-  if (!entry) return false
-  if (entry.resetAt <= Date.now()) {
-    loginAttempts.delete(ip)
-    return false
-  }
-  return entry.count >= 5
-}
-
-function recordFailedLogin(ip) {
-  const current = loginAttempts.get(ip)
-  if (!current || current.resetAt <= Date.now()) loginAttempts.set(ip, { count: 1, resetAt: Date.now() + 15 * 60 * 1000 })
-  else current.count += 1
 }
 
 function secureCookie(request) {
@@ -1435,8 +1419,6 @@ const server = createServer(async (request, response) => {
       return sendJson(response, 503, { error: message, code: 'MYSQL_UNAVAILABLE' })
     }
     if (request.method === 'POST' && url.pathname === '/api/auth/login') {
-      const ip = requestIp(request)
-      if (loginIsLimited(ip)) return sendJson(response, 429, { error: 'Muitas tentativas. Aguarde 15 minutos e tente novamente.' })
       const payload = await bodyJson(request)
       const username = String(payload.username || payload.email || '').trim().toLowerCase()
       const password = String(payload.password || '')
@@ -1451,10 +1433,8 @@ const server = createServer(async (request, response) => {
       })
       const matched = await passwordMatches(password, user?.passwordHash || `scrypt$16384$8$1$${'00'.repeat(16)}$${'ff'.repeat(64)}`)
       if (!user || !matched) {
-        recordFailedLogin(ip)
         return sendJson(response, 401, { error: 'Usuário ou senha inválidos.' })
       }
-      loginAttempts.delete(ip)
       const rememberMe = payload.rememberMe === true
       const sessionTtl = rememberMe ? REMEMBERED_SESSION_TTL : SESSION_TTL
       const token = randomBytes(32).toString('base64url')
@@ -1937,6 +1917,37 @@ const server = createServer(async (request, response) => {
       })
       return sendJson(response,request.method==='POST'?201:200,{roster:result})
     }
+    const memberEditMatch = url.pathname.match(/^\/api\/registry\/team\/([a-zA-Z0-9-]+)$/)
+    if (memberEditMatch && request.method==='PATCH') {
+      const user = await requireCapability(request,response,'team:manage')
+      if (!user) return
+      const payload = await bodyJson(request,4096)
+      const pick = (input,allowed) => Array.isArray(input) && input.every(item=>allowed.includes(item)) ? [...new Set(input)] : null
+      const roles = pick(payload.roles,TEAM_ROLES)
+      const availability = pick(payload.availability,TEAM_DAYS)
+      if (!roles || !availability || !roles.length || !availability.length) return sendJson(response,400,{error:'Selecione ao menos uma função e um dia válidos.'})
+      const id = memberEditMatch[1]
+      const operation = teamRegistrationQueue.then(async()=>{
+        if (mysqlPool) {
+          const [rows] = await mysqlPool.execute('SELECT payload FROM verdant_team_registrations WHERE id = ?',[id])
+          if (!rows.length) return null
+          const record = {...JSON.parse(rows[0].payload),roles,availability}
+          await mysqlPool.execute('UPDATE verdant_team_registrations SET payload = ? WHERE id = ?',[JSON.stringify(record),id])
+          return record
+        }
+        const applications = await readJsonFile(teamRegistrationsPath,[])
+        const index = applications.findIndex(row=>row.id===id)
+        if (index<0) return null
+        applications[index] = {...applications[index],roles,availability}
+        await writeJsonFile(teamRegistrationsPath,applications)
+        return applications[index]
+      })
+      teamRegistrationQueue = operation.catch(()=>{})
+      const record = await operation
+      if (!record) return sendJson(response,404,{error:'Cadastro não encontrado. Recarregue a equipe.'})
+      response.setHeader('Cache-Control','no-store')
+      return sendJson(response,200,{record})
+    }
     const memberMatch = url.pathname.match(/^\/api\/registry\/team\/([a-zA-Z0-9-]+)\/status$/)
     if (memberMatch && request.method==='PATCH') {
       const user = await requireCapability(request,response,'team:manage')
@@ -1965,7 +1976,11 @@ const server = createServer(async (request, response) => {
       const status = String(url.searchParams.get('status') || '')
       const role = String(url.searchParams.get('role') || '')
       const availability = String(url.searchParams.get('availability') || '')
-      records = records.filter(row => (!q || `${row.name} ${row.whatsapp}`.toLowerCase().includes(q)) && (!status || (row.status || 'new') === status) && (!role || row.roles.includes(role)) && (!availability || row.availability.includes(availability)))
+      records = records.filter(row => (!q || `${row.name} ${row.whatsapp}`.toLowerCase().includes(q) || (/\d/.test(q) && String(row.whatsapp || '').replace(/\D/g,'').includes(q.replace(/\D/g,'')))) && (!status || (row.status || 'new') === status) && (!role || row.roles.includes(role)) && (!availability || row.availability.includes(availability)))
+      const sortKey = ['name','contact','roles','status'].includes(url.searchParams.get('sort')) ? url.searchParams.get('sort') : 'name'
+      const direction = url.searchParams.get('dir') === 'desc' ? -1 : 1
+      const sortValue = row => sortKey === 'contact' ? String(row.whatsapp || '') : sortKey === 'roles' ? [...(row.roles || [])].sort().join(', ') : sortKey === 'status' ? String(row.status || '') : String(row.name || '')
+      records = [...records].sort((a,b) => direction * sortValue(a).localeCompare(sortValue(b),'pt-BR',{sensitivity:'base'}) || String(a.name || '').localeCompare(String(b.name || ''),'pt-BR',{sensitivity:'base'}))
       const offset = Math.max(0,Number(url.searchParams.get('offset')) || 0)
       response.setHeader('Cache-Control','no-store')
       return sendJson(response,200,{ records: records.slice(offset,offset+50), total: records.length })
@@ -2045,6 +2060,77 @@ const server = createServer(async (request, response) => {
         await operation
       }
       return sendJson(response, 201, { ok: true })
+    }
+    if (request.method === 'POST' && ['/api/registry/team','/api/registry/candidates'].includes(url.pathname)) {
+      const team = url.pathname.endsWith('/team')
+      if (!(await requireCapability(request, response, 'team:manage'))) return
+      const payload = await bodyJson(request, 16_384)
+      const fields = validateJobApplication(payload, normalizeBrazilWhatsapp)
+      if (!fields.roles.length || !fields.availability.length) return sendJson(response, 400, { error: 'Selecione ao menos uma função e um dia.' })
+      const pixKey = typeof payload.pixKey === 'string' ? payload.pixKey.trim().slice(0, 254) : ''
+      const createdAt = new Date().toISOString()
+      const record = team
+        ? { id: `team-${randomBytes(16).toString('hex')}`, ...fields, pixKey, createdAt, source: 'manual' }
+        : { id: `job-${randomBytes(16).toString('hex')}`, ...fields, createdAt }
+      const table = team ? 'verdant_team_registrations' : 'verdant_job_applications'
+      const queue = team ? teamRegistrationQueue : jobApplicationQueue
+      const operation = queue.then(async () => {
+        if (mysqlPool) {
+          const [rows] = await mysqlPool.query(`SELECT payload FROM ${table}`)
+          if (rows.some((row) => registryIdentity(JSON.parse(row.payload)) === registryIdentity(record))) return false
+          await mysqlPool.execute(`INSERT INTO ${table} (id, created_at, payload) VALUES (?, ?, ?)`, [record.id, record.createdAt, JSON.stringify(record)])
+          return true
+        }
+        const file = team ? teamRegistrationsPath : jobApplicationsPath
+        const current = await readJsonFile(file, [])
+        if (current.some((row) => registryIdentity(row) === registryIdentity(record))) return false
+        await writeJsonFile(file, [record, ...current])
+        return true
+      })
+      if (team) teamRegistrationQueue = operation.catch(() => {}); else jobApplicationQueue = operation.catch(() => {})
+      if (!(await operation)) return sendJson(response, 409, { error: 'Já existe um cadastro com esse nome e telefone.' })
+      response.setHeader('Cache-Control', 'no-store')
+      return sendJson(response, 201, { record })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/team-registrations/import') {
+      if (!(await requireCapability(request, response, 'team:manage'))) return
+      const payload = await bodyJson(request, 512_000)
+      if (!payload || !Array.isArray(payload.records) || payload.records.length > 500) return sendJson(response, 400, { error: 'Envie até 500 cadastros por importação.' })
+      const records = payload.records.map((row) => {
+        const fields = validateJobApplication(row, normalizeBrazilWhatsapp)
+        if (!fields.roles.length || !fields.availability.length) throw requestError('Cada pessoa precisa ter função e disponibilidade válidas.', 400)
+        const parsedDate = typeof row.createdAt === 'string' ? Date.parse(row.createdAt) : NaN
+        return { id: `team-${randomBytes(16).toString('hex')}`, ...fields, pixKey: '', createdAt: Number.isFinite(parsedDate) ? new Date(parsedDate).toISOString() : new Date().toISOString(), source: 'legacy-import' }
+      })
+      let existing
+      if (mysqlPool) {
+        const [rows] = await mysqlPool.query('SELECT payload FROM verdant_team_registrations')
+        existing = rows.map((row) => JSON.parse(row.payload))
+      } else {
+        existing = await readJsonFile(teamRegistrationsPath, [])
+      }
+      const identities = new Set(existing.map(registryIdentity))
+      const imported = records.filter((row) => {
+        const key = registryIdentity(row)
+        if (identities.has(key)) return false
+        identities.add(key)
+        return true
+      })
+      if (mysqlPool) {
+        for (const row of imported) await mysqlPool.execute('INSERT INTO verdant_team_registrations (id, created_at, payload) VALUES (?, ?, ?)', [row.id, row.createdAt, JSON.stringify(row)])
+      } else if (imported.length) {
+        const operation = teamRegistrationQueue.then(async () => {
+          const applications = await readJsonFile(teamRegistrationsPath, [])
+          const current = new Set(applications.map(registryIdentity))
+          const fresh = imported.filter((row) => !current.has(registryIdentity(row)))
+          await writeJsonFile(teamRegistrationsPath, [...fresh, ...applications])
+          return fresh.length
+        })
+        teamRegistrationQueue = operation.catch(() => {})
+        const inserted = await operation
+        return sendJson(response, 200, { ok: true, imported: inserted, skipped: records.length - inserted })
+      }
+      return sendJson(response, 200, { ok: true, imported: imported.length, skipped: records.length - imported.length })
     }
     if (request.method === 'GET' && url.pathname === '/api/team-registrations') {
       if (!(await requireCapability(request, response, 'team:manage'))) return

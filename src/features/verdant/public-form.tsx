@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Check, Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { LanguageSwitch } from '@/components/language-switch'
 import { getCurrentLanguage, LocalizedText, useLanguage } from '@/context/language-provider'
 import {
   configFor,
@@ -84,6 +83,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   const [serverConnected, setServerConnected] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [eventId, setEventId] = useState('')
+  const [personId, setPersonId] = useState('')
   const [message, setMessage] = useState('')
   const [complete, setComplete] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -157,6 +157,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
     if ((requiredFields.whatsapp || whatsappInput) && !whatsapp) return setMessage('Confira o WhatsApp com DDD. Use um número brasileiro válido, com DDD.')
     if ((requiredFields.email || email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMessage('Informe um e-mail válido.')
     if (requiredFields.consent && !consentAnswer) return setMessage('Escolha se aceita receber novidades.')
+    if (!selectedEventId) return setMessage('Selecione o evento.')
     if (!currentEvent || !isOpen(data, key, selectedEventId)) return setMessage('As inscrições desta data encerraram ou ainda não abriram. Atualize a página e escolha outra opção.')
 
     let optionId = ''
@@ -223,6 +224,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
       setComplete(true)
       form.reset()
       setEventId('')
+      setPersonId('')
       const refreshed = await fetch(`/api/public/forms/${slug.toLowerCase()}`, { cache: 'no-store' })
       if (refreshed.ok) setData(await refreshed.json())
     } catch (error) {
@@ -251,7 +253,7 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
             <label className='verdant-field'><RequiredFieldLabel text='Nome completo' required={requiredFieldsFor(config).name} /><input name='name' autoComplete='name' maxLength={160} required={requiredFieldsFor(config).name} placeholder={translate('Seu nome completo')} /></label>
             <label className='verdant-field'><RequiredFieldLabel text='WhatsApp com DDD' required={requiredFieldsFor(config).whatsapp} /><input name='whatsapp' type='tel' autoComplete='tel' inputMode='tel' maxLength={22} required={requiredFieldsFor(config).whatsapp} placeholder='(41) 99999-9999' /></label>
             <label className='verdant-field'><RequiredFieldLabel text='E-mail' required={requiredFieldsFor(config).email} /><input name='email' type='email' autoComplete='email' required={requiredFieldsFor(config).email} placeholder={translate('voce@exemplo.com')} /></label>
-            <label className='verdant-field'><RequiredFieldLabel text='Selecione o evento' required /><select name='eventId' required value={eventId} onChange={(e) => setEventId(e.target.value)}><option value=''>{<LocalizedText text={"Escolha uma data aberta"} />}</option>{availableEvents.map((item) => <option key={item.id} value={item.id}>{formatDate(item.date, { weekday: 'long' })} · {item.name} · {compact(item.date)}</option>)}</select></label>
+            <div className='verdant-field verdant-choice-field' role='radiogroup'><RequiredFieldLabel text='Selecione o evento' required /><div className='verdant-consent-options verdant-choice-list'>{availableEvents.map((item) => <label key={item.id}><input type='radio' name='eventId' value={item.id} required checked={eventId === item.id} onChange={() => { setEventId(item.id); setPersonId('') }} />{formatDate(item.date, { weekday: 'long' })} · {item.name}</label>)}</div></div>
             {!ready && <div role='status' className='verdant-public-alert'>{<LocalizedText text={"Carregando datas disponíveis…"} />}</div>}
             {ready && serverConnected && !availableEvents.length && <div role='status' className='verdant-public-alert'>{<LocalizedText text={"Não há datas com inscrições abertas neste formulário agora. As demais listas e datas têm prazos independentes."} />}</div>}
             {event && config && <div className='verdant-event-info' aria-live='polite'>
@@ -263,8 +265,8 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
               {key === 'ANIVERSARIO' && <><div><span><LocalizedText text='Entrada do aniversariante' /></span><b><LocalizedText text='Gratuita, sem fila' /></b></div><div><span>{<LocalizedText text={"Convidados"} />}</span><b>{language === 'en' ? `Up to ${config.maxGuests} · ` : `Até ${config.maxGuests} · `}{config.guestPriceMode === 'PORTARIA' ? translate('valor de portaria') : `${money(config.guestPrice)} ${translate('em consumação')}`}</b></div></>}
               {event.eventTime && <div><span>{<LocalizedText text={"Evento"} />}</span><b>{event.eventTime}</b></div>}
             </div>}
-            {key === 'DJS' && event && <label className='verdant-field'><RequiredFieldLabel text='Selecione o DJ' required /><select name='optionId' required defaultValue=''><option value=''>{<LocalizedText text={"Escolha o DJ desta data"} />}</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}{person.eventDetails[event.id]?.track ? ` · ${person.eventDetails[event.id].track}` : ''}</option>)}</select></label>}
-            {key === 'INFLUENCIADORES' && event && <label className='verdant-field'><RequiredFieldLabel text='Selecione o Influencer' required /><select name='optionId' required defaultValue=''><option value=''>{<LocalizedText text={"Escolha o Influencer desta data"} />}</option>{options.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
+            {key === 'DJS' && event && <div className='verdant-field verdant-choice-field' role='radiogroup'><RequiredFieldLabel text='Selecione o DJ' required /><div className='verdant-consent-options verdant-choice-list'>{options.map((person) => <label key={`${event.id}-${person.id}`} ><input type='radio' name='optionId' value={person.id} required checked={personId === person.id} onChange={() => setPersonId(person.id)} /><span>{person.name}{person.eventDetails[event.id]?.track ? ` · ${person.eventDetails[event.id].track}` : ''}</span></label>)}</div></div>}
+            {key === 'INFLUENCIADORES' && event && <div className='verdant-field verdant-choice-field' role='radiogroup'><RequiredFieldLabel text='Selecione o Influencer' required /><div className='verdant-consent-options verdant-choice-list'>{options.map((person) => <label key={`${event.id}-${person.id}`} ><input type='radio' name='optionId' value={person.id} required checked={personId === person.id} onChange={() => setPersonId(person.id)} /><span>{person.name}</span></label>)}</div></div>}
             {key === 'INFLUENCIADORES' && event && !options.length && <div className='verdant-public-alert'>{<LocalizedText text={"A equipe ainda não vinculou Influencers a esta data."} />}</div>}
             {key === 'DJS' && event && !options.length && <div className='verdant-public-alert'>{<LocalizedText text={"A equipe ainda não vinculou DJs a esta data."} />}</div>}
             {key === 'VIP' && event && <label className='verdant-field'><RequiredFieldLabel text='Tipo de inclusão' required /><select name='profileType' required defaultValue=''><option value=''>{<LocalizedText text={"Selecione"} />}</option><option value='Pessoa trans'>{<LocalizedText text={"Pessoa trans"} />}</option><option value='Artista Drag'>{<LocalizedText text={"Artista Drag"} />}</option></select></label>}
@@ -286,11 +288,6 @@ export function VerdantPublicForm({ slug }: { slug: string }) {
   )
 }
 
-function compact(date: string) {
-  const [, month, day] = date.split('-')
-  return `${day}/${month}`
-}
-
 export function PublicShell({ children, listIcon, officialLogo = false, customLogo }: { children: React.ReactNode; listIcon?: string; officialLogo?: boolean; customLogo?: string }) {
   const { translate } = useLanguage()
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -310,6 +307,6 @@ export function PublicShell({ children, listIcon, officialLogo = false, customLo
   const themeAction = translate(light ? 'Ativar tema escuro' : 'Ativar tema claro')
   const themeLabel = translate(light ? 'Tema escuro' : 'Tema claro')
 
-  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} decoding='async' alt='' />}{customLogo ? <img className='verdant-public-official-logo' src={customLogo} width={512} height={512} fetchPriority='high' decoding='async' alt='Logo do formulário' /> : officialLogo ? <img className='verdant-public-official-logo' src={light ? '/images/verdant-official-black.png' : '/images/verdant-official-white.png'} width={2048} height={1170} fetchPriority='high' decoding='async' alt='Verdant' /> : <img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} fetchPriority='high' decoding='async' alt='Verdant' />}<small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><LanguageSwitch /><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
+  return <main className={`verdant-public verdant-public-${theme}`} data-theme={theme}><div className='verdant-public-shell'><div className='verdant-public-header'><div className='verdant-public-brand'>{listIcon && <img className='verdant-public-list-icon' src={listIcon} width={56} height={56} decoding='async' alt='' />}{customLogo ? <img className='verdant-public-official-logo' src={customLogo} width={512} height={512} fetchPriority='high' decoding='async' alt='Logo do formulário' /> : officialLogo ? <img className='verdant-public-official-logo' src={light ? '/images/verdant-official-black.png' : '/images/verdant-official-white.png'} width={2048} height={1170} fetchPriority='high' decoding='async' alt='Verdant' /> : <img className='verdant-public-wordmark' src='/images/verdant-wordmark-colorida.webp' width={640} height={160} fetchPriority='high' decoding='async' alt='Verdant' />}<small>{<LocalizedText text={"Curitiba · Paraná"} />}</small></div><div className='flex items-center gap-2'><button type='button' className='verdant-public-theme-toggle' onClick={toggleTheme} aria-label={themeAction} aria-pressed={light} title={themeAction}>{light ? <Moon size={16} aria-hidden='true' /> : <Sun size={16} aria-hidden='true' />}<span>{themeLabel}</span></button></div></div>{children}</div></main>
 }
 

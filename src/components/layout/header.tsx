@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { Separator } from '@/components/ui/separator'
@@ -9,19 +10,28 @@ type HeaderProps = React.HTMLAttributes<HTMLElement> & {
   ref?: React.Ref<HTMLElement>
 }
 
-export function Header({ className, fixed, children, ...props }: HeaderProps) {
+export function Header({
+  className,
+  fixed,
+  children,
+  ...props
+}: HeaderProps) {
   const [offset, setOffset] = useState(0)
 
   useEffect(() => {
     const onScroll = () => {
-      setOffset(document.body.scrollTop || document.documentElement.scrollTop)
+      setOffset(
+        document.body.scrollTop ||
+        document.documentElement.scrollTop
+      )
     }
 
-    // Add scroll listener to the body
-    document.addEventListener('scroll', onScroll, { passive: true })
+    document.addEventListener('scroll', onScroll, {
+      passive: true,
+    })
 
-    // Clean up the event listener on unmount
-    return () => document.removeEventListener('scroll', onScroll)
+    return () =>
+      document.removeEventListener('scroll', onScroll)
   }, [])
 
   return (
@@ -29,8 +39,11 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
       data-app-header=''
       className={cn(
         'z-50 h-16',
-        fixed && 'header-fixed peer/header sticky top-0 w-[inherit]',
-        offset > 10 && fixed ? 'shadow' : 'shadow-none',
+        fixed &&
+          'header-fixed peer/header sticky top-0 w-[inherit]',
+        offset > 10 && fixed
+          ? 'shadow'
+          : 'shadow-none',
         className
       )}
       {...props}
@@ -44,10 +57,17 @@ export function Header({ className, fixed, children, ...props }: HeaderProps) {
         )}
       >
         {children}
+
         <div className='ms-auto flex shrink-0 items-center gap-1'>
           <LanguageSwitch />
-          <Separator orientation='vertical' className='mx-1 h-6' />
-          <SidebarTrigger variant='outline' className='max-md:size-11' />
+          <Separator
+            orientation='vertical'
+            className='mx-1 h-6'
+          />
+          <SidebarTrigger
+            variant='outline'
+            className='max-md:size-11'
+          />
         </div>
       </div>
     </header>
