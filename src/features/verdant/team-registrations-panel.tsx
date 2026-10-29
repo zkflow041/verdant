@@ -13,7 +13,7 @@ type Application = {
 }
 
 
-const allowedRoles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro']
+const allowedRoles = ['Caixa', 'Bar', 'Limpeza', 'Segurança', 'Cozinha', 'Bombeiro', 'Outros']
 const allowedDays = ['Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo']
 
 function parseCsv(text: string) {

@@ -56,6 +56,7 @@ export const roles = [
   'Líder de Segurança',
   'Cozinha',
   'Bombeiro',
+  'Outros',
 ]
 export const baseRole = (role: string) =>
   ['Caixa-Bar', 'Chapelaria'].includes(role)
