@@ -9,6 +9,7 @@ import {
   openingDateFor,
   publicProfessionalsForEvent,
   sortRows,
+  updateOpeningRule,
   visibleRegistrations,
 } from './data'
 
@@ -50,6 +51,25 @@ describe('regras de formulário por evento', () => {
   it('calcula a abertura padrão na terça-feira anterior ao evento, qualquer que seja a data', () => {
     expect(openingDateFor('2026-10-10')).toBe('2026-10-06T20:00')
     expect(openingDateFor('2026-12-25')).toBe('2026-12-22T20:00')
+  })
+
+  it('calcula a abertura usando o dia e horário configurados', () => {
+    const openingRule = { weekday: 5, time: '18:30' }
+    expect(openingDateFor('2026-10-10', openingRule)).toBe('2026-10-09T18:30')
+    expect(makeConfigs(makeEvent('2026-10-10', 'Festa'), openingRule)[0].openAt).toBe('2026-10-09T18:30')
+  })
+
+  it('atualiza as aberturas padrão existentes e preserva as ajustadas individualmente', () => {
+    const event = makeEvent('2026-10-10', 'Festa')
+    const forms = makeConfigs(event)
+    forms[1].openAt = '2026-10-08T10:00'
+    const state = { ...emptyState(), events: [event], forms }
+
+    const updated = updateOpeningRule(state, { weekday: 5, time: '18:30' })
+
+    expect(updated.forms[0].openAt).toBe('2026-10-09T18:30')
+    expect(updated.forms[1].openAt).toBe('2026-10-08T10:00')
+    expect(updated.openingRule).toEqual({ weekday: 5, time: '18:30' })
   })
 
   it('permite à equipe habilitar aniversário em uma data de feriado escolhida', () => {
