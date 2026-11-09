@@ -37,6 +37,7 @@ export type PublicPerson = Pick<Person, 'id' | 'kind' | 'name' | 'eventIds' | 'e
 
 export type FormRequiredFields = { name: boolean; whatsapp: boolean; email: boolean; consent: boolean }
 export type SortDirection = 'asc' | 'desc'
+export type OpeningRule = { weekday: number; time: string }
 
 export type FormConfig = {
   id: string
@@ -90,6 +91,7 @@ export type VerdantState = {
   version: number
   revision: number
   updatedAt: string
+  openingRule?: OpeningRule
   events: VerdantEvent[]
   forms: FormConfig[]
   formDescriptions?: Record<string, string>
@@ -254,13 +256,38 @@ export function isOpen(state: Pick<VerdantState, 'events' | 'forms'>, key: FormK
   return currentTime >= localDateTime(config.openAt) && currentTime < closeAt
 }
 
-export function openingDateFor(eventDate: string) {
+export const DEFAULT_OPENING_RULE: OpeningRule = { weekday: 2, time: '20:00' }
+
+export function openingRuleFor(state: Pick<VerdantState, 'openingRule'>): OpeningRule {
+  const rule = state.openingRule
+  if (rule && Number.isInteger(rule.weekday) && rule.weekday >= 0 && rule.weekday <= 6 && /^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)) {
+    return rule
+  }
+  return DEFAULT_OPENING_RULE
+}
+
+export function openingDateFor(eventDate: string, rule: OpeningRule = DEFAULT_OPENING_RULE) {
   const [year, month, day] = eventDate.split('-').map(Number)
   const noon = new Date(Date.UTC(year, month - 1, day, 12))
-  const daysSinceTuesday = (noon.getUTCDay() - 2 + 7) % 7 || 7
-  noon.setUTCDate(noon.getUTCDate() - daysSinceTuesday)
+  const openingRule = openingRuleFor({ openingRule: rule })
+  const daysSinceOpening = (noon.getUTCDay() - openingRule.weekday + 7) % 7 || 7
+  noon.setUTCDate(noon.getUTCDate() - daysSinceOpening)
   const openDate = noon.toISOString().slice(0, 10)
-  return `${openDate}T20:00`
+  return `${openDate}T${openingRule.time}`
+}
+
+export function updateOpeningRule(state: VerdantState, nextRule: OpeningRule): VerdantState {
+  const previousRule = openingRuleFor(state)
+  const eventDates = new Map(state.events.map((event) => [event.id, event.date]))
+  return {
+    ...state,
+    openingRule: nextRule,
+    forms: state.forms.map((config) => {
+      const eventDate = eventDates.get(config.eventId)
+      if (!eventDate || config.openAt !== openingDateFor(eventDate, previousRule)) return config
+      return { ...config, openAt: openingDateFor(eventDate, nextRule) }
+    }),
+  }
 }
 
 export function makeEvent(date: string, name: string): VerdantEvent {
@@ -274,13 +301,13 @@ export function makeEvent(date: string, name: string): VerdantEvent {
   }
 }
 
-export function makeConfigs(event: VerdantEvent): FormConfig[] {
+export function makeConfigs(event: VerdantEvent, openingRule: OpeningRule = DEFAULT_OPENING_RULE): FormConfig[] {
   return FORM_DEFS.map(({ key }) => ({
     id: `${key}-${event.id}`,
     key,
     eventId: event.id,
     enabled: false,
-    openAt: openingDateFor(event.date),
+    openAt: openingDateFor(event.date, openingRule),
     price: key === 'LISTA_LOVERS' ? 70 : 0,
     start: key === 'LISTA_LOVERS' ? '23:00' : '',
     end: key === 'LISTA_LOVERS' ? '01:00' : key === 'ENTRADA_GRATUITA' ? '00:00' : '',

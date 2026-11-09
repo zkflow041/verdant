@@ -51,8 +51,10 @@ import {
   makeEvent,
   money,
   openingDateFor,
+  openingRuleFor,
   requiredFieldsFor,
   sortRows,
+  updateOpeningRule,
   visibleRegistrations,
   type SortDirection,
   weekday,
@@ -62,6 +64,7 @@ import {
   type EventDetails,
   type FormConfig,
   type FormKey,
+  type OpeningRule,
   type Person,
   type VerdantEvent,
   type VerdantState,
@@ -275,7 +278,7 @@ export function VerdantWorkspace({ sectionName }: { sectionName?: string }) {
         {section === 'respostas' && <RegistrationsPage data={data} update={update} serverConnected={serverConnected} standalone />}
         {['cadastros','clientes','djs','influencers'].includes(section) && <RegistryPage key={section} initialCategory={section === 'djs' ? 'djs' : section === 'influencers' ? 'influencers' : 'clients'} data={data} renderPeople={kind => <PeoplePage key={kind} kind={kind} data={data} update={update} />} tools={<RegistrationsPage data={data} update={update} serverConnected={serverConnected} />} />}
         {section === 'exportacoes' && <ExportsPage data={data} />}
-        {section === 'configuracoes' && <SettingsPage data={data} />}
+        {section === 'configuracoes' && <SettingsPage data={data} update={update} />}
       </Main>
     </>
   )
@@ -350,17 +353,18 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
     setSelectedCalendarDate(date)
     const [year, month] = date.split('-').map(Number)
     setCalendarMonth(new Date(year, month - 1, 1))
-    setDraftConfigs(makeConfigs(makeEvent(date, '')))
+    setDraftConfigs(makeConfigs(makeEvent(date, ''), openingRuleFor(data)))
     setDraftProfessionalIds([])
     setDraftProfessionalDetails({})
     setCopiedFormKeys([])
   }
 
   function changeNewEventDate(date: string) {
-    const previousDefaultOpenAt = newDate ? openingDateFor(newDate) : ''
+    const openingRule = openingRuleFor(data)
+    const previousDefaultOpenAt = newDate ? openingDateFor(newDate, openingRule) : ''
     setNewDate(date)
     setDraftConfigs((current) => current.map((config) => config.openAt === previousDefaultOpenAt
-      ? { ...config, openAt: openingDateFor(date) }
+      ? { ...config, openAt: openingDateFor(date, openingRule) }
       : config))
   }
 
@@ -430,7 +434,8 @@ function AgendaPage({ data, update }: { data: VerdantState; update: (mutate: (st
         events: state.events.map((item) => item.id === selected.id ? { ...item, name, date, eventTime, entryValue } : item),
         forms: state.forms.map((form) => {
           if (form.eventId !== selected.id) return form
-          const next = form.openAt === openingDateFor(selected.date) ? { ...form, openAt: openingDateFor(date) } : form
+          const openingRule = openingRuleFor(state)
+          const next = form.openAt === openingDateFor(selected.date, openingRule) ? { ...form, openAt: openingDateFor(date, openingRule) } : form
           return { ...next, enabled: linkedListKeys.has(form.key) }
         }),
         people: state.people.map((person) => {
@@ -1946,14 +1951,32 @@ function ExportsPage({ data }: { data: VerdantState }) {
   return <VerdantReports data={data} />
 }
 
-function SettingsPage({ data }: { data: VerdantState }) {
+function SettingsPage({ data, update }: { data: VerdantState; update: (mutate: (state: VerdantState) => VerdantState) => Promise<boolean> }) {
+  const { language } = useLanguage()
   const serverConnected = useVerdantStore((state) => state.serverConnected)
+  const openingRule = openingRuleFor(data)
+  const [draftRule, setDraftRule] = useState<OpeningRule>(openingRule)
+  // Keep the draft in sync when another user changes the saved rule.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setDraftRule(openingRule), [openingRule])
   const count = data.forms.length
+  const locale = language === 'en' ? 'en-US' : 'pt-BR'
+  const openingWeekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + openingRule.weekday)))
+  const [openingHours, openingMinutes] = openingRule.time.split(':').map(Number)
+  const openingTime = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1, openingHours, openingMinutes)))
+  const draftChanged = draftRule.weekday !== openingRule.weekday || draftRule.time !== openingRule.time
+
+  async function saveOpeningRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const saved = await update((state) => updateOpeningRule(state, draftRule))
+    if (saved) toast.success(language === 'en' ? 'Opening rule saved.' : 'Regra de abertura salva.')
+  }
+
   return (
     <>
       <SectionHeading section='configuracoes' />
       <div className='verdant-settings-grid'>
-        <Card><CardHeader><div className='verdant-export-icon'><Clock3 size={18} /></div><CardTitle>{<LocalizedText text={"Horários e fuso"} />}</CardTitle><CardDescription>{<LocalizedText text={"Horários dos eventos e formulários são configurados por data."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p><b>{<LocalizedText text={"Fuso padrão:"} />}</b>{<LocalizedText text={"Curitiba · America/Sao_Paulo"} leadingSpace />}</p><p><b>{<LocalizedText text={"Abertura de referência:"} />}</b>{<LocalizedText text={"terça-feira às 20h"} leadingSpace />}</p><p><b>{<LocalizedText text={"Encerramento padrão:"} />}</b>{<LocalizedText text={"19h no dia do evento"} leadingSpace />}</p><p><b>{<LocalizedText text={"Aniversário:"} />}</b>{<LocalizedText text={"15h no dia do evento"} leadingSpace />}</p><p>{<LocalizedText text={"Cada regra pode ser ajustada individualmente na área Formulários."} />}</p><Button asChild variant='outline'><Link to='/verdant/formularios'><Settings2 size={15} />{<LocalizedText text={"Configurar datas e regras"} leadingSpace />}</Link></Button></CardContent></Card>
+        <Card><CardHeader><div className='verdant-export-icon'><Clock3 size={18} /></div><CardTitle>{<LocalizedText text={"Horários e fuso"} />}</CardTitle><CardDescription>{<LocalizedText text={"Horários dos eventos e formulários são configurados por data."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p><b>{<LocalizedText text={"Fuso padrão:"} />}</b>{<LocalizedText text={"Curitiba · America/Sao_Paulo"} leadingSpace />}</p><p><b>{<LocalizedText text={"Abertura de referência:"} />}</b>{` ${openingWeekday} ${language === 'en' ? 'at' : 'às'} ${openingTime}`}</p><form className='verdant-config-fields' onSubmit={saveOpeningRule}><label className='verdant-field'><LocalizedText text='Dia de abertura' /><select required value={draftRule.weekday} disabled={!serverConnected} onChange={(event) => setDraftRule((current) => ({ ...current, weekday: Number(event.target.value) }))}>{Array.from({ length: 7 }, (_, weekday) => <option key={weekday} value={weekday}>{new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + weekday)))}</option>)}</select></label><label className='verdant-field'><LocalizedText text='Horário de abertura' /><input type='time' required value={draftRule.time} disabled={!serverConnected} onChange={(event) => setDraftRule((current) => ({ ...current, time: event.target.value }))} /></label><p className='verdant-field wide'><LocalizedText text='A regra será aplicada aos eventos existentes que ainda seguem o padrão anterior e aos novos eventos. Aberturas ajustadas individualmente serão preservadas.' /></p><Button type='submit' disabled={!serverConnected || !draftChanged}><LocalizedText text='Salvar regra de abertura' /></Button></form><p><b>{<LocalizedText text={"Encerramento padrão:"} />}</b>{<LocalizedText text={"19h no dia do evento"} leadingSpace />}</p><p><b>{<LocalizedText text={"Aniversário:"} />}</b>{<LocalizedText text={"15h no dia do evento"} leadingSpace />}</p><Button asChild variant='outline'><Link to='/verdant/formularios'><Settings2 size={15} />{<LocalizedText text={"Configurar datas e regras"} leadingSpace />}</Link></Button></CardContent></Card>
         <Card><CardHeader><div className='verdant-export-icon'><Heart size={18} /></div><CardTitle>{<LocalizedText text={"Integração e armazenamento"} />}</CardTitle><CardDescription>{<LocalizedText text={"Estado atual da base de operação."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><div className={`verdant-connection ${serverConnected ? 'online' : ''}`}><span className='verdant-dot' />{serverConnected ? 'Servidor conectado' : 'Servidor desconectado'}</div><p>{serverConnected ? 'Alterações e inscrições são gravadas na base do servidor.' : 'Os dados não estão disponíveis agora e não podem ser editados. Verifique a implantação da API.'}</p><p><b>{count}</b>{<LocalizedText text={"configurações de formulário ·"} leadingSpace trailingSpace />}<b>{data.people.length}</b>{<LocalizedText text={"profissionais ·"} leadingSpace trailingSpace />}<b>{visibleRegistrations(data).length}</b>{<LocalizedText text={"inscrições"} leadingSpace />}</p></CardContent></Card>
         <Card><CardHeader><div className='verdant-export-icon'><AtSign size={18} /></div><CardTitle>{<LocalizedText text={"Tráfego do site e Meta"} />}</CardTitle><CardDescription>{<LocalizedText text={"As áreas atuais do painel foram mantidas."} />}</CardDescription></CardHeader><CardContent className='verdant-setting-content'><p>{<LocalizedText text={"Use a navegação original para conectar ou acompanhar as fontes que já estavam no painel. A operação de listas fica separada, em"} trailingSpace />}<b>{<LocalizedText text={"Verdant · Operação"} />}</b>.</p><p>{<LocalizedText text={"Conectar Meta ou Analytics depende das credenciais e permissões configuradas na própria integração."} />}</p><Button asChild variant='outline'><Link to='/apps'>{<LocalizedText text={"Abrir Apps"} />}</Link></Button></CardContent></Card>
       </div>
