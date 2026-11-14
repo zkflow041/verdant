@@ -1239,7 +1239,7 @@ function ListsPage({ data, update }: { data: VerdantState; update: (mutate: (sta
                 <td data-label='Data'>{event ? compactDate(event.date) : '—'}</td>
                 <td data-label='Evento'>{event?.name || 'Evento indisponível'}</td>
                 <td data-label='Lista'>{formTitle(config.key)}</td>
-                <td data-label='Horário'>{config.start && config.end ? `${config.start}–${config.end}` : config.key === 'ENTRADA_GRATUITA' ? 'Gratuita até 00h' : 'Conforme evento'}</td>
+                <td data-label='Horário'>{config.start && config.end ? `${config.start}–${config.end}` : config.key === 'ENTRADA_GRATUITA' ? (config.end ? `Gratuita até ${config.end.slice(0, 2)}h` : 'Gratuita') : 'Conforme evento'}</td>
                 <td data-label='Situação'><span className='verdant-counter'>{statusLabel[rowStatus] || rowStatus}</span></td>
                 <td data-label='Ações'><div className='flex flex-wrap gap-2'>
                   <Button asChild size='sm' variant='outline'><a href={formLink(config.key)} target='_blank' rel='noreferrer'>Abrir</a></Button>
@@ -1790,7 +1790,7 @@ export function portariaSections(data: VerdantState, eventId: string): PortariaS
     const detail = key === 'VIP'
       ? config?.openBarTime ? ` · ${config.openBarTime}` : ' · entrada gratuita após o Open Bar'
       : key === 'ENTRADA_GRATUITA'
-        ? ' · entrada gratuita até 00H'
+        ? ` · entrada gratuita até ${config?.end ? `${config.end.slice(0, 2)}H` : 'o horário configurado'}`
       : config
         ? ` (${price}${consumptionLabel})${hours}`
         : ''

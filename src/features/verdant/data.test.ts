@@ -59,6 +59,14 @@ describe('regras de formulário por evento', () => {
     expect(makeConfigs(makeEvent('2026-10-10', 'Festa'), openingRule)[0].openAt).toBe('2026-10-09T18:30')
   })
 
+  it('define a validade da Entrada Gratuita até 23h aos sábados e mantém meia-noite nos outros dias', () => {
+    const saturday = makeConfigs(makeEvent('2026-11-14', 'Skyland')).find((form) => form.key === 'ENTRADA_GRATUITA')
+    const friday = makeConfigs(makeEvent('2026-11-13', 'Frenetika')).find((form) => form.key === 'ENTRADA_GRATUITA')
+
+    expect(saturday?.end).toBe('23:00')
+    expect(friday?.end).toBe('00:00')
+  })
+
   it('atualiza as aberturas padrão existentes e preserva as ajustadas individualmente', () => {
     const event = makeEvent('2026-10-10', 'Festa')
     const forms = makeConfigs(event)
