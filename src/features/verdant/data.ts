@@ -170,7 +170,7 @@ export const FORM_DEFS: { key: FormKey; title: string; description: string; icon
     icon: '/images/form-icons/lovers.webp',
     title: 'Entrada Gratuita',
     description:
-      'Entrada gratuita temporária para eventos selecionados da Verdant. 💚\n\nComo funciona:\n• Selecione o evento disponível e faça seu cadastro.\n• O benefício é válido somente para a pessoa cadastrada.\n• A entrada gratuita é válida até 00h.\n• Após 00h, será cobrado o valor de portaria vigente do evento.\n• Apresente documento oficial com foto na entrada.\n\nO cadastro é válido somente para o evento selecionado e está sujeito à disponibilidade da ação.\n\n🔞 Entrada somente para maiores de 18 anos.',
+      'Entrada gratuita temporária para eventos selecionados da Verdant. 💚\n\nComo funciona:\n• Selecione o evento disponível e faça seu cadastro.\n• O benefício é válido somente para a pessoa cadastrada.\n• A entrada gratuita é válida até o horário informado para o evento selecionado.\n• Após esse horário, será cobrado o valor de portaria vigente do evento.\n• Apresente documento oficial com foto na entrada.\n\nO cadastro é válido somente para o evento selecionado e está sujeito à disponibilidade da ação.\n\n🔞 Entrada somente para maiores de 18 anos.',
   },
 ]
 
@@ -302,6 +302,7 @@ export function makeEvent(date: string, name: string): VerdantEvent {
 }
 
 export function makeConfigs(event: VerdantEvent, openingRule: OpeningRule = DEFAULT_OPENING_RULE): FormConfig[] {
+  const isSaturday = new Date(`${event.date}T12:00:00Z`).getUTCDay() === 6
   return FORM_DEFS.map(({ key }) => ({
     id: `${key}-${event.id}`,
     key,
@@ -310,7 +311,7 @@ export function makeConfigs(event: VerdantEvent, openingRule: OpeningRule = DEFA
     openAt: openingDateFor(event.date, openingRule),
     price: key === 'LISTA_LOVERS' ? 70 : 0,
     start: key === 'LISTA_LOVERS' ? '23:00' : '',
-    end: key === 'LISTA_LOVERS' ? '01:00' : key === 'ENTRADA_GRATUITA' ? '00:00' : '',
+    end: key === 'LISTA_LOVERS' ? '01:00' : key === 'ENTRADA_GRATUITA' ? (isSaturday ? '23:00' : '00:00') : '',
     cutoff: key === 'ANIVERSARIO' ? '15:00' : '19:00',
     consumption: key === 'LISTA_LOVERS',
     extra: '',
